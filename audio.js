@@ -1,0 +1,866 @@
+import { prepareSources } from './audio-sources.js'
+
+// A short mono sample bank, rendered once from the patches below. Only playback,
+// panning and the two slapback taps need to run on the browser's audio thread.
+// Keep synthesis self-contained so the portable game can run this same
+// function in a short-lived worker, including after minification.
+function makeRailBank() {
+  const bank = Object.create(null)
+  const rate = 24000
+  const tau = Math.PI * 2
+  let seed = 1627
+  function white() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 2147483648 - 1
+  }
+  let pcm
+  function sample(key, seconds, draw) {
+    pcm = new Float32Array(Math.ceil(seconds * rate))
+    draw()
+    for (let i = 0; i < pcm.length; i++) {
+      pcm[i] = Math.tanh(pcm[i]) * Math.min(1, i / 6, (pcm.length - 1 - i) / 140)
+    }
+    bank[key] = pcm
+  }
+  // Swept partials. A short sweep puts the attack just ahead of the note.
+  function ring(start, dur, from, to, amp, fall = 5, sweep = 0.035, attack = 0.001) {
+    let phase = 0,
+      freq = from,
+      volume = amp
+    const drop = Math.exp(-fall / (rate * dur))
+    const bend = 1 - Math.exp(-1 / (rate * sweep))
+    const a = Math.round(start * rate)
+    const b = Math.min(pcm.length, a + Math.floor(rate * dur))
+    for (let i = a; i < b; i++) {
+      phase += (freq * tau) / rate
+      freq += (to - freq) * bend
+      pcm[i] += Math.sin(phase) * volume * Math.min(1, (i - a) / (rate * attack), (b - i) / 90)
+      volume *= drop
+    }
+  }
+  // Two one-pole filters carve out the noisy layer of each hit.
+  function grit(start, dur, low, high, amp, fall = 6, swell = 0.001) {
+    const lp = 1 - Math.exp((-tau * high) / rate)
+    const hp = 1 - Math.exp((-tau * low) / rate)
+    const drop = Math.exp(-fall / (rate * dur))
+    const a = Math.round(start * rate)
+    const b = Math.min(pcm.length, a + Math.floor(rate * dur))
+    let l = 0,
+      h = 0
+    for (let i = a; i < b; i++) {
+      const n = white()
+      l += (n - l) * lp
+      h += (n - h) * hp
+      pcm[i] += (l - h) * amp * Math.min(1, (i - a) / (rate * swell), (b - i) / 120)
+      amp *= drop
+    }
+  }
+  function steel(t, f, a, duration) {
+    for (const [r, partial] of [
+      [1, 1],
+      [1.486, 0.44],
+      [2.37, 0.34],
+      [3.24, 0.19],
+    ]) {
+      ring(t, duration, f * r * 1.01, f * r, a * partial, 6)
+    }
+  }
+  function clack(t, f, a) {
+    grit(t, 0.047, 1400, 8500, a * 1.6)
+    ring(t, 0.042, f * 1.44, f, a, 6, 0.004)
+    ring(t + 0.009, 0.035, f * 2, f * 0.74, a * 0.72, 7, 0.006)
+  }
+  function boom(t, a, len) {
+    ring(t, len, 225, 47, a * 0.87, 5, 0.029)
+    ring(t, len * 0.42, 393, 84, a * 0.58, 4, 0.021)
+    grit(t, len, 44, 735, a * 2.6, 5)
+    grit(t, len * 0.47, 460, 5400, a * 1.2)
+  }
+
+  // E-string, palm mute and thumb bass. Harmonics have independent decay,
+  // slight inharmonicity and a common downward bend as the string settles.
+  function string(key, freq, decay, partials, vibrato) {
+    sample(key, decay, () => {
+      const phases = partials.map(() => 0)
+      const levels = partials.slice()
+      const losses = levels.map((_, h) => Math.exp(-(4.6 + h * 2.9) / pcm.length))
+      for (let i = 0; i < pcm.length; i++) {
+        const t = i / rate
+        const pitch =
+          1 + 0.037 * Math.exp(-t * 48) + vibrato * Math.min(1, t * 4) * Math.sin(t * tau * 5.1)
+        let x = 0
+        for (let h = 0; h < phases.length; h++) {
+          phases[h] += ((tau * freq) / rate) * (h + 1 + h * h * 0.00061) * pitch
+          x += Math.sin(phases[h]) * levels[h]
+          levels[h] *= losses[h]
+        }
+        pcm[i] = x * Math.min(1, t * 740)
+      }
+      grit(0, 0.064, 700, 5600, 0.35)
+    })
+  }
+  string('twang', 329.628, 2, [0.65, 0.36, 0.2, 0.065, -0.12, -0.1, -0.056, 0.038], 0.004)
+  string('mute', 130.813, 0.36, [0.81, 0.5, 0.16, -0.26, -0.17, 0.025, 0.12], 0)
+  string('bass', 55, 1.28, [1.08, 0.49, 0.19, 0.07, -0.06], 0.0007)
+  sample('kickDrum', 0.36, () => {
+    ring(0, 0.32, 162, 51, 1.7, 5, 0.024)
+    ring(0, 0.08, 785, 102, 0.55, 7, 0.009)
+    grit(0, 0.034, 520, 5100, 0.74)
+  })
+  sample('snare', 0.3, () => {
+    ring(0, 0.21, 245, 177, 0.93, 6, 0.043)
+    ring(0.003, 0.106, 404, 339, 0.34)
+    grit(0.001, 0.24, 600, 7300, 1.6, 5)
+    grit(0.012, 0.18, 350, 6400, 1.14)
+    grit(0.025, 0.095, 1220, 5100, 0.61)
+  })
+  sample('hat', 0.25, () => {
+    grit(0, 0.25, 3100, 10900, 1.8, 6)
+    grit(0, 0.035, 2400, 7200, 1.08)
+    for (const f of [3914, 5726, 6223, 7193]) ring(0, 0.19, f, f * 1.017, 0.081)
+  })
+  sample('track', 0.2, () => {
+    clack(0, 370, 0.59)
+    grit(0, 0.18, 80, 585, 1.5)
+    steel(0, 1203, 0.11, 0.18)
+    clack(0.037, 295, 0.44)
+  })
+  sample('wash', 1.2, () => {
+    grit(0, 1.2, 2500, 9200, 1.5)
+    grit(0.03, 0.7, 1730, 5200, 1.1)
+    for (const f of [2516, 3456, 4227, 4904]) ring(0, 0.73, f, f * 0.99, 0.06)
+  })
+
+  // The gun has a steel bolt, a powder report and a much quieter return stroke.
+  sample('shoot', 0.32, () => {
+    clack(0, 1105, 0.68)
+    boom(0.003, 0.94, 0.255)
+    ring(0.004, 0.088, 693, 126, 0.56, 6, 0.012)
+    clack(0.078, 685, 0.26)
+    steel(0.096, 1486, 0.087, 0.18)
+  })
+  sample('scatter', 0.61, () => {
+    boom(0, 1.28, 0.49)
+    grit(0.014, 0.192, 245, 6200, 1.75)
+    boom(0.02, 0.71, 0.32)
+    clack(0.174, 607, 0.46)
+    grit(0.188, 0.14, 546, 3445, 0.74, 2)
+    clack(0.278, 1134, 0.51)
+    steel(0.305, 1335, 0.1, 0.26)
+  })
+  sample('rail', 0.66, () => {
+    ring(0, 0.055, 273, 2840, 0.55, 1, 0.054)
+    ring(0.019, 0.29, 1900, 67, 0.51, 6, 0.014)
+    boom(0.014, 1.28, 0.48)
+    grit(0.026, 0.28, 1680, 8430, 1)
+    steel(0.04, 887, 0.16, 0.61)
+    steel(0.123, 883, 0.082, 0.5)
+  })
+  sample('jump', 0.21, () => {
+    grit(0, 0.19, 133, 1560, 1.7)
+    ring(0, 0.14, 103, 334, 0.57, 4, 0.071)
+    clack(0.002, 467, 0.23)
+  })
+  sample('land', 0.19, () => {
+    grit(0, 0.16, 70, 910, 2)
+    ring(0, 0.15, 145, 52, 0.88)
+    clack(0.008, 480, 0.31)
+    clack(0.033, 670, 0.22)
+  })
+  sample('hit', 0.14, () => {
+    grit(0, 0.092, 350, 6730, 1.7)
+    ring(0, 0.1, 499, 117, 0.82, 6, 0.012)
+    steel(0.007, 1260, 0.2, 0.12)
+  })
+  sample('kill', 0.44, () => {
+    boom(0, 0.88, 0.35)
+    clack(0.014, 864, 0.63)
+    for (let j = 0; j < 4; j++) {
+      steel(0.05 + j * 0.046, 1100 + white() * 710, 0.21 - j * 0.033, 0.22)
+    }
+  })
+  sample('dash', 0.3, () => {
+    grit(0, 0.24, 150, 4413, 1.27, 4, 0.035)
+    ring(0, 0.17, 73, 367, 0.57, 3, 0.1)
+    ring(0.046, 0.18, 588, 70, 0.41, 4, 0.05)
+    grit(0.05, 0.23, 82, 849, 1.23)
+  })
+  sample('kick', 0.63, () => {
+    // The dry crack is slightly ahead of the low-end impact.
+    grit(0, 0.055, 600, 8600, 2.7)
+    ring(0, 0.087, 1112, 682, 1.2, 7, 0.007)
+    ring(0.002, 0.135, 469, 323, 1.28, 6, 0.02)
+    boom(0.012, 1.38, 0.46)
+    ring(0.023, 0.27, 114, 44, 0.84, 4, 0.073)
+    steel(0.014, 1810, 0.26, 0.39)
+    clack(0.115, 686, 0.22)
+    grit(0.119, 0.42, 259, 2440, 0.78)
+  })
+  sample('chain', 0.58, () => {
+    steel(0, 659.255, 0.55, 0.49)
+    ring(0.034, 0.48, 1321, 1318.5, 0.28)
+    ring(0, 0.19, 352, 329.63, 0.59)
+  })
+  sample('hurt', 0.43, () => {
+    boom(0, 0.72, 0.245)
+    for (const f of [415, 444]) ring(0.012, 0.31, f, 51, 0.58, 4, 0.12)
+    grit(0.064, 0.33, 350, 3900, 0.83, 4)
+    clack(0.117, 171, 0.55)
+  })
+  sample('warning', 0.32, () => {
+    for (const t of [0, 0.125]) {
+      ring(t, 0.117, 934, 933, 0.47, 1.7, 0.018, 0.006)
+      ring(t, 0.129, 465, 463, 0.28, 2.9)
+    }
+  })
+  sample('enemy', 0.3, () => {
+    ring(0, 0.246, 726, 177, 0.56, 4, 0.046)
+    grit(0, 0.128, 208, 4110, 0.98)
+    ring(0.004, 0.09, 272, 98, 0.7)
+  })
+  sample('slam', 0.83, () => {
+    boom(0, 1.6, 0.69)
+    ring(0.01, 0.56, 117, 38, 1, 4, 0.112)
+    steel(0.015, 141, 0.74, 0.63)
+    grit(0.061, 0.72, 36, 475, 2.1)
+    clack(0.146, 302, 0.44)
+    clack(0.19, 408, 0.31)
+  })
+  sample('blast', 0.84, () => {
+    boom(0, 1.48, 0.75)
+    grit(0.021, 0.55, 248, 5110, 1.51)
+    boom(0.089, 0.65, 0.48)
+    grit(0.158, 0.61, 60, 737, 1.63)
+  })
+  sample('pickup', 0.38, () => {
+    steel(0, 739.989, 0.51, 0.22)
+    steel(0.061, 987.767, 0.46, 0.31)
+  })
+  sample('heal', 0.64, () => {
+    for (const [j, f] of [493.88, 659.25, 830.61, 987.77].entries()) {
+      ring(j * 0.063, 0.43, f * 0.985, f, 0.43)
+      ring(j * 0.063, 0.31, f * 2, f * 2, 0.13)
+    }
+  })
+  sample('select', 0.12, () => {
+    clack(0, 975, 0.4)
+    ring(0, 0.108, 719, 739, 0.41)
+  })
+  sample('start', 0.54, () => {
+    clack(0, 537, 0.51)
+    grit(0.019, 0.16, 370, 4740, 0.9, 2)
+    clack(0.115, 778, 0.66)
+    steel(0.119, 493.88, 0.28, 0.38)
+    steel(0.177, 659.25, 0.35, 0.36)
+  })
+  sample('whistle', 1.54, () => {
+    // Steam leaks through before the three chimes speak.
+    grit(0, 1.49, 520, 5100, 0.65, 3, 0.105)
+    for (const f of [329.628, 391.995, 493.884]) {
+      ring(0.052, 1.46, f * 0.92, f, 0.36, 2.9, 0.041, 0.094)
+      ring(0.054, 1.35, f * 1.89, f * 2, 0.135, 3.1, 0.049, 0.115)
+      ring(0.524, 0.89, f, f * 0.925, 0.14, 3, 0.238, 0.079)
+    }
+  })
+  sample('boss', 1.25, () => {
+    boom(0, 0.72, 0.65)
+    for (const f of [73.416, 110.0, 155.56]) {
+      ring(0.01, 1.15, f * 0.89, f, 0.55, 3, 0.023, 0.024)
+      ring(0.01, 1.18, 2 * f, 2.01 * f, 0.28, 3, 0.034, 0.033)
+      grit(0.03, 0.8, 321, 1623, 0.32)
+    }
+  })
+  sample('win', 2.2, () => {
+    for (const [i, f] of [329.63, 493.88, 587.33, 659.26, 783.99, 987.77, 1318.51].entries()) {
+      const t = i * 0.081 + (i > 4 ? 0.126 : 0)
+      ring(t, 1.34, f * 1.01, f, 0.35)
+      ring(t, 1.42, f * 0.499, f * 0.5, 0.22)
+      steel(t, f * 2, 0.082, 0.57)
+    }
+    boom(0.61, 0.58, 0.54)
+  })
+  sample('lose', 1.6, () => {
+    boom(0, 0.74, 0.52)
+    for (const [i, f] of [329.628, 293.665, 233.08, 164.81].entries()) {
+      ring(i * 0.156, 1.1, f * 1.014, f * 0.974, 0.47)
+      ring(i * 0.156, 0.9, f * 2, f * 1.975, 0.15)
+      ring(i * 0.156, 1.04, f * 0.5, f * 0.492, 0.31)
+    }
+  })
+  sample('glass', 2.2, () => {
+    ring(0, 2.1, 658.1, 659.26, 0.75, 5, 0.009, 0.012)
+    ring(0.003, 1.75, 1323, 1320, 0.28, 6, 0.026, 0.017)
+    ring(0, 1.13, 1880, 1876, 0.14, 9, 0.016, 0.004)
+    ring(0.009, 2.03, 653, 657, 0.23, 4, 0.11, 0.05)
+  })
+  // Mechanical countdown. Leave the high chime for the counter window.
+  sample('ratchet', 0.64, () => {
+    for (const [t, f] of [
+      [0, 270],
+      [0.27, 335],
+      [0.54, 410],
+    ]) {
+      clack(t, f, 0.62)
+      steel(t + 0.008, f * 2, 0.18, 0.08)
+    }
+  })
+  sample('cutout', 0.61, () => {
+    clack(0, 390, 0.7)
+    steel(0.01, 424, 0.23, 0.1)
+    clack(0.16, 184, 0.8)
+    steel(0.17, 208, 0.26, 0.2)
+    grit(0.17, 0.29, 410, 2900, 0.48)
+  })
+  sample('press', 0.42, () => {
+    clack(0, 105, 0.86)
+    boom(0, 1.34, 0.54)
+    steel(0.017, 217, 0.46, 0.29)
+    grit(0.04, 0.22, 820, 5100, 0.62)
+  })
+  return { bank, rate }
+}
+
+// Prepare the samples while the title is up. Construct the actual audio
+// context on the first gesture only, even when synthesis finishes early.
+function prepareRailBank() {
+  if (
+    typeof document === 'undefined' ||
+    !globalThis.Worker ||
+    !(globalThis.AudioContext || globalThis.webkitAudioContext)
+  )
+    return null
+  let url, worker
+  try {
+    const source = `const data = (${makeRailBank})();
+      postMessage(data, Object.values(data.bank).map(sample => sample.buffer))`
+    url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
+    worker = new Worker(url)
+  } catch {
+    if (url) URL.revokeObjectURL(url)
+    return null
+  }
+  return new Promise((resolve) => {
+    const finish = (data) => {
+      if (!worker) return
+      clearTimeout(timer)
+      worker.terminate()
+      worker = null
+      URL.revokeObjectURL(url)
+      resolve(data)
+    }
+    // An embed may block worker startup even after constructing it.
+    const timer = setTimeout(() => finish(null), 5000)
+    worker.onmessage = (event) => finish(event.data)
+    worker.onerror = worker.onmessageerror = (event) => {
+      event.preventDefault?.()
+      finish(null)
+    }
+  })
+}
+
+// Each measure gives the bass root followed by guitar phrases written as
+// sixteenth-note position, MIDI note, length. Short notes are picked, long
+// notes ring into the next answer. The last two charts are for the boss.
+const railScore = [
+  [
+    [28, 0, 64, 3, 3, 67, 1, 5, 71, 4, 10, 69, 2, 13, 67, 2],
+    [28, 0, 64, 6, 8, 59, 2, 11, 62, 1, 12, 64, 3],
+    [36, 2, 67, 2, 5, 72, 3, 8, 71, 3, 11, 67, 1, 13, 64, 3],
+    [35, 0, 63, 5, 6, 59, 1, 7, 63, 1, 8, 66, 5, 14, 63, 2],
+    [28, 0, 64, 3, 3, 67, 1, 5, 71, 3, 8, 74, 1, 10, 76, 5],
+    [31, 1, 74, 3, 5, 71, 5, 11, 67, 2, 14, 69, 2],
+    [33, 0, 72, 4, 5, 69, 2, 8, 64, 4, 13, 60, 2],
+    [35, 0, 59, 2, 3, 62, 1, 4, 63, 4, 10, 66, 1, 12, 69, 1, 14, 66, 2],
+  ],
+  [
+    [36, 0, 76, 7, 10, 72, 2, 13, 71, 2],
+    [38, 0, 69, 4, 6, 66, 2, 9, 69, 4, 14, 74, 1],
+    [28, 0, 71, 6, 8, 67, 2, 10, 66, 1, 11, 67, 1, 12, 64, 4],
+    [28, 5, 59, 2, 8, 64, 1, 11, 67, 1, 14, 71, 2],
+    [36, 0, 72, 5, 6, 71, 1, 7, 72, 1, 8, 76, 6],
+    [33, 0, 81, 3, 3, 79, 1, 5, 76, 3, 9, 72, 2, 11, 69, 3],
+    [35, 1, 71, 6, 9, 66, 3, 12, 63, 3],
+    [35, 0, 59, 5, 10, 59, 1, 11, 62, 1, 12, 63, 3],
+  ],
+  [
+    [28, 0, 52, 2, 3, 55, 1, 5, 59, 1, 8, 58, 1, 10, 57, 2, 13, 55, 2],
+    [28, 0, 52, 2, 3, 59, 1, 5, 62, 3, 10, 59, 1, 12, 58, 1, 14, 55, 2],
+    [29, 0, 53, 1, 3, 60, 1, 5, 65, 3, 8, 64, 2, 11, 60, 1, 13, 57, 2],
+    [35, 0, 54, 2, 3, 59, 1, 5, 63, 1, 6, 66, 2, 8, 69, 4, 13, 66, 1, 14, 63, 2],
+    [28, 0, 64, 2, 3, 71, 1, 5, 74, 2, 8, 76, 4, 12, 74, 1, 14, 71, 2],
+    [26, 0, 69, 3, 3, 74, 1, 5, 78, 2, 8, 76, 2, 10, 74, 1, 12, 69, 3],
+    [36, 0, 67, 2, 3, 72, 1, 5, 76, 2, 8, 79, 2, 10, 76, 2, 12, 72, 2],
+    [35, 0, 71, 4, 5, 69, 2, 8, 66, 2, 10, 63, 1, 11, 62, 1, 12, 59, 3],
+  ],
+  [
+    [28, 0, 76, 3, 4, 79, 1, 6, 76, 1, 7, 74, 1, 8, 71, 3, 12, 67, 2, 14, 71, 2],
+    [31, 0, 74, 5, 6, 71, 3, 11, 67, 1, 12, 71, 1, 13, 74, 1, 14, 79, 2],
+    [33, 1, 76, 2, 4, 72, 1, 6, 69, 2, 8, 67, 1, 10, 69, 2, 13, 72, 2],
+    [34, 0, 70, 4, 6, 65, 1, 8, 70, 2, 11, 73, 2, 14, 77, 2],
+    [35, 0, 78, 3, 4, 75, 1, 6, 71, 2, 8, 66, 2, 11, 63, 1, 13, 59, 2],
+    [36, 0, 60, 2, 2, 64, 1, 4, 67, 2, 6, 72, 1, 7, 71, 1, 8, 72, 5],
+    [29, 0, 77, 2, 3, 72, 2, 6, 69, 2, 8, 65, 4, 13, 60, 2],
+    [35, 0, 63, 2, 3, 66, 2, 6, 69, 1, 7, 71, 4, 12, 75, 3],
+  ],
+]
+// The junction's music box returns in 12/8 with a galloping bass under the ghost train.
+const lanternScore = [
+  [38, 0, 69, 3, 4, 72, 2, 6, 74, 5],
+  [34, 0, 77, 4, 5, 76, 1, 6, 74, 3, 10, 69, 2],
+  [31, 0, 70, 3, 4, 69, 2, 6, 67, 5],
+  [33, 0, 64, 4, 5, 67, 1, 6, 69, 2, 9, 73, 2],
+  [38, 0, 74, 3, 4, 76, 2, 6, 77, 4, 11, 79, 1],
+  [36, 0, 76, 4, 5, 74, 1, 6, 72, 5],
+  [34, 0, 70, 2, 3, 74, 2, 6, 77, 2, 9, 81, 2],
+  [33, 0, 79, 2, 2, 77, 1, 3, 76, 3, 6, 73, 3, 10, 69, 2],
+]
+const railTempi = {
+  shutters: 168,
+  midnight: 153,
+  junction: 76,
+  lantern: 148,
+  title: 102,
+  ride: 136,
+  rest: 106,
+  boss: 156,
+}
+const railLevels = {
+  shoot: 0.55,
+  scatter: 0.7,
+  rail: 0.66,
+  jump: 0.37,
+  land: 0.29,
+  hit: 0.32,
+  kill: 0.58,
+  dash: 0.5,
+  kick: 0.89,
+  chain: 0.51,
+  hurt: 0.72,
+  ratchet: 0.65,
+  press: 0.76,
+  cutout: 0.78,
+  warning: 0.46,
+  enemy: 0.37,
+  slam: 0.75,
+  blast: 0.68,
+  pickup: 0.4,
+  heal: 0.42,
+  select: 0.46,
+  start: 0.61,
+  boss: 0.69,
+  win: 0.58,
+  lose: 0.63,
+  whistle: 0.58,
+}
+const railGaps = {
+  hit: 0.044,
+  kill: 0.062,
+  blast: 0.08,
+  enemy: 0.065,
+  chain: 0.045,
+  warning: 0.16,
+  pickup: 0.067,
+  select: 0.035,
+  land: 0.075,
+  shoot: 0.023,
+  scatter: 0.048,
+  rail: 0.048,
+}
+
+// Only finished sources can relinquish their gain and pan controls. Keep
+// the source itself out of the pool. Buffer sources cannot be restarted.
+const idleLimit = 32
+function disconnectVoice(v) {
+  if (v.src) {
+    v.src.onended = null
+    v.src.disconnect()
+    v.src = null
+  }
+  v.gain.disconnect()
+  v.panner?.disconnect()
+}
+
+export class Soundtrack {
+  constructor() {
+    this.ctx = null
+    this.music = 0.7
+    this.fx = 0.85
+    this.active = new Set()
+    this.idle = []
+    this.last = Object.create(null)
+    this.step = 0
+    this.sequence = 0
+    this.mood = ''
+    this.dipUntil = 0
+    this.prepared = prepareRailBank()
+    this.queued = []
+  }
+
+  unlock() {
+    const Context = globalThis.AudioContext || globalThis.webkitAudioContext
+    if (!Context || this.failed) return
+    if (this.ctx) {
+      if (this.ctx.state !== 'running') this.ctx.resume()?.catch(() => {})
+      return
+    }
+    try {
+      const ctx = (this.ctx = new Context())
+      if (ctx.state !== 'running') ctx.resume()?.catch(() => {})
+      const limiter = ctx.createDynamicsCompressor()
+      limiter.threshold.value = -10
+      limiter.ratio.value = 9
+      limiter.knee.value = 8
+      limiter.attack.value = 0.002
+      limiter.release.value = 0.15
+      limiter.connect(ctx.destination)
+      this.effects = ctx.createGain()
+      this.effects.connect(limiter)
+      this.band = ctx.createGain()
+      this.duck = ctx.createGain()
+      this.band.connect(this.duck)
+      this.duck.connect(limiter)
+      this.guitar = ctx.createGain()
+      this.guitar.connect(this.band)
+      for (const [delayTime, level, side] of [
+        [0.112, 0.24, -0.71],
+        [0.232, 0.12, 0.61],
+      ]) {
+        const tap = ctx.createDelay()
+        const send = ctx.createGain()
+        tap.delayTime.value = delayTime
+        send.gain.value = level
+        this.guitar.connect(tap)
+        tap.connect(send)
+        this.route(send, this.band, side)
+      }
+      this.band.gain.value = this.music
+      this.effects.gain.value = this.fx
+      const ready = this.prepared
+      this.prepared = null
+      if (ready) ready.then((data) => this.install(data)).catch(() => this.disable())
+      else this.install()
+    } catch {
+      this.disable()
+    }
+  }
+
+  install(data) {
+    const { bank, rate } = data || makeRailBank()
+    this.bank = Object.create(null)
+    for (const [key, pcm] of Object.entries(bank)) {
+      const buffer = this.ctx.createBuffer(1, pcm.length, rate)
+      buffer.getChannelData(0).set(pcm)
+      this.bank[key] = buffer
+    }
+    for (const sound of this.queued) this.play(...sound)
+    this.queued.length = 0
+    this.sampler = prepareSources(this)
+  }
+
+  disable() {
+    // Audio can be blocked in a sandboxed or muted embed.
+    for (const v of this.active) disconnectVoice(v)
+    this.active.clear()
+    for (const v of this.idle) disconnectVoice(v)
+    this.idle.length = 0
+    this.ctx?.close?.()?.catch(() => {})
+    this.failed = true
+    this.ctx = this.prepared = this.bank = null
+    this.queued.length = 0
+  }
+
+  mix(music, fx) {
+    if (music === this.music && fx === this.fx) return
+    if (Number.isFinite(music)) this.music = Math.max(0, Math.min(1, music))
+    if (Number.isFinite(fx)) this.fx = Math.max(0, Math.min(1, fx))
+    if (!this.ctx) return
+    const t = this.ctx.currentTime
+    this.band.gain.setTargetAtTime(this.music, t, 0.012)
+    this.effects.gain.setTargetAtTime(this.fx, t, 0.012)
+  }
+
+  route(node, dest, pan) {
+    if (!pan || !this.ctx.createStereoPanner) {
+      node.connect(dest)
+      return null
+    }
+    const panner = this.ctx.createStereoPanner()
+    panner.pan.value = Math.max(-1, Math.min(1, pan))
+    node.connect(panner)
+    panner.connect(dest)
+    return panner
+  }
+
+  channel(dest, volume, pan) {
+    // Keep the original bus and channel layout. A centered sound bypasses
+    // the panner entirely, which has a different level from pan = 0.
+    const stereo = !!(pan && this.ctx.createStereoPanner)
+    for (let i = this.idle.length - 1; i >= 0; i--) {
+      const v = this.idle[i]
+      if (v.dest !== dest || !!v.panner !== stereo) continue
+      this.idle[i] = this.idle[this.idle.length - 1]
+      this.idle.pop()
+      // A short note may have scheduled a ramp, or a scene change may
+      // have left a target fade running. End both before the next attack.
+      const level = v.gain.gain
+      level.cancelScheduledValues(0)
+      level.setValueAtTime(volume, this.ctx.currentTime)
+      if (stereo) v.panner.pan.value = Math.max(-1, Math.min(1, pan))
+      return v
+    }
+    const gain = this.ctx.createGain()
+    gain.gain.value = volume
+    const panner = this.route(gain, dest, pan)
+    return { gain, panner, dest, src: null, music: dest !== this.effects }
+  }
+
+  voice(key, dest, when, volume, pitch = 1, pan = 0, length = Infinity) {
+    const ctx = this.ctx
+    if (this.active.size >= 64) return
+    // Keep the guitar's natural end-of-stream semantics for both delay
+    // taps. Other voices can reuse a sampler output once it is ready.
+    const src =
+      dest === this.guitar || !this.sourceFor ? ctx.createBufferSource() : this.sourceFor(key)
+    src.buffer = this.bank[key]
+    src.playbackRate.value = pitch
+    const v = this.channel(dest, volume, pan)
+    const gain = v.gain
+    src.connect(gain)
+    v.src = src
+    this.active.add(v)
+    src.onended = () => {
+      if (v.src !== src) return
+      src.onended = null
+      this.active.delete(v)
+      src.disconnect()
+      v.src = null
+      if (this.ctx === ctx && ctx.state !== 'closed' && this.idle.length < idleLimit)
+        this.idle.push(v)
+      else disconnectVoice(v)
+    }
+    src.start(when)
+    if (length < src.buffer.duration / pitch) {
+      gain.gain.setValueAtTime(volume, when + length * 0.77)
+      gain.gain.linearRampToValueAtTime(0, when + length)
+      src.stop(when + length + 0.002)
+    }
+  }
+
+  play(name, x = 0, chain = 1, speed = 1) {
+    const volume = railLevels[name]
+    if (!this.ctx || !this.fx || !Number.isFinite(volume)) return
+    if (!this.bank) {
+      // Input can beat the worker. Preserve the first cues and the existing
+      // voice limit without synthesizing a second copy on the game thread.
+      if (this.queued.length < 64) this.queued.push([name, x, chain, speed])
+      return
+    }
+    const now = this.ctx.currentTime
+    if (now - (this.last[name] ?? -10) < (railGaps[name] || 0.025)) return
+    this.last[name] = now
+    let pitch = name === 'ratchet' ? speed : 1
+    if (name === 'chain') {
+      const notes = [0, 3, 5, 7, 10, 12, 15, 17, 19]
+      pitch = 2 ** (notes[Math.min(8, Math.max(0, (chain | 0) - 1))] / 12)
+    } else if (/^(shoot|scatter|rail|land|hit|kill|enemy|blast|kick|dash|slam)$/.test(name)) {
+      pitch = 1 + 0.053 * Math.sin(++this.sequence * 2.4)
+    }
+    this.voice(name, this.effects, now, volume, pitch, (Number(x) || 0) * 0.68)
+    if (now >= this.dipUntil && /^(kick|slam|rail|blast|hurt|boss|win|lose)$/.test(name)) {
+      const duck = this.duck.gain
+      duck.cancelScheduledValues(now)
+      duck.setTargetAtTime(1 - 0.49 * this.fx, now, 0.008)
+      duck.setTargetAtTime(1, now + 0.085, 0.107)
+      this.dipUntil = now + 0.13
+    }
+  }
+
+  // Called from the game's render loop. Schedule only a little way ahead,
+  // never trying to catch up on missing beats after the tab was hidden.
+  update(mood) {
+    const ctx = this.ctx
+    if (!ctx || !this.bank || ctx.state !== 'running') return
+    const now = ctx.currentTime
+    if (this.mood !== mood) {
+      for (const v of this.active) {
+        if (!v.music) continue
+        v.gain.gain.cancelScheduledValues(now)
+        v.gain.gain.setTargetAtTime(0, now, 0.012)
+        v.src.stop(now + 0.067)
+      }
+      if (mood === 'ride') this.step = this.rideStep || 0
+      if (mood === 'boss') this.step = this.bossStep || 0
+      if (['title', 'rest', 'junction', 'lantern', 'midnight', 'shutters'].includes(mood))
+        this.step = 0
+      if (mood === 'title' || mood === 'dead' || mood === 'victory') {
+        this.rideStep = this.bossStep = 0
+      }
+      this.mood = mood
+      this.next = now + 0.01
+    }
+    const tempo = railTempi[mood]
+    if (!tempo || !this.music) return
+    const tick = (mood === 'lantern' || mood === 'junction' ? 20 : 15) / tempo
+    if (this.next < now - 0.055) this.next = now + 0.01
+    while (this.next < now + 0.123) {
+      this.beat(this.step, Math.max(this.next, now), tick, mood)
+      this.step++
+      this.next += tick
+    }
+    if (mood === 'ride') this.rideStep = this.step
+    if (mood === 'boss') this.bossStep = this.step
+  }
+
+  night(step, t, tick, fight) {
+    const pos = step % 12,
+      bar = Math.floor(step / 12) % 8,
+      [root, ...phrase] = lanternScore[bar]
+    const play = (key, vol, pan = 0, n = 0, length = 12) =>
+      this.voice(
+        key,
+        key === 'twang' ? this.guitar : this.band,
+        t,
+        vol,
+        2 ** (n / 12),
+        pan,
+        tick * length,
+      )
+    for (let i = 0; i < phrase.length; i += 3) {
+      if (phrase[i] !== pos) continue
+      const note = phrase[i + 1],
+        dur = phrase[i + 2]
+      play('glass', fight ? 0.205 : 0.25, 0.15, note - 76, dur + 1.8)
+      if (fight) play('twang', 0.21, -0.18, note - 76, dur)
+    }
+    if (pos === 0 || pos === 6) play('track', 0.145, pos ? -0.3 : 0.3)
+    if (!fight) {
+      if (pos === 0 || pos === 7) play('mute', 0.13, -0.12, root - 36 + (pos ? 7 : 0), 4)
+      return
+    }
+    if (step % 96 === 0) play('wash', 0.19)
+    if ([0, 2, 6, 8].includes(pos)) play('kickDrum', pos % 3 ? 0.24 : 0.37)
+    if (pos % 3 === 0 || pos % 3 === 2) play('hat', pos % 3 ? 0.086 : 0.135, 0.41, 1, 0.79)
+    if (pos === 3 || pos === 9 || (bar === 7 && pos >= 10))
+      play('snare', pos >= 10 ? 0.19 : 0.31, -0.13)
+    if ([0, 2, 4, 6, 8, 10].includes(pos))
+      play('bass', 0.3, 0, root - 33 + (pos % 6 === 4 ? 7 : 0), 1.92)
+    if ([0, 3, 5, 6, 9, 11].includes(pos))
+      play('mute', 0.17, -0.33, root - 36 + (pos % 3 ? 7 : 0), 1.7)
+  }
+  // Strip the lead line out for the escape, leaving room for each warning.
+  // Ironsides drives in straight eighths. The clock replies in groups of three.
+  escape(step, t, tick, night) {
+    const barLength = night ? 12 : 16
+    const i = step % barLength,
+      bar = Math.floor(step / barLength) % 6
+    const root = (night ? [38, 36, 34, 33, 29, 33] : [28, 31, 34, 33, 36, 35])[bar]
+    const play = (key, volume, semitones = 0, pan = 0, len = 4) =>
+      this.voice(key, this.band, t, volume, 2 ** (semitones / 12), pan, tick * len)
+    if (!step) play('wash', 0.2, 2, 0, 9)
+    if (night) {
+      if (i % 3 === 0) {
+        play('track', 0.19, i % 6 ? 8 : 2, i % 6 ? 0.34 : -0.34)
+        play('bass', 0.34, root - 33 + (i === 9 ? 7 : 0), 0, 2.55)
+        play('glass', 0.23, root + 36 + [0, 7, 12, 3][i / 3] - 76, i % 6 ? -0.24 : 0.24, 4.25)
+      }
+      if ([0, 5, 6, 10].includes(i)) play('kickDrum', 0.31)
+      if (i === 3 || i === 9) play('snare', 0.3, 1, -0.1)
+      if (i % 3 === 2) play('hat', 0.13, 2, 0.36, 1)
+    } else {
+      if (i % 2 === 0) {
+        play('bass', 0.31, root - 33 + (i % 8 === 6 ? 7 : 0), 0, 1.73)
+        play('track', 0.136, i % 4 === 0 ? 1 : -2, i % 4 ? 0.36 : -0.36)
+        play('hat', 0.12, 1, 0.29, 0.93)
+      }
+      if ([0, 3, 6, 8, 10, 14].includes(i)) play('kickDrum', 0.35)
+      if (i === 4 || i === 12 || (i === 15 && bar % 2)) play('snare', 0.33, 2, -0.16)
+      if ([0, 3, 6, 8, 11, 13, 15].includes(i)) {
+        play('mute', 0.18, root - 36, -0.34, 1.45)
+        play('mute', 0.145, root - 29, 0.34, 1.45)
+      }
+    }
+  }
+  beat(step, at, tick, mood) {
+    if (mood === 'midnight' || mood === 'shutters')
+      return this.escape(step, at, tick, mood === 'midnight')
+    if (mood === 'lantern' || mood === 'junction')
+      return this.night(step, at, tick, mood === 'lantern')
+    const bar = Math.floor(step / 16),
+      pos = step % 16
+    const measure = bar % 8,
+      section = Math.floor(bar / 8) % 4
+    const boss = mood === 'boss',
+      quiet = mood === 'title' || mood === 'rest'
+    const chart = (boss ? 2 : 0) + (section % 2)
+    const line = railScore[chart][measure]
+    const root = line[0]
+    const breakdown = !boss && section === 2 && measure < 4
+    const fill = measure === 7 && pos >= 10
+    const accent = pos % 4 === 0
+    // A little sixteenth-note shuffle, less at high speed.
+    const t = at + (pos % 2 ? (boss ? 0.005 : 0.012) : 0)
+    const play = (key, vol, pan = 0, pitch = 1, beats = 20) =>
+      this.voice(
+        key,
+        key === 'twang' ? this.guitar : this.band,
+        t,
+        vol * (quiet ? 0.74 : 1),
+        pitch,
+        pan,
+        beats * tick,
+      )
+
+    if (pos === 0 || pos === 2 || pos === 8 || pos === 10) {
+      play('track', quiet ? 0.18 : 0.117, pos < 8 ? -0.37 : 0.34, accent ? 1 : 0.8)
+    }
+    if (pos === 0 && measure === 0 && !quiet && !breakdown) play('wash', 0.23, 0.24)
+    if (!quiet || (bar >= 4 && mood === 'title')) {
+      const kick = boss ? [0, 3, 6, 8, 11, 14] : bar % 2 ? [0, 3, 6, 10] : [0, 6, 8, 11]
+      if (kick.includes(pos) && (!breakdown || pos === 0 || pos === 8)) play('kickDrum', 0.39)
+      if (fill) {
+        if (pos !== 11)
+          play('snare', pos === 10 || pos === 14 ? 0.31 : 0.17, -0.16, 0.91 + (pos - 10) * 0.061)
+      } else if (pos === 4 || pos === 12) {
+        if (!breakdown) play('snare', 0.34, -0.105)
+      } else if (((pos === 7 && bar % 2) || (pos === 15 && measure % 3)) && !breakdown) {
+        play('snare', 0.105, -0.11, 0.92)
+      }
+      if (pos % 2 === 0 || (boss && pos % 4 === 3) || (pos === 13 && bar % 2)) {
+        const open = pos === 14 && bar % 2
+        play(
+          'hat',
+          open ? 0.19 : accent ? 0.124 : 0.095,
+          0.28,
+          accent ? 0.97 : 1.07,
+          open ? 3 : 0.52,
+        )
+      }
+    }
+
+    const walking = !quiet && !breakdown
+    if (
+      (walking ? (boss ? [0, 3, 5, 7, 8, 10, 13, 15] : [0, 3, 6, 8, 11, 14]) : [0, 8]).includes(pos)
+    ) {
+      const jump = pos === 6 || pos === 7 || pos === 11 ? 7 : pos === 8 && bar % 2 ? 12 : 0
+      const nextRoot = railScore[chart][(measure + 1) % 8][0]
+      const note = pos >= 14 && measure % 2 ? nextRoot - 1 : root + jump
+      play('bass', 0.32, 0, 2 ** ((note - 33) / 12), walking ? (accent ? 2.92 : 1.75) : 6.5)
+    }
+    if (walking && (boss ? [0, 2, 3, 6, 8, 10, 11, 14] : [2, 5, 10, 13]).includes(pos)) {
+      const note = root + 12 + (pos === 5 || pos === 11 ? 7 : 0)
+      play('mute', boss ? 0.21 : 0.165, -0.41, 2 ** ((note - 48) / 12), 1.6)
+      if (boss && accent) play('mute', 0.17, 0.41, 2 ** ((note + 7 - 48) / 12), 2.5)
+    }
+    if ((mood === 'rest' && bar % 2) || (breakdown && bar % 2 === 0)) return
+    for (let i = 1; i < line.length; i += 3) {
+      if (line[i] !== pos) continue
+      const low = !boss && (section === 2 || mood === 'rest')
+      const pitch = 2 ** ((line[i + 1] - 64 - (low ? 12 : 0)) / 12)
+      const length = line[i + 2]
+      play('twang', length > 2 ? 0.283 : 0.236, 0.12, pitch, length * 0.98)
+      if (length >= 3 && (section === 3 || (boss && section % 2))) {
+        play('twang', 0.116, -0.31, pitch * 0.501, length)
+      }
+    }
+  }
+}

@@ -1,0 +1,183 @@
+import { drawSnapshot } from './draw-snapshot.js'
+import { density } from './battle.js'
+import { discard, touchScene } from './world.js'
+
+// Keep input, gameplay, audio and all menus on the page. Only the last
+// drawing pass leaves the main thread. Present into the existing canvas
+// so focus, pointer mapping and the synchronous fallback stay identical.
+export function battleDisplay(c, a, host = globalThis) {
+  if (
+    !host.Worker ||
+    !host.OffscreenCanvas?.prototype.transferToImageBitmap ||
+    !host.createImageBitmap
+  )
+    return
+  let worker,
+    url,
+    ready = false,
+    epoch = 0,
+    current,
+    level
+  const snapshot = drawSnapshot()
+  const pending = []
+  let waiting, blockedAt
+  const copying = new Map()
+  let crew,
+    team = 0
+  function stop(e) {
+    e?.preventDefault?.()
+    worker?.terminate()
+    worker = null
+    ready = false
+    current = crew = undefined
+    pending.length = 0
+    waiting = blockedAt = undefined
+  }
+  try {
+    if (typeof __BATTLE_SOURCE__ !== 'undefined') {
+      url = URL.createObjectURL(new Blob([__BATTLE_SOURCE__], { type: 'text/javascript' }))
+      worker = new host.Worker(url)
+    } else if (/^https?:$/.test(host.location?.protocol)) {
+      worker = new host.Worker('./battle-worker.js', { type: 'module' })
+    }
+    if (!worker) return
+  } catch {
+    return
+  } finally {
+    if (url) URL.revokeObjectURL(url)
+  }
+  worker.onerror = worker.onmessageerror = stop
+  worker.onmessage = ({ data }) => {
+    if (data.ready) {
+      ready = !!worker
+      return
+    }
+    if (data.need != null) {
+      // The page and the worker visit different scenes in the menus.
+      // Refill a worker miss while the route is still being previewed.
+      const layers = touchScene(data.need)
+      if (layers) share(data.need, layers)
+      return
+    }
+    const presented = pending.shift()
+    blockedAt = undefined
+    try {
+      if (
+        worker &&
+        data.epoch === epoch &&
+        a.screen === 'play' &&
+        current === a.g &&
+        level === a.g.level
+      ) {
+        c.drawImage(data.bitmap, 0, 0)
+        presented?.(data.misses)
+      }
+    } catch {
+      // A lost GPU context can invalidate a bitmap already in transit.
+      stop()
+    } finally {
+      data.bitmap.close()
+    }
+    if (waiting) {
+      const next = waiting
+      waiting = undefined
+      if (worker && a.screen === 'play' && current === a.g && level === current.level)
+        draw(next.onPresent)
+    }
+  }
+  function reset() {
+    waiting = blockedAt = undefined
+    epoch++
+    current = level = undefined
+    if (!a.g) crew = undefined
+  }
+  function preview(game) {
+    if (!worker) return
+    try {
+      worker.postMessage({
+        preview: true,
+        g: snapshot(game),
+        opts: { contrast: false, calm: false },
+        load: density(game, false),
+      })
+    } catch {
+      stop()
+    }
+  }
+  function draw(onPresent) {
+    if (!ready) return false
+    if (current !== a.g || level !== a.g.level) {
+      waiting = undefined
+      epoch++
+      current = a.g
+      level = current.level
+    }
+    // A worker finishing a frame can itself be waiting for the page.
+    // Give its reply a turn instead of immediately drawing the battle
+    // again and blocking both threads. Never queue a third snapshot.
+    if (pending.length >= 2) {
+      const now = (host.performance || performance).now()
+      blockedAt ??= now
+      if (now - blockedAt < 34) {
+        waiting = { onPresent }
+        a.bounds = []
+        return true
+      }
+      reset()
+      // Once overdue, stay on the page until a reply proves progress.
+      blockedAt = -Infinity
+      return false
+    }
+    try {
+      if (crew !== a.g.players) {
+        crew = a.g.players
+        team++
+      }
+      worker.postMessage({
+        g: snapshot(a.g),
+        opts: a.opts,
+        mouse: a.mouse,
+        pilotPads: a.pilotPads,
+        epoch,
+        team,
+        load: density(a.g, a.opts.contrast),
+      })
+      pending.push(onPresent)
+      a.bounds = []
+      return true
+    } catch {
+      stop()
+      return false
+    }
+  }
+  async function share(scene, layers, prepared) {
+    if (!worker) {
+      if (prepared) discard(prepared)
+      return
+    }
+    if (!prepared && copying.has(scene)) return
+    if (!layers) {
+      worker.postMessage({ touch: scene })
+      return
+    }
+    // A prepared region takes precedence over a cache refill still awaiting
+    // createImageBitmap. Only the latest owner can complete the transfer.
+    const copies = prepared || []
+    copying.set(scene, copies)
+    try {
+      if (!prepared)
+        for (const image of layers) {
+          copies.push(image ? await host.createImageBitmap(image) : null)
+          if (!worker || copying.get(scene) !== copies) return discard(copies)
+        }
+      worker.postMessage({ scene, layers: copies }, copies.filter(Boolean))
+    } catch {
+      // A scene evicted while copying can still be built by the worker.
+      discard(copies)
+    } finally {
+      if (copying.get(scene) === copies) copying.delete(scene)
+    }
+  }
+  share.canTransfer = () => !!worker
+  return { draw, reset, share, preview }
+}

@@ -1,0 +1,214 @@
+// Detached input and canvas checks. Run with @napi-rs/canvas available.
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { model, act, tick, choices } from '../session.js'
+import { render } from '../ui.js'
+import { mods, coreKeys, guns } from '../catalog.js'
+import { signal, stories } from '../signals.js'
+import { raids } from '../raids.js'
+const { createCanvas } = createRequire(import.meta.url)('@napi-rs/canvas')
+globalThis.document = { createElement: () => createCanvas(1, 1) }
+const saves = new Map()
+globalThis.localStorage = { getItem: (k) => saves.get(k), setItem: (k, v) => saves.set(k, v) }
+const c = createCanvas(512, 288).getContext('2d')
+let a,
+  drawn = 0
+function screen(id) {
+  assert.equal(a.screen, id)
+  a.age = 1
+  render(c, a)
+  for (const [i, b] of a.bounds.entries()) {
+    assert.ok(
+      b.x >= 0 && b.y >= 0 && b.w > 0 && b.h > 0 && b.x + b.w <= 512 && b.y + b.h <= 288,
+      id + ' ' + JSON.stringify(b),
+    )
+    for (const q of a.bounds.slice(0, i)) {
+      assert.ok(
+        q.x >= b.x + b.w || b.x >= q.x + q.w || q.y >= b.y + b.h || b.y >= q.y + q.h,
+        id + ' overlapping controls ' + JSON.stringify([q, b]),
+      )
+    }
+  }
+  for (const i of choices(a).keys())
+    assert.ok(
+      a.bounds.some((b) => b.i === i),
+      id + ' row ' + i,
+    )
+  drawn++
+}
+function press(key) {
+  screen(a.screen)
+  const b = a.bounds.find((v) => (Number.isInteger(key) ? v.i === key : v.key === key))
+  assert.ok(b, a.screen + ' missing ' + key)
+  act(a, b.key, b.i)
+}
+for (const pad of [false, true]) {
+  // Follow the actual buttons through a first stop. Hide purchases that
+  // cannot be made, then leave the free pick usable after buying an extra.
+  for (const crew of [1, 2]) {
+    saves.clear()
+    a = model()
+    a.padHints = pad
+    press(crew - 1)
+    press('Enter')
+    assert.equal(a.screen, 'play')
+    a.g.finish = 0.001
+    tick(a)
+    if (a.screen === 'signal') press(2)
+    a.g.scrap = 0
+    screen('draft')
+    assert.ok(!a.bounds.some(b => b.key === 'KeyX'))
+    assert.ok(a.bounds.some(b => b.key === 'KeyQ'))
+    a.g.scrap = 30
+    press('KeyX')
+    screen('draft')
+    assert.equal(a.g.scrap, 0)
+    assert.ok(!a.bounds.some(b => b.key === 'KeyX'))
+    press(1)
+    assert.equal(a.g.level, 2)
+    assert.equal(a.g.scrap, 0)
+    assert.equal(a.screen, 'play')
+  }
+  saves.clear()
+  a = model()
+  a.padHints = pad
+  act(a, 'Enter', 0)
+  screen('difficulty')
+  press('KeyX')
+  for (let i = 0; i < Object.keys(guns).length; i++) {
+    a.cursor = i
+    screen('arm')
+    if (i >= 2) {
+      press(i)
+      assert.equal(a.screen, 'arm')
+    }
+  }
+  press(1)
+  press('KeyQ')
+  assert.equal(a.screen, 'mutant')
+  act(a, 'Escape')
+  for (let i = 0; i < coreKeys.length; i++) {
+    a.cursor = i
+    screen('core')
+    if (i >= 3) {
+      press(i)
+      assert.equal(a.screen, 'core')
+    }
+  }
+  act(a, 'Escape')
+  act(a, 'Escape')
+  screen('difficulty')
+  press('Escape')
+  Object.assign(a.prof, {
+    xp: 720,
+    kills: 1000,
+    bosses: 20,
+    kicks: 30,
+    wins: 3,
+    difficultyClears: 3,
+    air: 40,
+    chain: 6,
+    mail: 10,
+    contracts: 10,
+  })
+  act(a, 'Enter', 1)
+  screen('difficulty')
+  assert.equal(a.cursor, 3)
+  press(2)
+  press('KeyX')
+  press('KeyQ')
+  assert.equal(a.totalLegs, 10)
+  assert.equal(a.difficulty, 2)
+  assert.equal(a.opts.pup, 1)
+  const first = a.roll
+  press('ArrowRight')
+  assert.notEqual(a.roll, first)
+  press('ArrowLeft')
+  assert.equal(a.roll, first)
+  press(7)
+  const starter = a.starter
+  screen('arm')
+  assert.ok(!a.bounds.some((b) => b.key === 'ArrowRight'))
+  press(2)
+  assert.equal(a.starter, starter)
+  screen('core')
+  press('ArrowLeft')
+  assert.equal(a.rule, 3)
+  press(0)
+  press(0)
+  assert.equal(a.seconds.length, 0)
+  press(2)
+  press(3)
+  press(5)
+  assert.equal(a.screen, 'play')
+  assert.equal(a.g.players[1].second, coreKeys[5])
+  assert.equal(a.g.players[0].gun, 'twin')
+  assert.equal(a.g.players[1].gun, 'rail')
+  assert.equal(a.g.difficulty, 2)
+  a.g.finish = 0.001
+  tick(a)
+  screen('draft')
+  press('KeyB')
+  assert.equal(a.screen, 'book')
+  act(a, 'Escape')
+  press('KeyR')
+  assert.equal(a.screen, 'journal')
+  act(a, 'Escape')
+  const g = a.g
+  g.freeRoll = 1
+  const funds = g.scrap
+  press('KeyQ')
+  assert.equal(g.freeRoll, 0)
+  assert.equal(g.scrap, funds)
+  g.line.free = true
+  const bought = a.cursor
+  const extra = g.choices[bought].id
+  press('KeyX')
+  assert.ok(g.m[extra])
+  assert.equal(g.scrap, funds)
+  const free = a.cursor
+  assert.notEqual(free, bought)
+  press(bought)
+  assert.equal(a.screen, 'draft')
+  assert.equal(a.cursor, free)
+  const idx = free,
+    equipped = g.choices[idx].id
+  press(idx)
+  assert.equal(a.screen, 'play')
+  assert.ok(g.m[equipped])
+  assert.equal(g.level, 2)
+  // Layout fixtures never write to the actual browser profile.
+  g.finish = 0.001
+  tick(a)
+  const list = Object.keys(mods)
+  for (const [i, id] of list.entries()) {
+    a.cursor = i % 3
+    a.t = i / 30
+    if (mods[id][2] === 'trophy') {
+      a.screen = 'prize'
+      g.prize = list.filter((k) => mods[k][2] === 'trophy' && mods[k][3] === mods[id][3])
+      a.cursor = g.prize.indexOf(id)
+      screen('prize')
+    } else {
+      a.screen = 'draft'
+      const option = g.choices[a.cursor]
+      option.id = id
+      option.scene = i % 14
+      option.mod = 'light'
+      option.raid = Object.keys(raids)[i % 7]
+      screen('draft')
+    }
+  }
+  for (const id of Object.keys(stories)) {
+    g.signal = signal(g, id)
+    if (!g.signal) continue
+    a.screen = 'signal'
+    for (let i = 0; i < 3; i++) {
+      a.cursor = i
+      screen('signal')
+    }
+  }
+}
+console.log(
+  drawn + ' layouts passed. Difficulty, weapons, starter, cores, tickets, all parts and signals.',
+)

@@ -1,0 +1,85 @@
+RECOIL FOUNDRY 2    /    WINDOWS    /    0.51.0
+
+New here? Pick Ride solo or Local co-op, then press Enter on Easy.
+Use A/D to move, W to jump and hold F to fire. P2 uses the arrows and K.
+The goal is at the top. Esc shows controls, gear and the optional job.
+Kick a marked wreck with E or L. Jump and hold S+F or Down+K to fly.
+On the upgrade screen, Pair marks a part that works with your gear.
+Choose gear with X on Easy to pick your own kit and route.
+On an established career, Enter opens gear and Q starts Ride now on Easy.
+
+P1 wears a cyan dome. P2 has orange twin vents. In a boss fight,
+look between the two health panels for the next move. Two slashes
+show kick charges. The bar beside your core fills as it recharges.
+Press Esc to check the clock and scrap. Highlight a ticket to see
+its full upgrade effect and any matches with your build.
+
+Lost Cargo offers gear for both pilots. Read the orange price on a
+corrupted item before taking it. Change the Line changes the rest of
+the ride. Both stops have a Pass option. Press R from pause to see
+your choices and any secret combinations you have triggered.
+
+Beat a final boss, then pick Loop to keep your build on a new route.
+Your win counts even if you lose the loop. Same seed restarts from scratch.
+
+Night Shift
+Catch the ghost cars, chase sparks, shoot through the mirror or kick
+the gold lock for rewards. Kick a wreck to cancel its last attack.
+
+Look for Contraband after leg one and after the Kestrel and Kiln King.
+Recoil Winch    Hold jump again in midair. Fire, then let go of jump.
+Deadeye Spur    Parry a shot, then tap fire for a rail blast.
+Wreck Sling     Hold fire as you kick a wreck. Release within 3 seconds.
+Crosscut        Hit both sides of one enemy within 2 seconds.
+Loaded Dice     Graze shots, then kick to launch missiles.
+Blast Bellows   Tap fire three times to repel a volley.
+
+Shoot to fill the gold stripes. Counters release damage and reopen a
+cracked heart slot for repairs. Cracks clear when the fight ends.
+From Loop 2 on, leave any burning ring before it closes.
+The Kestrel   Dodge a full pass or kick back a claw, feather or dive.
+Kiln King     Jump the wave. Kick or land on an ingot once it turns mint.
+
+Pick Last departure at Midnight Junction to face the Conductor.
+Fire on green, release on red and move off the stamps. Kick the mint
+tickets back. Jump for high ones. Either pilot can cover both tickets.
+Vary where you kick. Jump the low train and stay under the high one.
+
+For normal browser play, open Recoil Foundry 2.html. To keep browser saves,
+use the same browser profile and replace the existing file in place.
+The game asks Chrome to keep the display awake during focused combat.
+The request also covers reward choices for up to a minute after your
+last action. Pause, switch tabs or leave the run to release it. This can
+use more battery. Chrome can refuse the request. Starting with a dim
+display can still cause pauses.
+
+If you already play with the separate Windows profile, double-click
+"Play Recoil Foundry 2.cmd". It needs Google Chrome for Windows.
+Press Enter to select and Esc to go back or pause.
+
+Use "Test Co-op.cmd" to watch the two maxed-out pilots play the full
+48 levels, including the return loop. It uses in-memory controls. Keep
+it visible for about 16 minutes. Save the results as JSON or CSV to
+compare the first 24 levels with the last 24.
+The test leaves your progress alone.
+
+Existing browser saves work directly in the HTML. No transfer is needed.
+
+Optional profile changes
+The launchers use a dedicated, persistent Chrome profile. Your regular
+browser's settings, saves and tabs stay where they are. To bring permanent
+progress over, open the old game as usual, select Career and press O.
+Then open the launcher, select Career, press I and choose the saved file.
+This merges career progress. Active rides and options stay in the old
+profile. Keep this folder and the HTML filename stable across upgrades.
+
+What changes
+Both launchers use Chrome's software compositor for this game profile
+to avoid a Windows presentation stall. Chrome still runs the same game,
+with the same canvas, art, particles and fixed simulation rate. Blending
+can round colors slightly differently. Compositing uses more CPU on some
+machines. On systems that perform better in normal Chrome, the two HTML
+files work directly. They use the profile of whichever browser opens them.
+
+No install, registry edits, copied browser data or power plan changes.
+Local profile folder   %LOCALAPPDATA%\Recoil Foundry 2\Chrome

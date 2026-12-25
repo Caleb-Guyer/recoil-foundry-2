@@ -1,0 +1,197 @@
+// Optional. With @napi-rs/canvas installed, run node tests/title-views.mjs.
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { blank, coreKeys } from '../catalog.js'
+import { newcomer } from '../onboarding.js'
+import { act, choices, model, tick } from '../session.js'
+import { render } from '../ui.js'
+
+const { createCanvas } = createRequire(import.meta.url)('@napi-rs/canvas')
+const c = createCanvas(512, 288).getContext('2d')
+globalThis.document = { createElement: () => createCanvas(1, 1) }
+const data = new Map()
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  value: { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) },
+})
+
+const rows = ['Ride solo', 'Local co-op', 'Career', 'Controls', 'Options']
+const saved = ['Continue', ...rows]
+const tiers = ['Easy', 'Normal', 'Hard', 'Overtime']
+function check(a, labels, screen = 'title') {
+  assert.equal(a.screen, screen)
+  assert.deepEqual(choices(a), labels)
+  render(c, a)
+  const shortcuts =
+    screen === 'title' ? ['KeyX'] : screen === 'difficulty' ? ['Enter', 'Escape'] : ['Escape']
+  if (screen === 'difficulty' && a.cursor === 0) shortcuts.push(newcomer(a.prof) ? 'KeyX' : 'KeyQ')
+  assert.equal(a.bounds.length, labels.length + shortcuts.length)
+  for (const [j, b] of a.bounds.entries()) {
+    const { x, y, w, h } = b
+    assert.ok(
+      w > 0 && h > 0 && x >= 0 && y >= 0 && x + w <= 512 && y + h <= 288,
+      'Out of bounds ' + JSON.stringify(b),
+    )
+    for (const p of a.bounds.slice(0, j)) {
+      assert.ok(
+        x >= p.x + p.w || x + w <= p.x || y >= p.y + p.h || y + h <= p.y,
+        'Overlapping targets ' + JSON.stringify([p, b]),
+      )
+    }
+  }
+  for (const i of labels.keys()) {
+    assert.ok(
+      a.bounds.some((b) => b.i === i && b.key === 'click'),
+      labels[i],
+    )
+  }
+  for (const shortcut of shortcuts)
+    assert.ok(a.bounds.some((b) => b.i === null && b.key === shortcut))
+}
+function click(a, label) {
+  const names = choices(a)
+  const alternate = a.screen === 'title' ? 'Boss practice' : 'Choose gear'
+  const hit = a.bounds.find((b) => (b.key === 'KeyX' ? alternate : names[b.i]) === label)
+  assert.ok(hit, 'Missing target ' + label)
+  act(a, hit.key, hit.i)
+}
+
+const a = model()
+for (const [label, dest] of [
+  ['Career', 'records'],
+  ['Controls', 'controls'],
+  ['Options', 'options'],
+  ['Boss practice', 'finals'],
+  ['Ride solo', 'difficulty'],
+]) {
+  check(a, rows)
+  click(a, label)
+  assert.equal(a.screen, dest)
+  if (dest === 'difficulty') {
+    check(a, tiers, 'difficulty')
+    assert.equal(a.two, false)
+    click(a, 'Choose gear')
+    assert.equal(a.screen, 'arm')
+    act(a, 'Escape')
+    check(a, tiers, 'difficulty')
+    for (const tier of tiers.slice(1)) {
+      click(a, tier)
+      check(a, tiers, 'difficulty')
+      assert.equal(tiers[a.cursor], tier)
+      act(a, 'KeyX')
+      assert.equal(a.screen, 'difficulty')
+    }
+  }
+  act(a, 'Escape')
+  if (['records', 'controls', 'options'].includes(dest)) assert.equal(rows[a.cursor], label)
+}
+
+// Launch and save an actual ride so a new model has to read the checkpoint.
+check(a, rows)
+click(a, 'Local co-op')
+check(a, tiers, 'difficulty')
+assert.equal(a.cursor, 0)
+click(a, 'Easy')
+assert.equal(a.screen, 'play')
+assert.equal(a.g.difficulty, 0)
+assert.equal(a.g.firstStops, true)
+assert.deepEqual(a.g.players.map((p) => p.gun), ['rivet', 'scatter'])
+assert.deepEqual(a.g.players.map((p) => p.core), coreKeys.slice(0, 2))
+tick(a, [blank(), blank()])
+act(a, 'Escape')
+act(a, 'Enter', choices(a).indexOf('Save + quit'))
+check(a, saved)
+
+const b = model()
+check(b, saved)
+act(b, 'ArrowUp')
+assert.equal(saved[b.cursor], 'Options')
+act(b, 'ArrowDown')
+assert.equal(saved[b.cursor], 'Continue')
+click(b, 'Ride solo')
+check(b, ['Continue', 'New ride'], 'replace')
+act(b, b.bounds.find((v) => v.i === null).key)
+check(b, saved)
+click(b, 'Local co-op')
+check(b, ['Continue', 'New ride'], 'replace')
+click(b, 'New ride')
+check(b, tiers, 'difficulty')
+assert.equal(b.two, true)
+click(b, 'Choose gear')
+assert.equal(b.screen, 'arm')
+act(b, 'Escape')
+check(b, tiers, 'difficulty')
+act(b, 'Escape')
+check(b, saved)
+click(b, 'Continue')
+assert.equal(b.screen, 'play')
+assert.equal(b.g.seed, a.check.seed)
+assert.equal(b.g.players.length, 2)
+assert.equal(b.g.difficulty, 0)
+assert.equal(b.g.firstStops, true)
+
+// Returning crews still choose their equipment directly, including on Easy.
+const veteran = model()
+veteran.prof.furthest = 3
+check(veteran, saved)
+click(veteran, 'Ride solo')
+check(veteran, ['Continue', 'New ride'], 'replace')
+click(veteran, 'New ride')
+check(veteran, tiers, 'difficulty')
+click(veteran, 'Easy')
+assert.equal(veteran.screen, 'arm')
+
+function still(t) {
+  a.opts.calm = true
+  a.t = t
+  check(a, saved)
+  return Buffer.from(c.getImageData(0, 0, 512, 288).data)
+}
+assert.ok(still(0).equals(still(4)), 'Reduced motion must freeze the title')
+// Follow the red cloth from the collar to each tapered tip across a full flutter.
+// Use the rendered menu so an occluding jacket or menu row fails this check too.
+a.opts.calm = false
+a.cursor = saved.indexOf('Controls')
+const tips = [new Set(), new Set()]
+for (let frame = 0; frame < 96; frame++) {
+  a.t = (Math.PI * frame) / (2 * 96)
+  render(c, a)
+  const { data: pixels, width } = c.getImageData(210, 176, 64, 54)
+  const cloth = new Set()
+  for (let i = 0; i < pixels.length; i += 4)
+    if (pixels[i] >= 145 && pixels[i + 1] < 155 && pixels[i + 2] <= 64) cloth.add(i / 4)
+  const connected = new Set([(209 - 176) * width + 262 - 210])
+  for (const p of connected)
+    for (const q of [p - width, p + width, p - 1, p + 1]) if (cloth.has(q)) connected.add(q)
+  for (const [i, x] of [212, 216].entries()) {
+    const end = [...cloth].filter(
+      (p) => p % width === x - 210 && (i === 0 || Math.floor(p / width) + 176 > 210),
+    )
+    assert.equal(end.length, 1, 'Blunt scarf tip at x=' + x + ', frame ' + frame)
+    assert.ok(connected.has(end[0]), 'Detached scarf at x=' + x + ', frame ' + frame)
+    tips[i].add(end[0])
+  }
+}
+assert.ok(
+  tips.every((s) => s.size > 1),
+  'Both scarf tips must flutter',
+)
+
+// The last puffs dissipate before the screen edge at maximum rightward travel.
+// Re-entering the menu must not reset the pistons to a different angle.
+function trainAt(t) {
+  a.t = t
+  render(c, a)
+  return Buffer.from(c.getImageData(360, 16, 152, 140).data)
+}
+const moving = trainAt(0.32)
+const margin = () => Buffer.from(c.getImageData(508, 16, 4, 55).data)
+const sky = margin()
+for (let frame = 0; frame < 120; frame++) {
+  trainAt(frame / 13)
+  assert.ok(margin().equals(sky), 'Smoke clipped at title edge')
+}
+assert.ok(moving.equals(trainAt(0.32)), 'Title train inherited another animation phase')
+console.log(
+  'Title checks passed. Difficulty locks, fresh ride, gear selection, practice, replacement, resume, reduced motion, 96 scarf frames and 120 train frames.',
+)

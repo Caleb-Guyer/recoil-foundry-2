@@ -1,0 +1,64 @@
+Campaign bot comparison on identical starting maps
+Seeds 1347 + i * 4079, i = 0..11, cycling all eight guns. One and two pilots separately.
+Normal mode, fresh profiles. Each campaign has ten scheduled legs and nine old parts.
+Route chosen by the old draft, first non-heist choice. Identical old initial spawns, enemy HP,
+cooldowns, map geometry, gates, hazards, drops, RNG and boss order. Standard gear only. Cores off.
+Each version uses its own simulation, healing between legs and kick rules. Later spawns can diverge.
+Always run right and fire, request a kick on target when off cooldown. No intentional brake solves.
+At most 4,800 input frames/leg. A timeout is inconclusive. Rates use landed kicks / gameplay seconds
+excluding freeze frames. Per-pilot rates divide by team size. Common legs count legs reached by both.
+Per-seed columns: level reached / result / successful kicks / gameplay seconds / per-pilot kicks per second.
+
+Pilots 1
+old wins 1/12 deaths 9 timeouts 2 mean level reached 10.00 mean levels cleared 9.08
+old successful kicks 2035 gameplay seconds 1744.18 team kicks/s 1.167 per pilot kicks/s 1.167
+old first leg per pilot kicks/s 1.792 common legs 65 per pilot kicks/s 1.331
+new wins 0/12 deaths 9 timeouts 3 mean level reached 5.42 mean levels cleared 4.42
+new successful kicks 524 gameplay seconds 1278.12 team kicks/s 0.410 per pilot kicks/s 0.410
+new first leg per pilot kicks/s 0.499 common legs 65 per pilot kicks/s 0.410
+1347 rivet old/10/dead/142/136.62/1.039 new/10/timeout/93/232.42/0.400
+5426 scatter old/10/dead/182/171.37/1.062 new/3/dead/20/41.52/0.482
+9505 rail old/10/dead/146/110.62/1.320 new/10/dead/62/154.27/0.402
+13584 saw old/10/timeout/191/162.58/1.175 new/10/timeout/123/283.23/0.434
+17663 swarm old/10/dead/174/132.42/1.314 new/3/dead/15/32.37/0.463
+21742 forge old/10/dead/175/147.92/1.183 new/3/dead/20/41.62/0.481
+25821 maul old/10/timeout/147/172.43/0.853 new/2/timeout/13/92.05/0.141
+29900 twin old/10/win/212/149.25/1.420 new/3/dead/18/36.65/0.491
+33979 rivet old/10/dead/181/149.70/1.209 new/6/dead/50/122.82/0.407
+38058 scatter old/10/dead/163/166.40/0.980 new/6/dead/53/123.08/0.431
+42137 rail old/10/dead/158/130.20/1.214 new/3/dead/19/36.42/0.522
+46216 saw old/10/dead/164/114.68/1.430 new/6/dead/38/81.68/0.465
+
+Pilots 2
+old wins 2/12 deaths 5 timeouts 5 mean level reached 10.00 mean levels cleared 9.17
+old successful kicks 2286 gameplay seconds 2051.85 team kicks/s 1.114 per pilot kicks/s 0.557
+old first leg per pilot kicks/s 0.720 common legs 94 per pilot kicks/s 0.624
+new wins 4/12 deaths 6 timeouts 2 mean level reached 7.83 mean levels cleared 7.17
+new successful kicks 1172 gameplay seconds 1835.10 team kicks/s 0.639 per pilot kicks/s 0.319
+new first leg per pilot kicks/s 0.352 common legs 94 per pilot kicks/s 0.319
+1347 rivet old/10/timeout/173/171.20/0.505 new/6/dead/68/97.77/0.348
+5426 scatter old/10/timeout/212/210.82/0.503 new/10/win/142/211.57/0.336
+9505 rail old/10/dead/167/139.57/0.598 new/6/dead/59/76.23/0.387
+13584 saw old/10/win/201/118.35/0.849 new/10/win/158/226.50/0.349
+17663 swarm old/10/dead/199/170.67/0.583 new/9/dead/106/153.40/0.346
+21742 forge old/10/timeout/197/164.77/0.598 new/10/win/132/187.20/0.353
+25821 maul old/10/timeout/163/194.77/0.418 new/2/timeout/20/116.38/0.086
+29900 twin old/10/dead/215/192.13/0.560 new/5/dead/53/78.37/0.338
+33979 rivet old/10/timeout/220/218.83/0.503 new/10/timeout/144/243.95/0.295
+38058 scatter old/10/dead/174/181.60/0.479 new/6/dead/70/100.87/0.347
+42137 rail old/10/win/173/123.52/0.700 new/10/dead/104/179.62/0.290
+46216 saw old/10/dead/192/165.63/0.580 new/10/win/116/163.25/0.355
+
+Preselected itinerary by seed, job.scene.mod.part
+1347 locks.0.normal.- power.6.jackpot.shock siege.1.light.shell marshal.0.normal.big locks.1.jackpot.heal vault.0.light.split baron.7.normal.stomp locks.1.light.cash siege.2.jackpot.echo boss.6.normal.shield
+5426 locks.0.normal.- power.7.jackpot.thorns escape.5.jackpot.swarm twins.4.normal.smart locks.7.spring.cloud power.4.jackpot.shield baron.7.normal.hook siege.4.normal.orbit bounty.0.jackpot.big boss.6.normal.mine
+9505 locks.0.normal.- vault.4.normal.mine siege.2.light.bat marshal.0.normal.burst vault.2.jackpot.ice power.5.light.wings baron.7.normal.thorns vault.1.spring.pool bridge.5.normal.clock boss.6.normal.return
+13584 locks.0.normal.- vault.4.normal.orbit siege.0.frost.shield twins.4.normal.skate vault.7.light.cloud locks.5.light.heal baron.7.normal.stun bounty.2.jackpot.clutch locks.3.normal.hook boss.6.normal.dive
+17663 locks.0.normal.- siege.1.light.mine escape.3.normal.echo baron.7.normal.charge vault.5.spring.stun escape.0.spring.skate twins.4.normal.burst locks.0.jackpot.shock vault.1.jackpot.bounce boss.6.normal.jet
+21742 locks.0.normal.- siege.1.light.orbit vault.3.jackpot.chain twins.4.normal.twin bridge.3.storm.shield power.1.spring.hook baron.7.normal.ice power.0.spring.smart locks.3.jackpot.stun boss.6.normal.wings
+25821 locks.0.normal.- power.5.jackpot.clutch siege.3.normal.impact baron.7.normal.shock power.0.storm.ice siege.1.normal.clock twins.4.normal.mine siege.1.light.wings vault.0.normal.mirror boss.6.normal.smart
+29900 locks.0.normal.- power.6.jackpot.flak escape.2.jackpot.skip marshal.0.normal.thorns escape.2.normal.pierce power.4.spring.stun baron.7.normal.shock bridge.5.jackpot.hook vault.4.normal.echo boss.6.normal.skate
+33979 locks.0.normal.- escape.6.light.heal bridge.7.light.hot twins.4.normal.rage power.5.jackpot.echo bounty.2.light.shield baron.7.normal.clock power.0.light.charge locks.1.light.impact boss.6.normal.shock
+38058 locks.0.normal.- escape.7.light.chain siege.5.spring.skate marshal.0.normal.thorns siege.1.jackpot.split vault.4.jackpot.impact baron.7.normal.big power.6.jackpot.dive vault.0.light.twin boss.6.normal.stun
+42137 locks.0.normal.- bounty.4.jackpot.rage locks.6.jackpot.cloud twins.4.normal.skip vault.1.light.pierce bridge.3.storm.jet baron.7.normal.bounce siege.0.spring.mine vault.3.jackpot.skate boss.6.normal.stomp
+46216 locks.0.normal.- bounty.4.jackpot.smart bridge.7.fast.skip baron.7.normal.dive locks.5.normal.charge vault.4.light.steal twins.4.normal.clock bridge.1.light.cash power.7.jackpot.stomp boss.6.normal.twin

@@ -1,0 +1,114 @@
+// Detached canvas regression checks for animation edges and prize art.
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { act, model, tick } from '../session.js'
+import { render } from '../ui.js'
+import { mods, coreKeys } from '../catalog.js'
+import { signal } from '../signals.js'
+import { guardianNames } from '../guardians.js'
+import { sidingOffer } from '../sidings.js'
+const { createCanvas } = createRequire(import.meta.url)('@napi-rs/canvas')
+globalThis.document = { createElement: () => createCanvas(1, 1) }
+globalThis.localStorage = { getItem: () => null, setItem: () => {} }
+const c = createCanvas(512, 288).getContext('2d')
+const a = model()
+let frames = 0
+function frame(t) {
+  a.t = t
+  render(c, a)
+  frames++
+}
+function pixels(x, y, w, h) {
+  const data = c.getImageData(x, y, w, h).data
+  return (u, v) => {
+    const i = 4 * (v * w + u)
+    return (data[i] << 16) + (data[i + 1] << 8) + data[i + 2]
+  }
+}
+act(a, 'Enter', 1)
+assert.equal(a.screen, 'difficulty')
+act(a, 'KeyX', 0)
+assert.equal(a.screen, 'arm')
+act(a, 'Enter', 0)
+a.prof.mail = 1
+a.opts.pup = 1
+a.cursor = 3
+// The return turn is the tightest fit with P2 and the companion together.
+frame(0.15)
+assert.equal(pixels(490, 95, 1, 1)(0, 0), 0xffbd3e, 'Saw turned outside the preview')
+act(a, 'Enter', 0)
+for (const [id, color] of [
+  ['cr_saber', 0xff8ba2],
+  ['cr_void', 0xcc94ff],
+]) {
+  a.cursor = coreKeys.indexOf(id)
+  for (let i = 0; i < 48; i++) {
+    frame(i / 24)
+    const pixel = pixels(350, 36, 162, 105)
+    let count = 0
+    for (let y = 0; y < 105; y++)
+      for (let x = 0; x < 162; x++)
+        if (pixel(x, y) === color) {
+          count++
+          assert.ok(y > 0 && y < 104 && x < 161, id + ' clipped at frame ' + i)
+        }
+    assert.ok(count > 30, id + ' effect missing')
+  }
+}
+act(a, 'Enter', 0)
+act(a, 'Enter', 0)
+a.g.finish = 0.001
+tick(a)
+const g = a.g
+assert.equal(a.screen, 'draft')
+function checkRim(id, x, y, inner, outer) {
+  const pixel = pixels(x - outer, y - outer, 2 * outer + 1, 2 * outer + 1)
+  for (let v = -outer; v <= outer; v++)
+    for (let u = -outer; u <= outer; u++) {
+      const dist = u * u + v * v
+      if (dist <= (inner + 0.5) ** 2 || dist > (outer + 0.5) ** 2) continue
+      const col = pixel(u + outer, v + outer)
+      // The two enamel glints intentionally sit on opposite sides of the seal.
+      if (
+        outer === 37 &&
+        Math.abs(Math.abs(u) - 29) <= 4 &&
+        Math.abs(Math.abs(v) - 22) <= 4 &&
+        u * v < 0
+      )
+        continue
+      assert.equal(col, 0xffbd3e, id + ' crossed its rim at ' + [u, v])
+    }
+}
+a.cursor = 0
+for (const [id, mod] of Object.entries(mods)) {
+  if (mod[2] === 'trophy') continue
+  delete g.m[id]
+  g.choices[0].id = id
+  frame(frames / 30)
+  checkRim(id, 90, 64, 21, 23)
+}
+a.screen = 'heirloom'
+for (const [id, chest] of [
+  ['loom', ['shears', 'mantle']],
+  ['bells', ['clapper', 'choir']],
+  ['mint', ['fist', 'crown']],
+]) {
+  g.sidingPass = id
+  g.siding = { id, name: sidingOffer(g).name }
+  g.guardian = { name: guardianNames[id] }
+  g.chest = chest
+  for (const i of [0, 1]) {
+    a.cursor = i
+    for (let n = 0; n < 24; n++) {
+      frame(n / 10)
+      checkRim(chest[i], 132 + i * 248, 79, 35, 37)
+    }
+  }
+}
+a.screen = 'signal'
+g.signal = signal(g, 'duel')
+frame(0)
+assert.notEqual(pixels(20, 259, 1, 1)(0, 0), 0x121327, 'Landscape stopped above footer')
+console.log(
+  'Checked preview edges, ticket and heirloom rims, and event landscape in ' + frames + ' frames.',
+)

@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline'; worker-src blob:; img-src data: blob:"
+    />
+    <title>Recoil Foundry 2 · Co-op performance test</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+        --ink: #fff2db;
+        --muted: #b7b4c7;
+        --line: #3b344e;
+        --gold: #ffbb4d;
+        --mint: #63edcd;
+        --plate: #1c182b;
+      }
+      body {
+        margin: 0;
+        background: #100e1c;
+        color: var(--ink);
+        font:
+          15px/1.45 system-ui,
+          sans-serif;
+      }
+      main {
+        width: min(94%, 1080px);
+        margin: 0 auto;
+        padding: clamp(10px, 3vh, 36px) 0 25px;
+      }
+      header,
+      .row,
+      footer,
+      nav {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      header {
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 12px;
+        margin-bottom: 16px;
+      }
+      .brand,
+      h1 {
+        font-family: Impact, 'Arial Narrow', system-ui, sans-serif;
+        text-transform: uppercase;
+        font-weight: 400;
+        font-style: italic;
+        line-height: 1;
+        letter-spacing: 0.015em;
+      }
+      .brand strong, h1 strong {
+        font-weight: inherit;
+      }
+      .brand {
+        font-size: clamp(20px, 3vw, 30px);
+      }
+      .brand:before {
+        content: '';
+        display: inline-block;
+        width: 28px;
+        height: 0.72em;
+        transform: skew(-18deg);
+        background: repeating-linear-gradient(90deg, var(--gold) 0 6px, transparent 6px 10px);
+        margin: 0 12px 0 4px;
+      }
+      strong,
+      b {
+        color: var(--gold);
+      }
+      small,
+      .readout,
+      th,
+      td,
+      .tag,
+      button {
+        font:
+          bold 13px/1.4 Consolas,
+          'Courier New',
+          monospace;
+        font-variant-numeric: tabular-nums;
+      }
+      small,
+      .tag,
+      th,
+      button {
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+      }
+      .tag,
+      small,
+      p,
+      th {
+        color: var(--muted);
+      }
+      .tag {
+        color: var(--mint);
+      }
+      h1 {
+        font-size: clamp(38px, 6vw, 76px);
+        margin: 18px 0 14px;
+      }
+      p {
+        margin: 8px 0;
+        max-width: 70ch;
+      }
+      button {
+        padding: 13px 20px;
+        background: var(--gold);
+        color: #1a1223;
+        border: none;
+        cursor: pointer;
+        box-shadow: 0 4px 0 #ba5728;
+      }
+      button:hover {
+        background: #ffdc8e;
+      }
+      button:active {
+        transform: translateY(2px);
+      }
+      button:focus-visible {
+        outline: 3px solid white;
+        outline-offset: 5px;
+      }
+      .secondary {
+        background: #332d49;
+        color: var(--ink);
+        box-shadow: 0 4px 0 #242035;
+      }
+      .secondary:hover {
+        background: #4c416c;
+      }
+      #start {
+        padding: clamp(20px, 5vw, 60px);
+        background: linear-gradient(
+          118deg,
+          #241f36 72%,
+          #30263f 72%,
+          #30263f 74%,
+          #241f36 74%,
+          #241f36 76%,
+          #30263f 76%,
+          #30263f 78%,
+          #241f36 78%
+        );
+        border-left: 5px solid var(--gold);
+      }
+      #start p {
+        font-size: 16px;
+        max-width: 54ch;
+      }
+      #start button {
+        margin: 20px 0 30px;
+      }
+      #start small {
+        display: block;
+        letter-spacing: 0.025em;
+        text-transform: none;
+      }
+      #track {
+        display: flex;
+        gap: 3px;
+        margin: 10px 0 14px;
+      }
+      #track i {
+        height: 5px;
+        background: var(--line);
+        flex: 1;
+      }
+      #track i:nth-child(4n + 1) {
+        margin-left: 4px;
+      }
+      #track i:first-child {
+        margin: 0;
+      }
+      #track i:nth-child(25) {
+        margin-left: 10px;
+      }
+      #track .past {
+        background: var(--mint);
+      }
+      #track .next {
+        background: var(--gold);
+      }
+      canvas {
+        display: block;
+        width: min(100%, max(480px, calc((100vh - 215px) * 16 / 9)));
+        height: auto;
+        image-rendering: pixelated;
+        margin: 0 auto;
+        outline: 1px solid var(--line);
+      }
+      .readout {
+        color: var(--ink);
+        font-size: 15px;
+      }
+      #detail {
+        margin-top: 12px;
+      }
+      #detail span {
+        color: var(--muted);
+      }
+      #result h1 {
+        font-size: clamp(32px, 5vw, 52px);
+      }
+      #halves {
+        white-space: pre-line;
+        color: var(--mint);
+        font-variant-numeric: tabular-nums;
+      }
+      #notice {
+        color: var(--gold);
+      }
+      nav {
+        margin: 20px 0 25px;
+        justify-content: start;
+      }
+      .scroll {
+        overflow: auto;
+        border-top: 1px solid var(--line);
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        text-align: right;
+        white-space: nowrap;
+      }
+      th,
+      td {
+        padding: 8px 10px;
+        border-bottom: 1px solid #2b253a;
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+      }
+      tr:nth-child(even) {
+        background: var(--plate);
+      }
+      td:first-child {
+        color: var(--mint);
+        text-transform: uppercase;
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        margin-top: 14px;
+        padding-top: 10px;
+      }
+      footer small {
+        font-size: 11px;
+        line-height: 1.5;
+        letter-spacing: 0.05em;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 700px) {
+        header,
+        .row,
+        footer {
+          gap: 5px;
+        }
+        .readout {
+          font-size: 13px;
+        }
+        #start {
+          background: var(--plate);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">Recoil Foundry <strong>2</strong></div>
+        <small>Co-op performance test</small>
+      </header>
+      <section id="start">
+        <div class="tag" id="route"></div>
+        <h1>Full <strong>throttle</strong></h1>
+        <p>
+          Both pilots start with six maxed mutations and four of every freight item. A recorded crew
+          plays the whole campaign at normal speed with full effects and audio.
+        </p>
+        <p>
+          Keep this tab visible for about <b id="estimate"></b>. The test repeats the opening fight, then
+          draws a moving square for 30 seconds to check Chrome without combat.
+        </p>
+        <button id="launch">Start run &nbsp; ▶</button>
+        <small
+          >No controls needed. No save changes. You can download your results when the test
+          ends.</small
+        >
+      </section>
+      <section id="run" hidden>
+        <div class="row">
+          <span class="tag" id="stage">Preparing the crew</span
+          ><span class="readout" id="clock">00:00</span>
+        </div>
+        <div id="track"></div>
+        <canvas
+          id="rail"
+          width="512"
+          height="288"
+          aria-label="Self-running campaign replay"
+        ></canvas>
+        <div id="detail" class="row readout">
+          <span id="live">Normal speed · Full effects</span
+          ><span id="hint">Keep this tab visible</span>
+        </div>
+      </section>
+      <section id="result" hidden aria-live="polite">
+        <div class="tag" id="badge"></div>
+        <h1 id="headline"></h1>
+        <p id="summary"></p>
+        <p id="halves" hidden></p>
+        <p id="timing"></p>
+        <p id="notice"></p>
+        <nav>
+          <button id="save">Download report · JSON</button
+          ><button class="secondary" id="csv">Level data · CSV</button
+          ><button class="secondary" id="reset">Run again</button>
+        </nav>
+        <p>
+          FPS counts game frames with a simulation step. Main measures updates and drawing requests.
+          Canvas measures time from the start of the update through drawing the returned frame.
+          Browser gaps measure time between animation callbacks. These timings cannot confirm what
+          reached the physical display.
+        </p>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Level</th>
+                <th>FPS</th>
+                <th>Main p95</th>
+                <th>Canvas p95</th>
+                <th>Max frame gap</th>
+                <th>Over 50 ms</th>
+                <th>Max browser gap</th>
+                <th>Peak shots</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </section>
+      <footer>
+        <small>Offline &nbsp; / &nbsp; Local results only</small
+        ><small>Sidewinder + Rail Spike &nbsp; · &nbsp; 3717316</small>
+      </footer>
+      <noscript>Open this file in Chrome with JavaScript enabled to run the test.</noscript>
+    </main>
+    <script>
+      /* BOOT */
+    </script>
+  </body>
+</html>

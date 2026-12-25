@@ -1,0 +1,30 @@
+{
+  "name": "recoil-foundry-2",
+  "private": true,
+  "version": "0.51.0",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "build:windows": "node windows.mjs",
+    "bench:watch": "node tests/check-portable.mjs --watch",
+    "bench:pauses": "node tests/browser-bench.mjs --pauses",
+    "bench:portable": "node tests/browser-tour.mjs --portable --loop",
+    "bench:loop": "node tests/browser-tour.mjs --loop",
+    "bench:tour": "node tests/browser-tour.mjs",
+    "bench": "node tests/browser-bench.mjs",
+    "balance": "node tests/balance.mjs",
+    "balance:difficulty": "node tests/difficulty-bench.mjs",
+    "balance:routes": "node tests/route-bench.mjs",
+    "balance:first": "node tests/first-trip.mjs",
+    "balance:loop": "node tests/loop-duels.mjs",
+    "midbosses": "node tests/midboss-bench.mjs --use tests/midboss-starts.json",
+    "secret:movement": "node tests/secret-movement.mjs",
+    "secret": "node tests/secret-bench.mjs --bot fast",
+    "finals": "node tests/finals-bench.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "playwright-core": "1.62.1"
+  }
+}

@@ -1,0 +1,1454 @@
+import { charges, helmet, returnCall } from './instruments.js'
+import { visualLoad, quietSky, platformEdge, impactPass, drawRay, drawRipple } from './clarity.js'
+import { slideProgress } from './guardian-habits.js'
+import { drawApproach as drawGuardianApproach } from './guardian-approach.js'
+import { drawApproach as drawFinalApproach, drawBrakeGrip } from './final-approach.js'
+import { drawForeman } from './foreman.js'
+import { drawGuardian, guardianField } from './guardian-art.js'
+import { drawSpecimen } from './specimens.js'
+import { drawHeirlooms } from './heirlooms.js'
+import { drawEvolutions } from './evolutions.js'
+import { drawSidings, sidingHint } from './sidings.js'
+import { drawMutants } from './mutant-view.js'
+import { drawFinale, drawFinalBar } from './finale.js'
+import { pursuitMeter, pace } from './pursuit.js'
+import {
+  simpleRide,
+  learning,
+  objective,
+  controls,
+  powerName,
+  technique,
+  kickOwner,
+  needsLift,
+} from './onboarding.js'
+import { moveSign } from './move-sign.js'
+import { badge, keycap as controlCap } from './panels.js'
+import { cargoField, lockerMark, lockerStrip, drawCutter } from './freight-view.js'
+import { drawRush } from './rush-art.js'
+import { showField, showBar, rivalCue, drawStrike } from './show-view.js'
+import { drawTags, pilotTags, rescueCall, pilotBadge, leftSeat } from './pilot-hud.js'
+import {
+  fieldOffset,
+  seat,
+  callout,
+  bossMeter,
+  ink as hudInk,
+  panel as hudPanel,
+  fog as hudFog,
+  rule as hudRule,
+} from './combat-ui.js'
+import { drawCall, drawPressure, reviveTime } from './pressure.js'
+import { drawIncident } from './incidents.js'
+import { drawGhost, drawLamp } from './ghost.js'
+import { spoilsHooks } from './spoils.js'
+import { signalHooks } from './signals.js'
+import { drawOddities } from './oddities.js'
+import { drawWorldEvents } from './world-events.js'
+import { drawContraband } from './contraband.js'
+import { drawNightCrew, drawNightField } from './night-crew.js'
+import { drawLoopBoss, loopField } from './loop-boss-art.js'
+import { loopCue } from './loop-boss.js'
+import { drawBacklash, backlashCue } from './backlash.js'
+import { drawConductor, conductorField, conductorCue } from './conductor.js'
+import { nightSky, drawNightShift } from './night-shift.js'
+import { drawArea, drawObjective, tips } from './areas.js'
+import { outside, drawOutside } from './outsiders.js'
+import { beasts, drawBeast, drawBeastField } from './bestiary.js'
+import { drawRaid, raids } from './raids.js'
+import { trophyHooks } from './trophies.js'
+import { recovery, validMark, mortarRadius } from './sim.js'
+import { cores, coreHooks } from './cores.js'
+import { weaponHooks } from './weaponry.js'
+import { relicHooks } from './relics.js'
+import { contracts, success, total } from './catalog.js'
+import { drawPup } from './pup.js'
+import { drawTrack } from './track.js'
+import { world } from './world.js'
+import { drawShots, drawHostiles } from './shot-art.js'
+import { drawHero, drawFoe, muzzlePose } from './actors.js'
+import { drawDeck, drawPlatform } from './train.js'
+import { drawMarshal, drawLoop } from './marshal.js'
+import { drawBoss, drawBaron, drawTwins } from './boss.js'
+import {
+  workerInk,
+  at,
+  canvas,
+  canStamp,
+  roundSprite,
+  rect as r,
+  line as l,
+  ring,
+  disk,
+  text,
+  label,
+  clamp,
+  R,
+  dark,
+  mint,
+  cream,
+  red,
+  gold,
+} from './ink.js'
+import {
+  regular,
+  guns,
+  allJobs as jobs,
+  allBosses as bosses,
+  scenes,
+  length,
+  weather,
+} from './catalog.js'
+const { sin, cos, PI, abs, floor } = Math
+export { at }
+export function cog(c, x, y, col = gold, big = false) {
+  let a = big ? 7 : 4
+  roundSprite(c, x, y, a + 1, dark)
+  roundSprite(c, x, y, a, '#c25830')
+  roundSprite(c, x, y - 1, a - 1, col)
+  roundSprite(c, x, y, Math.floor(a * 0.41), dark)
+  if (big)
+    for (let i = 0; i < 8; i++) {
+      let t = (i * PI) / 4
+      r(c, x + cos(t) * 8 - 1, y + sin(t) * 8 - 1, 3, 3, cream)
+    }
+  else r(c, x - 2, y - 2, 2, 1, cream)
+}
+const hearts = new Map()
+export function heart(c, x, y, col) {
+  if (!workerInk && col?.length === 7 && c.globalAlpha === 1 && canStamp(c)) {
+    let plate = hearts.get(col)
+    if (!plate) {
+      plate = canvas(9, 8, (b) => paintHeart(b, 0, 0, col))
+      if (hearts.size >= 24) hearts.clear()
+      hearts.set(col, plate)
+    }
+    c.drawImage(plate, R(x), R(y))
+    return
+  }
+  paintHeart(c, x, y, col)
+}
+function paintHeart(c, x, y, col) {
+  r(c, x + 1, y, 3, 2, col)
+  r(c, x + 5, y, 3, 2, col)
+  r(c, x, y + 1, 9, 3, col)
+  for (let i = 1; i <= 4; i++) r(c, x + i, y + 3 + i, 9 - i * 2, 1, col)
+  if (col !== '#604157') r(c, x + 1, y + 1, 2, 1, cream)
+}
+// Keep small prompts legible over sun, snow and glowing machinery.
+function caption(c, word, x, y, color = cream) {
+  for (const d of [-1, 1]) {
+    text(c, word, x + d, y, dark, 1, 'center')
+    text(c, word, x, y + d, dark, 1, 'center')
+  }
+  text(c, word, x, y, color, 1, 'center')
+}
+
+function drop(c, b, t, frame) {
+  const x = b.x,
+    y = b.hoop ? b.y : b.y + sin(t * 4 + b.x) * 2
+  if (b.kind === 'ore') {
+    ring(c, x, y, 9, gold)
+    disk(c, x, y, 5, dark)
+    disk(c, x, y, 4, gold)
+    r(c, x - 2, y - 2, 3, 2, cream)
+  } else if (b.kind === 'mail') {
+    // One marker through the whole climb. Keep its caption under the
+    // envelope, clear of the pilot panels, patrol timer and mail platform.
+    const { left, top } = frame
+    if (x < left || x >= left + 512) return
+    const cx = clamp(x, left + 12, left + 499)
+    const high = b.y + frame.lift < 37
+    if (high) {
+      const yy = top + 5 + R(sin(t * 4))
+      l(c, cx - 5, yy + 4, cx - 1, yy, dark, 3)
+      l(c, cx - 1, yy, cx + 3, yy + 4, dark, 3)
+      l(c, cx - 4, yy + 5, cx, yy + 1, mint)
+      l(c, cx, yy + 1, cx + 4, yy + 5, mint)
+    } else {
+      const cy = Math.max(y, top + 7)
+      r(c, cx - 10, cy - 7, 21, 15, dark)
+      r(c, cx - 9, cy - 6, 19, 13, cream)
+      l(c, cx - 9, cy - 5, cx, cy + 1, red, 2)
+      l(c, cx, cy + 1, cx + 8, cy - 5, red, 2)
+    }
+    const ty = Math.max(top + 17, b.y + 10)
+    caption(c, 'AIR MAIL', clamp(cx, left + 26, left + 485), ty, high ? cream : mint)
+  } else if (b.kind === 'heart') {
+    disk(c, x, y, 7, dark)
+    heart(c, x - 4, y - 4, '#ff4462')
+  } else if (b.kind === 'speed') {
+    disk(c, x, y, 6, dark)
+    l(c, x - 2, y + 3, x + 1, y - 1, mint, 2)
+    l(c, x - 3, y, x, y - 4, mint, 2)
+  } else {
+    if (b.kind === 'key') {
+      // Hoops have an open center. Frame collectible cogs in a diamond
+      // so their silhouette stays distinct from kickable round wrecks.
+      if (!b.hoop) {
+        for (let i = -14; i <= 14; i++) {
+          const half = 14 - abs(i)
+          r(c, x - half, y + i, 2 * half + 1, 1, dark)
+        }
+        for (const side of [-1, 1]) {
+          l(c, x, y - 12, x + side * 12, y, cream)
+          l(c, x, y + 12, x + side * 12, y, gold)
+          for (const dy of [-4, 4]) r(c, x + side * 4 - 1, y + dy - 1, 3, 3, mint)
+        }
+        disk(c, x, y, 5, mint)
+        r(c, x - 7, y - 1, 15, 3, mint)
+        r(c, x - 1, y - 7, 3, 15, mint)
+        disk(c, x, y, 2, dark)
+      }
+      // The high platforms leave no room above the pickup for text.
+      if (x >= frame.left && x < frame.left + 512 && y + 4 < frame.bottom) {
+        const side = b.hoop || frame.elevator || b.y < 74
+        const offset = b.hoop ? (x < 256 ? 37 : -37) : x > frame.cam + 465 ? -28 : 28
+        const tx = side ? x + offset : x
+        caption(
+          c,
+          'GET',
+          clamp(tx, frame.left + 11, frame.left + 500),
+          Math.max(frame.top, side ? y - 4 : y - 24),
+        )
+      }
+    } else cog(c, x, y, gold, b.kind !== 'coin')
+  }
+}
+// A brass eye replaces the ordinary exclamation while a machine is
+// acting on a read. The same silhouette identifies its name in the HUD.
+export function watch(c, x, y) {
+  r(c, x - 8, y - 2, 17, 5, dark)
+  r(c, x - 6, y - 4, 13, 9, dark)
+  r(c, x - 3, y - 6, 7, 13, dark)
+  for (const d of [-1, 1]) {
+    l(c, x - 6, y, x - 2, y + d * 3, gold, 2)
+    l(c, x + 6, y, x + 2, y + d * 3, gold, 2)
+    r(c, x - 1, y + d * 3, 3, 1, cream)
+  }
+  r(c, x - 1, y - 1, 3, 3, cream)
+}
+function readout(c, g, boss) {
+  const s = g.scout,
+    m = s?.alert
+  if (!m || g.finish || s.turn > m.until || g.pressure?.event || g.pressure?.fuse) return
+  const e = g.foes.find((f) => f.uid === m.uid && f.hp && f.flareUntil > 0)
+  if (!e) return
+  const who = m.boss ? (g.job === 'twins' ? 'SAW ' + (e.id + 1) : '') : regular[m.kind]?.[0] || ''
+  const x = boss ? 114 : 256 - ((m.cue.length + who.length) * 3 + 26),
+    y = boss ? 275 : 13
+  const width = 52 + (who.length + m.cue.length) * 6
+  if (!boss) {
+    r(c, x, y, width, 14, dark)
+    r(c, x + 2, y + 13, width - 4, 1, '#854139')
+  }
+  watch(c, x + 12, y + (boss ? 6 : 7))
+  if (who) text(c, who + ' /', x + 25, y + (boss ? 3 : 4), gold)
+  const cue = e.loop ? 'LASSO' : e.hives?.some((h) => h.silk) ? 'TRIPWIRE' : m.cue
+  text(c, cue, x + 25 + (who ? who.length * 6 + 18 : 0), y + (boss ? 3 : 4), cream)
+  if (boss && !who) {
+    const help = {
+      LASSO: 'STEP OUT OR STOMP HIS HAT',
+      TRIPWIRE: 'SHOOT THE HIVE TO CUT THE LINE',
+      'LOW COIN': 'SHOOT THE COIN',
+      'HIGH COIN': 'SHOOT THE COIN',
+      'OLD DODGE': 'CHANGE DIRECTION',
+      'EARLY TIDE': 'KICK THE VALVE',
+      'VENT NOW': 'KICK THE VALVE',
+      'TWO WAVES': 'WATCH THE SECOND ROW',
+      'CAVE IN': 'LEAVE THE MARKED COLUMNS',
+      TRACKING: 'LEAVE A WAY OUT',
+    }[cue]
+    if (help) text(c, help, 489, y + 3, mint, 1, 'right')
+  }
+}
+// Draw elite silhouettes at native resolution first. Scaling the individual
+// strokes gives hairline seams and changes their brightness with each pose.
+let eliteBrush
+export function machine(c, g, e, t, pads) {
+  if (e.kind === 'marshal' && e.loop) drawLoop(c, e)
+  let x = e.x,
+    y = e.y
+  if (e.hp > 0 && e.cart) ring(c, x, y, 21, gold)
+  if (e.warn > 0) {
+    if (e.hunter) label(c, '+18', x, y - 42, gold)
+    ring(c, x, y, 15 + floor(e.warn * 17), gold)
+    label(c, '!', x, y - 4)
+    return
+  }
+  const marked = validMark(g, e)
+  const early = marked && (learning(g) || (e.vault && simpleRide(g)))
+  const guide = early && kickOwner(g, e)
+  const target = guide || (marked && g.players.find((a) => a.target === e.uid && a.hp > 0))
+  const hint =
+    guide ||
+    (!early &&
+      target &&
+      !target.dashCD &&
+      !target.kicks &&
+      (target.springs ?? 2) > 0 &&
+      g.level === 1)
+      ? pads?.[target.id]
+        ? 'B'
+        : target.id
+          ? 'L'
+          : 'E'
+      : ''
+  if (e.hp <= 0 && !e.boss) {
+    if (!e.hot) return
+    y += sin(t * 8) * 2
+    cog(c, x, y, mint, true)
+    ring(c, x, y, 10, mint)
+  } else {
+    if (e.night) drawNightCrew(c, g, e, t)
+    else if (e.boss && g.conductor) drawConductor(c, g, e, t)
+    else if (e.boss && g.loopBoss) drawLoopBoss(c, g, e, t)
+    else if (e.guardian) drawGuardian(c, g, e, t)
+    else if (e.kind === 'ghost') drawGhost(c, g, e, t)
+    else if (outside[e.kind]) drawOutside(c, g, e, t)
+    else {
+      // Scale ground machines about their feet rather than burying their tracks.
+      const rise = e.elite && !e.fly && e.ground ? (244 - e.ground) * 0.25 : 0
+      at(c, x, y - R(rise), e.elite ? 1.25 : 1, () => {
+        if (e.boss) {
+          if (e.rushDir === 1) c.scale(-1, 1)
+          let state = { ...e, health: e.hp / e.max, dead: e.hp <= 0 }
+          if (e.kind === 'marshal') drawMarshal(c, state, t)
+          if (e.kind === 'boss') at(c, -56, 42, 1, () => drawBoss(c, state, t))
+          if (e.kind === 'twins') drawTwins(c, state, t)
+          if (e.kind === 'baron') drawBaron(c, state, t)
+        } else if (e.lamp) drawLamp(c, t)
+        else if (e.ore || e.nest || e.cage) drawObjective(c, e, t)
+        else if (e.object) {
+          const can = e.kind === 'can',
+            a = can ? 8 : 14
+          r(c, -a, -a, a * 2, a * 2, dark)
+          r(c, 1 - a, 2 - a, 2 * a - 2, 2 * a - 4, '#9c3350')
+          r(c, 3 - a, 2 - a, 2 * a - 8, 2 * a - 5, e.flash ? cream : '#e95138')
+          r(c, 3 - a, 1 - a, 2 * a - 5, 2, gold)
+          r(c, -a, -4, a * 2, 8, dark)
+          if (can) {
+            r(c, -2, -2, 5, 5, gold)
+            r(c, -1, -1, 3, 3, red)
+          } else {
+            ring(c, 0, 0, 9, dark, 2)
+            disk(c, 0, 0, 7, gold)
+            disk(c, 0, 0, 5, red)
+            disk(c, 0, 0, 3, cream)
+            if (e.kind === 'lock') {
+              disk(c, 0, -1, 2, dark)
+              r(c, -1, 0, 3, 4, dark)
+            }
+            if (e.vault) {
+              r(c, -11, -17, 22, 6, dark)
+              r(c, -7, -22, 14, 6, dark)
+              r(c, -4, -19, 8, 4, gold)
+            }
+            if (e.kind === 'coil') {
+              r(c, -11, -18, 22, 5, dark)
+              r(c, -8, -16, 16, 2, mint)
+              r(c, -11, 14, 22, 4, dark)
+            }
+          }
+        } else {
+          const draw = beasts[e.kind] ? drawBeast : drawFoe
+          if (!e.elite || !canStamp(c)) {
+            draw(c, e, t)
+          } else {
+            if (!eliteBrush) {
+              const sprite = canvas(64, 64, () => {})
+              eliteBrush = sprite.getContext('2d')
+              eliteBrush.imageSmoothingEnabled = false
+              eliteBrush.translate(32, 32)
+            }
+            eliteBrush.clearRect(-32, -32, 64, 64)
+            draw(eliteBrush, e, t)
+            c.imageSmoothingEnabled = false
+            c.drawImage(eliteBrush.canvas, -32, -32)
+          }
+        }
+      })
+    }
+    if (!e.boss && e.hp > 0) {
+      if (e.foreman) drawForeman(c, g, e, t)
+      // Keep the bar outside the kick brackets. At the ceiling flip the
+      // entire row beneath the foe, independent of camera shake.
+      const hat = e.foreman?.kind === 'marshal' ? 18 : 0
+      const side = y + (g.lift || 0) < e.r + 59 + hat ? 1 : -1
+      const bar = R(y) + side * (R(e.r) + (e.cart ? 11 : 9)) - (side < 0 ? hat : 0)
+      const meter = e.elite || e.hp < e.max || e.burn > 0
+      if (meter) {
+        r(c, x - 10, bar - 1, 20, 3, dark)
+        r(c, x - 9, bar, Math.max(1, R((18 * e.hp) / e.max)), 1, e.ice ? '#74ebff' : red)
+        if (e.burn > 0)
+          for (const d of [-1, 1]) {
+            const u = x + d * 12
+            const h = 4 + R(sin(t * 20 + d))
+            r(c, u - 1, bar + 2 - h, 3, h, dark)
+            r(c, u, bar + 3 - h, 1, h - 1, gold)
+            r(c, u, bar + 1, 1, 1, red)
+          }
+      }
+      const reading = g.scout && e.flareUntil > g.scout.turn
+      const alert = reading || e.wind > 0.23
+      const row = bar + side * (meter ? 10 : marked || e.cart ? 5 : 2)
+      // Arrange the crown, patrol warning, veteran stripes and the first
+      // kick hint side by side, so that none can cover the attack cue.
+      const width =
+        (e.elite ? 13 : 0) +
+        (alert ? (reading ? 19 : 13) : 0) +
+        (e.veteran ? 12 : 0) +
+        (hint ? (e.vault ? 15 : 11) : 0) +
+        (e.hunter ? 20 : e.cart || (e.vault && !hint) ? 26 : 0)
+      let left = R(x - width / 2)
+      const camera = R(g.cam || 0)
+      if (width && x >= camera && x < camera + 512)
+        left = clamp(left, camera + 3, camera + 509 - width)
+      if (e.elite) {
+        r(c, left, row - 3, 12, 7, dark)
+        r(c, left + 1, row + 1, 10, 2, gold)
+        for (let i = 1; i <= 9; i += 4) r(c, left + i, row - 2, 2, 4, gold)
+        left += 13
+      }
+      if (reading) {
+        watch(c, left + 9, row)
+        left += 19
+      } else if (alert) {
+        disk(c, left + 6, row, 5, dark)
+        text(c, '!', left + 6, row - 3, red, 1, 'center')
+        left += 13
+      }
+      if (e.veteran) {
+        for (const w of [4, 2]) {
+          const mid = left + 6 - w / 2
+          for (const v of [-2, 2])
+            for (const d of [-1, 1])
+              l(
+                c,
+                mid + d * 3,
+                row + v + 2 - w / 2,
+                mid,
+                row + v - w / 2,
+                w === 4 ? dark : '#ff9c37',
+                w,
+              )
+        }
+        left += 12
+      }
+      if (hint && e.vault) {
+        controlCap(c, hint, left, row - 9, seat(target), true)
+      } else if (hint) {
+        r(c, left, row - 5, 10, 11, dark)
+        text(c, hint, left + 5, row - 3, seat(target), 1, 'center')
+        left += 11
+      }
+      if (e.vault && !hint && (!simpleRide(g) || marked)) label(c, 'KICK', left + 13, row - 3, mint)
+      else if (e.hunter || e.cart)
+        label(c, e.hunter ? '+18' : 'LOOT', left + (e.hunter ? 10 : 13), row - 3, gold)
+    } else if (e.burn > 0)
+      for (let j = -1; j < 2; j++) r(c, x + j * 5, y - e.r - 3 - sin(t * 29 + j) * 3, 2, 5, gold)
+  }
+  if (g.brake && e.kind === 'boss') {
+    ring(c, x - 12, y, 46, '#82ecff')
+    ring(c, x - 12, y, 47, '#356fb4')
+    caption(c, 'SHIELD', x - 8, y - 63, '#82ecff')
+  }
+  if (marked) {
+    const p = target
+    const z = e.hp <= 0 ? 13 : e.boss ? 29 : R(e.r) + 4
+    const q = p ? seat(p) : '#e4fff3'
+    for (let d of [-1, 1])
+      for (let j of [-1, 1]) {
+        let dx = x + z * d,
+          dy = y + z * j
+        l(c, dx, dy, dx - d * 5, dy, dark, 3)
+        l(c, dx, dy, dx, dy - j * 5, dark, 3)
+        l(c, dx + 1, dy + 1, dx + 1 - d * 5, dy + 1, q)
+        l(c, dx + 1, dy + 1, dx + 1, dy + 1 - j * 5, q)
+      }
+    if (hint && guide && e.hp <= 0) {
+      const top = y - z - 16
+      if (x >= g.cam + 8 && x < g.cam + 504 && top + g.lift > 29)
+        controlCap(c, hint, R(x) - 7, R(top), seat(target), true)
+    } else if (hint && (e.boss || e.hp <= 0)) label(c, hint, x, y - z - 11, seat(target))
+  }
+}
+// Lean into free space only while helmets overlap. Use the same
+// left/right tie break as the HUD and protect a pilot against a wall.
+export function shoulderRoom(g, p) {
+  const other = g.players[1 - p.id]
+  if (!other?.hp || other === p || !p.hp) return 0
+  const dx = R(other.x) - R(p.x)
+  const sign = p.id === leftSeat(g) ? -1 : 1
+  const space = clamp(14 + sign * dx, 0, 14) * clamp((16 - abs(p.y - other.y)) / 8, 0, 1)
+  const x = R(p.x) - R(g.cam)
+  const edge = sign < 0 ? x : 512 - x
+  const offset = R(Math.min(space / 2, Math.max(0, edge - 6)))
+  return offset ? sign * offset : 0
+}
+
+function flash(c, x, y, angle, u, tint) {
+  x = R(x)
+  y = R(y)
+  const scale = 1 - 0.77 * u
+  for (const i of [-2, -1, 0, 1, 2]) {
+    const length = (i ? (Math.abs(i) === 2 ? 6 : 9) : 17) * scale
+    const a = angle + i * 0.36
+    l(c, x, y, x + cos(a) * length, y + sin(a) * length, i ? tint : cream, 2)
+  }
+  roundSprite(c, x, y, R(4 * scale), cream)
+}
+
+// Place pop-ups in screen space, including during a recoil climb. Reserve
+// the pilot silhouettes and their overhead instructions before placing text.
+function feedback(c, g, tags, left, top, load, boss) {
+  const messages = []
+  const ceiling = g.pressure?.event || g.pressure?.fuse ? 46 : 36
+  for (let i = g.fx.length - 1; i >= 0; i--) {
+    const f = g.fx[i]
+    if (f.type !== 'msg') continue
+    const loss = f.col === red || /^(?:-\d+ HP|REBOOT|AFTERLIFE|ARMOR OUT)/.test(f.n)
+    const money = /^[-+]\d+(?: SCRAP)?$/.test(f.n)
+    // Combo and scrap already update in the instruments. An incidental
+    // pickup shouldn't cover a live tell or a pilot's next move.
+    if (!loss && (boss || load > 0.4) && (money || /^X\d+$/.test(f.n))) continue
+    if (
+      !loss &&
+      (boss || load > 0.6) &&
+      (messages.length >= 2 || messages.some((m) => m.word === f.n) || f.life < f.dur * 0.35)
+    )
+      continue
+    const anchor = R(f.x - left)
+    if (anchor < -6 || anchor > 518) continue
+    const half = String(f.n).length * 3 + 2
+    const x = clamp(anchor, half + 1, 511 - half)
+    const y = clamp(R(f.y - top - (loss ? 20 : 0) - 19 * (1 - f.life / f.dur)), ceiling, 240)
+    if (
+      tags.some(
+        (t) =>
+          y + 10 >= t.top &&
+          y - 2 <= t.top + 19 &&
+          x + half >= t.left &&
+          x - half <= t.left + t.width,
+      )
+    )
+      continue
+    if (g.players.some((p) => abs(x + left - p.x) < half + 18 && abs(y + 4 + top - p.y) < 23))
+      continue
+    if (messages.some((m) => abs(x - m.x) < half + m.half && abs(y - m.y) < 12)) continue
+    if (
+      !loss &&
+      boss &&
+      g.foes.some(
+        (e) => e.boss && e.hp && abs(e.x - x - left) < half + e.r && abs(e.y - y - top - 4) < e.r,
+      )
+    )
+      continue
+    messages.push({ x, y, half, word: f.n })
+    caption(c, f.n, x + left, y + top, loss ? '#ff957b' : f.col)
+  }
+}
+
+function fx(c, f, g, load = 0, sparks = f.n) {
+  const { x, y, x2, y2, col, n } = f,
+    u = 1 - f.life / f.dur
+  if (f.type === 'ring') return drawRipple(c, f, R(n * (1 - (1 - u) ** 3)), u < 0.36 ? 2 : 1)
+  if (f.type === 'ray') return drawRay(c, f, 1 + floor(1 - u))
+  if (f.type === 'zip') {
+    l(c, x, y, x2, y2, col, 1 + floor(4 * (1 - u)))
+    l(c, x, y, x2, y2, cream)
+  }
+  if (f.type === 'warn') {
+    let a = Math.max(1, Math.floor(Math.hypot(x2 - x, y2 - y) / 6))
+    c.globalAlpha = 0.55 + u * 0.45
+    for (let i = 0; i < a; i++) {
+      const px = x + ((x2 - x) * i) / a,
+        py = y + ((y2 - y) * i) / a
+      if (f.patrol || f.silhouette) r(c, px - 1, py - 1, 5, 4, dark)
+      r(c, px, py, 3, 2, u > 0.74 ? cream : red)
+    }
+    c.globalAlpha = 1
+  }
+  if (f.type === 'trail') {
+    c.globalAlpha *= 0.62 * (1 - u)
+    // One mint streak and two gold streaks follow the dash path.
+    if (col === gold) {
+      r(c, x - 4, y - 6, 9, 4, col)
+      r(c, x - 4, y + 2, 9, 4, col)
+    } else roundSprite(c, x, y, 5, col)
+    c.globalAlpha = 1
+  }
+  if (f.type === 'muzzle') {
+    const p = g.players[f.shooter]
+    if (!p) flash(c, x, y, n, u, gold)
+    else if (p.hp && cos(p.angle - n) > 0.65) {
+      const front = muzzlePose(p, g.clock)
+      flash(c, front.x, front.y, front.angle, u, seat(p))
+      if (p.gun === 'twin') {
+        const rear = muzzlePose(p, g.clock, true)
+        flash(c, rear.x, rear.y, rear.angle, u, seat(p))
+      }
+    }
+  }
+  if (f.type === 'burst') {
+    const count = Math.ceil(sparks * (1 - 0.35 * load))
+    for (let i = 0; i < count; i++) {
+      let a = i * 7.44 + x,
+        b = ((i % 7) * 4 + 9) * (2 * u - u * u) * (1 - 0.27 * load)
+      const dx = cos(a),
+        dy = sin(a)
+      let xx = x + dx * b,
+        yy = y + dy * b + 14 * u * u * (1 - 0.27 * load)
+      l(
+        c,
+        xx,
+        yy,
+        xx + dx * (1 - u) * 5,
+        yy + dy * (1 - u) * 5,
+        i % 3 ? col : i % 2 ? cream : gold,
+        u < 0.35 ? 2 : 1,
+      )
+    }
+  }
+}
+export function playfield(c, g, calm = false, pads = [], contrast = false, skyLayers, density) {
+  const t = g.clock,
+    cam = R(g.cam)
+  const load = density ?? visualLoad(g, cam, -R(g.lift) - fieldOffset(g), contrast)
+  world(c, g.scene, cam, t + (g.boardingTime || 0), calm, skyLayers, load, true)
+  if (g.loop) nightSky(c, g, calm)
+  const shake = calm ? 0 : g.shake * (1 - load * 0.48)
+  let sx = R(sin(t * 220) * shake)
+  // Keep the kick of an impact without throwing a helmet or boot
+  // behind the instruments when the two pilots are at opposite edges.
+  const base = R(g.lift) + fieldOffset(g)
+  let sy = base + R(cos(t * 86) * shake)
+  for (const p of g.players) {
+    if (!p.hp) continue
+    const x = R(p.x) - cam,
+      y = R(p.y)
+    sx = clamp(sx, Math.min(0, 11 - x), Math.max(0, 501 - x))
+    // Only damp the shake. Don't chase pilots falling between carriages.
+    sy = clamp(sy, Math.min(base, 42 - y), Math.max(base, 246 - y))
+  }
+  const bossesNow = g.foes.filter((e) => e.boss)
+  const boss = bossesNow.length > 0
+  const pair = g.players.length > 1
+  const cue = rivalCue(g)
+  const e = bossesNow[0],
+    h = e?.backfire
+  const handoff =
+    g.finale?.backfire &&
+    h?.first != null &&
+    !h.cancelled &&
+    !h.sealed &&
+    h.age < h.lead &&
+    !(e.kickHeat > 0)
+  const numbered =
+    learning(g) ||
+    (!g.loop && g.level === 1 && g.clock < 3) ||
+    g.finale?.hint === 'RUN TO YOUR NUMBER' ||
+    handoff ||
+    /^P[12]\b/.test(cue?.action || (g.finale?.phase < 3 && e?.read?.cue) || '')
+  const tags = pilotTags(g, cue, bossesNow[0], sx - cam, sy, !numbered)
+  quietSky(c, load, boss, contrast)
+  c.save()
+  c.translate(sx, sy)
+  if (g.gaps.length) {
+    c.save()
+    c.beginPath()
+    let left = -16
+    for (const hole of g.gaps) {
+      c.rect(left - cam, 244, hole.x - left, 44)
+      left = hole.x + hole.w
+    }
+    c.rect(left - cam, 244, Math.max(0, 528 + cam - left), 44)
+    c.clip()
+    drawDeck(c, cam, t, g.scene)
+    c.restore()
+    for (const q of g.gaps)
+      for (const x of [q.x - 9, q.x + q.w]) {
+        r(c, x - cam, 244, 9, 6, dark)
+        r(c, x - cam + 1, 245, 7, 3, gold)
+      }
+  } else drawDeck(c, cam, t, g.scene)
+  for (let a of g.tiles) {
+    drawPlatform(c, a.x - cam, a.y, a.w, a.style, t, g.scene)
+    platformEdge(c, a.x - cam, a.y, a.w, load)
+  }
+  c.translate(-cam, 0)
+  for (let gate of g.gates) {
+    if (gate.open || gate.x - cam + sx > 519 || gate.x - cam + sx < -7) continue
+    const x = gate.x
+    for (let h = 52; h < 231; h += 13) {
+      r(c, x - 1, h, 3, 8, '#952c4d')
+      r(c, x, h, 1, 6, '#ffbc67')
+    }
+    r(c, x - 7, 226, 15, 18, dark)
+    r(c, x - 5, 229, 10, 5, red)
+    r(c, x - 4, 230, 8, 1, cream)
+    // At rooftop height the lock can be below the viewport. Terminate
+    // the same dotted gate with a miniature lock at the deck edge.
+    if (gate.target.kind === 'lock' && gate.target.y + sy > 266 && simpleRide(g)) {
+      const y = 244 - sy
+      r(c, x - 6, y - 9, 13, 14, dark)
+      r(c, x - 3, y - 7, 7, 4, gold)
+      r(c, x - 1, y - 5, 3, 2, dark)
+      r(c, x - 5, y - 3, 11, 7, red)
+      r(c, x - 1, y - 1, 3, 3, dark)
+      for (const sign of [-1, 1]) {
+        l(c, x + sign * 4, y + 7, x, y + 11, dark, 4)
+        l(c, x + sign * 4, y + 7, x, y + 11, gold, 2)
+      }
+    }
+    if (gate.target.kind === 'coil') l(c, x, 24, x, gate.target.y - 15, dark, 2)
+  }
+  if (!g.arena && g.done === g.total) {
+    const x = g.width - 26
+    for (let j = 0; j < 16; j++) r(c, x - 3, 56 + j * 12, 6, 7, mint)
+    if (x - cam + sx < 512) caption(c, 'GO', Math.min(x, cam - sx + 504), 44, mint)
+  }
+  for (let b of g.traps) {
+    if (b.x - cam + sx < -19 || b.x - cam + sx > 531) continue
+    let x = b.x,
+      jet = b.kind === 'spring'
+    r(c, x - 17, 241, 34, 6, dark)
+    for (let i = -3; i < 4; i++) r(c, x + i * 4, 242, 2, 2, jet ? mint : b.t > 2.29 ? gold : red)
+    if (jet) {
+      for (let i = 0; i < 3; i++) {
+        let y = 234 - (i * 6 + ((t * 32) % 6))
+        l(c, x - 5, y, x, y - 4, mint)
+        l(c, x, y - 4, x + 5, y, mint)
+      }
+    } else if (b.t > 2.87)
+      for (let i = 0; i < 9; i++) {
+        let h = 41 + sin(t * 44 + i * 3) * 6
+        r(c, x - 14 + i * 3, 244 - h, 4, h, red)
+        r(c, x - 14 + i * 3, 250 - h * 0.9, 3, h * 0.9 - 6, gold)
+        r(c, x - 14 + i * 3, 234, 3, 10, cream)
+      }
+    else if (b.t > 2.17) {
+      r(c, x - 16, 238, 32, 2, red)
+      label(c, '!', x, 216, gold)
+    }
+  }
+  drawTrack(c, g)
+  drawArea(c, g, t)
+  if (g.rivalStrike) drawStrike(c, g, calm)
+  cargoField(c, g)
+  drawEvolutions(c, g)
+  drawHeirlooms(c, g, t)
+  if (g.siding && !g.guardian) drawGuardianApproach(c, g, t)
+  if (!g.guardian) drawSidings(c, g)
+  drawIncident(c, g, t)
+  for (const sys of [spoilsHooks, signalHooks, trophyHooks, weaponHooks, relicHooks, coreHooks])
+    sys.draw?.(c, g, t)
+  if (g.job === 'tower' && g.post) {
+    const { x, y } = g.post
+    r(c, x - 33, y - 20, 66, 30, '#2ae9be33')
+    r(c, x - 33, y + 10, 66, 5, dark)
+    for (let i = -30; i <= 30; i += 6) l(c, x + i, y + 11, x + i - 2, y + 13, mint, 2)
+    for (let i of [-33, 32]) r(c, x + i, y - 22, 2, 32, mint)
+    caption(c, 'HOLD', x, y - 35, mint)
+    r(c, x - 25, y - 24, 50, 6, dark)
+    r(c, x - 24, y - 23, (48 * g.holdTime) / 2, 4, gold)
+  }
+  const frame = {
+    cam,
+    left: cam - sx,
+    top: (g.pressure?.event || g.pressure?.fuse ? 42 : 37) - sy,
+    bottom: 261 - sy,
+    lift: R(g.lift),
+    elevator: g.job === 'airlift',
+  }
+  if (g.approach) drawFinalApproach(c, g, t, calm)
+  for (let b of g.drops) if (b.x > cam - 14 && b.x < cam + 530) drop(c, b, t, frame)
+  // Once builds fill the screen, fade friendly trails below warnings and pilots.
+  drawShots(c, g, cam - sx, -sy, contrast, load)
+  impactPass(c, g, cam - sx, -sy, boss, load, fx)
+  for (let b of g.blasts)
+    if (b.p) {
+      roundSprite(c, b.x, b.y, 6, dark)
+      roundSprite(c, b.x, b.y, 4, sin(t * 32) > 0 ? gold : red)
+    } else {
+      // Draw from the damaging shell itself. Even a full particle queue
+      // can't drop its warning. The moving lip touches deck at impact.
+      const u = 1 - b.t / (b.duration || 0.79)
+      const left = b.x - mortarRadius,
+        width = mortarRadius * 2
+      const top = 27 - sy,
+        bottom = Math.min(244, 258 - sy)
+      const y = top + R((bottom - 3 - top) * u)
+      r(c, left, top, width, bottom - top, u > 0.74 ? '#dc174665' : '#bc063838')
+      for (const x of [left, left + width - 2]) {
+        r(c, x, top, 2, bottom - top, '#260d25b0')
+        r(c, x, y, 2, bottom - y, u > 0.74 ? cream : red)
+      }
+      r(c, left, y - 1, width, 4, dark)
+      r(c, left + 1, y, width - 2, 2, u > 0.74 ? cream : gold)
+      // At the wall the safe step is inward. Cut a single chevron
+      // into the falling marker, inside its visible width.
+      if (b.exit) {
+        const x = clamp(b.x, 13, 499)
+        const cy = clamp(y, top + 6, bottom - 7)
+        for (const outline of [1, 0])
+          for (let i = -4; i <= 4; i++)
+            r(
+              c,
+              x + b.exit * (2 - abs(i)) - 1 - outline,
+              cy + i - outline,
+              3 + 2 * outline,
+              1 + 2 * outline,
+              outline ? dark : cream,
+            )
+      }
+    }
+  drawSpecimen(c, g, t)
+  if (g.guardian) guardianField(c, g, t)
+  drawWorldEvents(c, g)
+  drawOddities(c, g)
+  if (g.loop) {
+    drawContraband(c, g)
+    drawNightShift(c, g)
+    drawNightField(c, g)
+  }
+  if (g.loopBoss) loopField(c, g)
+  if (g.conductor) conductorField(c, g)
+  if (g.conductor || g.loopBoss) drawBacklash(c, g)
+  if (g.show) showField(c, g)
+  for (let e of g.foes)
+    if (beasts[e.kind] && e.hp > 0 && e.warn <= 0 && e.x > cam - 57 && e.x < cam + 571)
+      drawBeastField(c, g, e, t)
+  for (let e of g.foes)
+    if (e.lamp && g.finale?.duel) continue
+    else if (e.kind === 'boss' || (e.x > cam - 57 && e.x < cam + 571)) {
+      if (g.wreckAt != null && e.boss) {
+        const k = Math.min(1, (g.clock - g.wreckAt) / 0.8)
+        if (k < 1) {
+          c.save()
+          c.globalAlpha = (1 - k) ** 2
+          c.translate(0, (e.kind === 'ghost' ? -1 : 1) * 75 * k * k)
+          machine(c, g, e, t, pads)
+          c.restore()
+        }
+      } else machine(c, g, e, t, pads)
+    }
+  drawFinale(c, g)
+  if (g.show?.rush && !g.show.gate) drawRush(c, g, g.show)
+  if (g.finale?.duel) for (const e of g.foes) if (e.lamp && e.hp > 0) machine(c, g, e, t, pads)
+  const owner = g.players.find((p) => p.hp > 0)
+  if (owner && g.pup) at(c, owner.dogX, owner.dogY, 1, () => drawPup(c, g.pup, t, owner.face))
+  for (const p of g.players) {
+    const band = seat(p)
+    if (g.m.shield && !p.shield) {
+      c.globalAlpha = 1 - 0.44 * load
+      ring(c, p.x, p.y, pair ? 17 : 15, band)
+      c.globalAlpha = 1
+    }
+    if (p.boost) {
+      l(c, p.x - 16, p.y + 2, p.x - 8, p.y + 2, pair ? band : gold, 2)
+      if (p.id) l(c, p.x - 16, p.y - 3, p.x - 8, p.y - 3, band, 2)
+    }
+    if (g.m.orbit)
+      for (let i = 0; i < 2; i++) {
+        let a = t * 5 + i * PI
+        c.globalAlpha = 1 - 0.42 * load
+        cog(c, p.x + cos(a) * 31, p.y + sin(a) * 31, band)
+        c.globalAlpha = 1
+      }
+  }
+  if (g.brake)
+    for (const { x, y } of [g.brake, g.brake.twin].filter(Boolean)) {
+      drawBrakeGrip(c, x, y, t)
+      r(c, x - 23, y - 28, 47, 13, dark)
+      text(c, 'GRAB', x, y - 25, cream, 1, 'center')
+    }
+  for (let b of g.wrecks) {
+    l(
+      c,
+      b.x,
+      b.y,
+      b.x - b.vx * (0.055 - 0.025 * load),
+      b.y - b.vy * (0.055 - 0.025 * load),
+      mint,
+      4,
+    )
+    ring(c, b.x, b.y, 12, cream)
+    cog(c, b.x, b.y, mint, true)
+  }
+  // Keep both characters above orbitals, pickups and friendly fire.
+  // The smaller dome goes in front so the high stacks still show.
+  drawMutants(c, g, t, load)
+  drawCutter(c, g)
+  const [a, b] = g.players
+  const pilots = pair && a.hp ? [b, a] : g.players
+  const close = a?.hp && b?.hp && abs(a.x - b.x) < 31 && abs(a.y - b.y) < 26
+  const helmets = close ? [] : null
+  for (const p of pilots) {
+    if (!p.hp || (!pair && p.inv && floor(t * 18) % 2)) c.globalAlpha = 0.48
+    at(c, p.x, p.y, 1, () => drawHero(c, p, t, pair && p.hp > 0, shoulderRoom(g, p), helmets, load))
+    c.globalAlpha = 1
+  }
+  if (helmets) for (const paint of helmets) paint()
+  feedback(c, g, tags, cam - sx, -sy, load, boss)
+  drawRaid(c, g)
+  drawPressure(c, g)
+  // Tags track the rounded camera, but cannot be buried by a burst.
+  // Enemy ammunition still owns the foreground.
+  c.save()
+  c.translate(cam - sx, -sy)
+  drawTags(c, g, tags)
+  c.restore()
+  drawHostiles(c, g.enemy)
+  if (g.job === 'escape' && g.fire > cam - 38) {
+    r(c, cam, 0, g.fire - cam, 244, '#ce3443')
+    for (let j = 0; j < 42; j++) {
+      let n = sin(t * 13 + j) * 10 + 13
+      r(c, g.fire - 3, j * 6, 5 + n, 6, red)
+      r(c, g.fire - 3, j * 6, n * 0.6, 5, gold)
+    }
+  }
+  c.restore()
+  hud(c, g, bossesNow, cue, pads, calm)
+  drawCall(c, g)
+}
+const mailNear = (g) =>
+  !g.profile.mail && g.drops.some((v) => v.kind === 'mail' && v.x - g.cam >= 0 && v.x - g.cam < 432)
+
+// The 248px gap between the two cab panels belongs to boss and patrol
+// warnings. Keep ability names and meters inside their own 132px lanes.
+const sun = gold
+function keycap(c, key, x, dry = false) {
+  r(c, x, 14, 11, 11, dry ? red : hudRule)
+  text(c, key, x + 3, 16, dry ? hudInk : cream)
+}
+
+function pilotPanel(c, p, g, pad, simple = false) {
+  const show = g.show
+  const x = p.id ? 380 : 0,
+    col = p.id ? sun : mint
+  r(c, x, 0, 132, 27, hudPanel)
+  r(c, x, 26, 132, 1, hudRule)
+  if (simple || g.finale?.hint === 'RUN TO YOUR NUMBER') pilotBadge(c, p, x + 4, 3)
+  else helmet(c, p, x + 4, 3)
+  if (!p.hp && g.players.some((q) => q.hp > 0)) {
+    const msg = rescueCall(g)
+    text(c, 'DOWN', x + 26, 5, '#ff8676')
+    r(c, x + 56, 6, 70, 5, hudRule)
+    r(c, x + 56, 6, 70 * clamp(p.revive / reviveTime, 0, 1), 5, mint)
+    text(c, msg, x + 5, 16, cream)
+    return
+  }
+  const pitch = 10
+  const first = x + (p.max > 10 ? 22 : 25)
+  const giving = g.rescues && g.players.some((q) => !q.hp && q.revive > 0)
+  const heartColor = !simple && p.hp > 2 ? seat(p) : p.hp <= 2 ? '#ff5360' : p.id ? sun : '#ff4955'
+  if (p.max > 11) {
+    // Stacked delivery contracts can outgrow the original eleven slots.
+    const count = p.hp + '/' + p.max
+    const left = first + 16 + count.length * 6
+    const width = x + 128 - left
+    heart(c, first, 2, giving ? cream : heartColor)
+    text(c, count, first + 12, 3, cream)
+    r(c, left, 4, width, 5, '#604157')
+    if (p.cracks)
+      r(c, left + width * (1 - p.cracks / p.max), 4, (width * p.cracks) / p.max, 5, '#ac86ef')
+    r(c, left, 4, (width * p.hp) / p.max, 5, heartColor)
+    if (giving) r(c, left + (width * p.hp) / p.max - 2, 4, 2, 5, cream)
+  } else
+    for (let j = 0; j < p.max; j++) {
+      const color = giving && j === p.hp - 1 ? cream : heartColor
+      const hx = first + j * pitch
+      heart(c, hx, 2, j < p.hp ? color : '#604157')
+      if (j >= p.max - (p.cracks || 0)) {
+        heart(c, hx, 2, '#a385cf')
+        for (let k = 0; k < 6; k++) r(c, hx + 5 - (k >> 1) + (k === 3 ? 1 : 0), k + 3, 1, 1, hudInk)
+      }
+    }
+  if (show?.plates) {
+    for (let j = 0; j < show.plateMax; j++) {
+      const u = first + j * pitch,
+        on = j < show.plates[p.id]
+      r(c, u, 11, 9, 2, on ? mint : hudRule)
+      if (on) r(c, u, 11, 9, 1, cream)
+    }
+  }
+  if (simple) {
+    keycap(c, pad ? 'B' : p.id ? 'L' : 'E', x + 5, p.dry > 0)
+    text(c, 'Kick', x + 20, 16, p.dry > 0 ? red : col)
+    for (let i = 0; i < 2; i++) {
+      const u = x + 20 + 13 * i
+      const fill = i < p.springs ? 1 : i === p.springs ? p.chargeTime / recovery : 0
+      r(c, u, 24, 11, 2, hudRule)
+      if (fill) r(c, u, 24, fill * 11, 2, p.dashCD > 0 ? hudFog : col)
+    }
+    keycap(c, pad ? 'Y' : p.id ? 'J' : 'Q', x + 56)
+    text(
+      c,
+      powerName(p) + (p.coreCD > 0 ? ' ' + Math.ceil(p.coreCD) + 's' : ''),
+      x + 71,
+      16,
+      p.coreCD > 0 ? hudFog : col,
+    )
+    if (p.coreCD > 0) r(c, x + 71, 24, 54 * (1 - p.coreCD / p.coreMax), 1, col)
+    return
+  }
+  charges(c, p, x, pad, recovery)
+}
+
+function routePanel(c, g, pads) {
+  const fighting = !!g.guardian || bosses.includes(g.job)
+  const compact = !g.practice && !fighting
+  r(c, 0, 0, 512, compact ? 14 : 21, hudInk)
+  const first = simpleRide(g) && g.level <= (total(g) === 10 ? 4 : 6)
+  for (const p of g.players) pilotPanel(c, p, g, pads[p.id], first)
+  if (fighting) return
+  const solo = g.players.length === 1
+  const bank = solo ? 355 : 346
+  c.save()
+  if (compact) c.translate(0, -4)
+  cog(c, bank, 10)
+  text(
+    c,
+    !solo && g.scrap >= 10000 ? Math.min(999, Math.floor(g.scrap / 1000)) + 'K' : g.scrap,
+    bank + 9,
+    7,
+    sun,
+  )
+  if (solo) {
+    text(c, 'SCORE', 417, 7, hudFog)
+    text(c, String(g.score).padStart(7, '0'), 502, 7, cream, 1, 'right')
+  }
+
+  const leg = g.practice
+    ? 'PRACTICE'
+    : g.loop
+      ? (g.loop < 10 ? 'L' + g.loop + ' ' : (g.loop > 99 ? '++' : g.loop) + '/') +
+        String(g.level).padStart(2, '0')
+      : String(g.level).padStart(2, '0') + '/' + total(g)
+  const scene = scenes[g.scene]
+  if (!g.practice) {
+    pursuitMeter(c, g)
+    text(c, leg, 225, 7, hudFog)
+    text(c, scene, bank - 10, 7, cream, 1, 'right')
+    c.restore()
+    return
+  }
+  c.restore()
+  const mid = 256 + 3 * (leg.length - scene.length)
+  text(c, leg, mid - 9, 7, hudFog, 1, 'right')
+  for (let j = 0; j < 7; j++) {
+    const dx = mid - Math.floor(j / 3)
+    r(c, dx - 1, 7 + j, 2, 1, sun)
+    r(c, dx + 2, 7 + j, 1, 1, sun)
+  }
+  text(c, scene, mid + 9, 7, cream)
+}
+
+function jobPanel(c, g, help) {
+  const msg =
+    g.done === g.total && !g.arena
+      ? 'REACH THE FRONT >'
+      : (g.siding?.name || jobs[g.job][0]) + (g.total ? '  ' + g.done + '/' + g.total : '')
+  text(c, msg, 8, g.arena ? 269 : 264, sun)
+  if (!g.arena) {
+    const progress = clamp(Math.max(...g.players.map((p) => p.x)) / g.width, 0, 1)
+    r(c, 8, 277, 116, 3, hudRule)
+    r(c, 8, 277, 116 * progress, 3, mint)
+    lockerMark(c, g)
+  }
+
+  r(c, 132, 263, 1, 19, hudRule)
+  r(c, 379, 263, 1, 19, hudRule)
+  if (!lockerStrip(c, g)) {
+    text(c, help, 256, g.contract ? 263 : 269, g.toastT > 0 ? mint : cream, 1, 'center')
+    if (g.contract) {
+      const bonus = 'BONUS   ' + contracts[g.contract][0]
+      text(c, bonus, 256, 275, success(g) ? mint : hudFog, 1, 'center')
+    }
+  }
+
+  if (g.chain > 1) {
+    text(c, 'X' + g.chain, 502, 263, g.chain >= 5 ? mint : cream, 2, 'right', 1)
+    r(c, 453, 280, 49, 2, hudRule)
+    r(c, 453, 280, (49 * g.chainT) / 2.3, 2, mint)
+  } else {
+    const condition = weather[g.mod]
+    if (condition) text(c, condition, 502, 269, cream, 1, 'right')
+    else if (g.players.length === 1) text(c, guns[g.players[0].gun][0], 502, 269, cream, 1, 'right')
+    else {
+      for (const p of g.players) {
+        const y = p.id ? 275 : 263
+        text(c, 'P' + (p.id + 1), 422, y, p.id ? sun : mint)
+        text(c, guns[p.gun][0], 502, y, cream, 1, 'right')
+      }
+    }
+  }
+}
+
+// Secret bosses keep the same 21-pixel strip as the route. Put the dodge
+// there and keep the counter timing by the health bar, off the playfield.
+function guardianBar(c, g, e) {
+  const h = g.guardian
+  bossMeter(c, h.name, [{ ...e, stored: h.banked }], { cuts: h.cuts })
+  const clear = g.finish || h.defeated || e.hp <= 0
+  const armed = !clear && e.mode === 'wind'
+  const live = !clear && h.live
+  const counter = armed && h.counter && !h.cut
+  const col =
+    counter || h.phrase?.returned ? mint : h.encore || h.phrase?.heavy || live ? '#ff8966' : sun
+  // Show the route between attacks. Only the center gets covered while
+  // a hazard is telegraphed. No extra height above airborne players.
+  if (armed || live) {
+    const hint = h.hint.split(' / ')[0]
+    const short = {
+      'Move aside then jump': 'Sidestep then jump',
+      'Step between columns': 'Between columns',
+      'Use either side of gap': 'Use either side',
+      'Dodge rain and coins': 'Dodge rain + coins',
+    }
+    const action = short[hint] || hint
+    r(c, 132, 0, 248, 21, hudInk)
+    text(c, action, 256, 3, h.cut ? mint : cream, 2, 'center')
+    r(c, 132, 19, 248, 2, hudRule)
+    const progress = armed ? h.wind : 1 - h.progress
+    const w = R(248 * clamp(progress, 0, 1))
+    r(c, 132, 19, w, 2, col)
+    if (armed && !h.braced && !h.phrase) r(c, 253, 18, 2, 3, mint)
+  }
+  if (h.phrase?.signature && !clear) {
+    text(c, h.phrase.note, 256, 275, h.phrase.heavy ? '#ff996f' : cream, 1, 'center')
+    return
+  }
+  if (h.phrase && !clear) {
+    const { number, total, heavy, slots } = h.phrase
+    const split = !h.phrase.shared && slots.length > 1 && g.players.every((p) => p.hp)
+    const turning = slots[0].returning
+    const slide = slots[0].slide
+    const wait = h.phrase.rest
+    const command =
+      h.phrase.short && !live
+        ? 'Short sweep'
+        : wait && (!live || !slideProgress(h))
+          ? live
+            ? 'Hold'
+            : 'Hold then run'
+          : live
+            ? turning && slideProgress(h) > 0.5
+              ? 'Back'
+              : slide
+                ? 'Move with it'
+                : 'Hold'
+            : split
+              ? 'Match your number'
+              : slots.length > 1
+                ? 'Either opening'
+                : 'Find the gap'
+    text(c, 'Beat ' + number + '/' + total, 9, 275, hudFog)
+    text(
+      c,
+      command +
+        (turning && !live ? ' / Return' : '') +
+        (heavy && g.difficulty !== 0 ? ' / 2 HP' : ''),
+      256,
+      275,
+      heavy ? '#ff996f' : cream,
+      1,
+      'center',
+    )
+    if (wait) {
+      const u = 380 - R((248 * wait) / h.duration)
+      r(c, u - 2, 17, 2, 5, cream)
+      r(c, u + 2, 17, 2, 5, cream)
+    }
+    const read = h.phrase.read
+    if (!h.duo && read) {
+      const note = {
+        floor: 'Floor',
+        air: 'Flight',
+        wall: 'Corner',
+        lead: 'Early run',
+        trail: 'Trailing',
+        drift: 'Drift',
+        run: 'Sprint',
+      }[read.reason]
+      text(c, 'Read / ' + note, 503, 275, sun, 1, 'right')
+    } else if (!live && slide && g.difficulty !== 0)
+      text(c, 'Parry or dodge', 503, 275, sun, 1, 'right')
+    return
+  }
+  const note = clear
+    ? 'Clear'
+    : h.cut
+      ? 'Counter!'
+      : counter
+        ? 'Kick to interrupt'
+        : h.encore
+          ? g.difficulty === 0
+            ? 'Dodge'
+            : 'Heavy hit / 2 HP'
+          : live
+            ? 'Dodge'
+            : h.braced
+              ? 'Braced / No interrupt'
+              : 'Kick on mint'
+  const color =
+    counter || clear || h.cut ? mint : h.encore || live ? '#ff8966' : h.braced ? sun : cream
+  text(c, e.phase ? 'Phase 2' : 'Phase 1', 9, 275, hudFog)
+  if (counter) {
+    const width = note.length * 6 + 14
+    r(c, 256 - width / 2, 273, width, 12, mint)
+  }
+  text(c, note, 256, 275, counter ? hudInk : color, 1, 'center')
+  const waiting = Math.min(e.hp, h.banked)
+  if (!clear && waiting > 0) text(c, 'Banked ' + Math.ceil(waiting), 503, 275, sun, 1, 'right')
+}
+
+function rideProgress(c, g) {
+  text(c, 'Leg ' + g.level + '/' + total(g), 8, g.arena ? 271 : 265, hudFog)
+  if (!g.arena) {
+    const progress = clamp(Math.max(...g.players.map((p) => p.x)) / g.width, 0, 1)
+    r(c, 8, 277, 116, 3, hudRule)
+    r(c, 8, 277, 116 * progress, 3, mint)
+    lockerMark(c, g)
+  }
+  c.save()
+  c.translate(278, 263)
+  pursuitMeter(c, g)
+  c.restore()
+}
+
+// The two ticket badges snap together in the existing controls strip.
+// A live kick window, flight instruction or warning always has priority.
+function pairReceipt(c, g, calm) {
+  const { owned, id, payoff } = g.fittedPair
+  const t = calm ? 0 : g.clock
+  const x = 256 - Math.round((payoff.length * 6 + 58) / 2)
+  const offset = calm ? 0 : R(8 * Math.max(0, 1 - t / 0.26) ** 2)
+  for (const [name, dx] of [
+    [owned, -16 - offset],
+    [id, 16 + offset],
+  ]) {
+    at(c, x + 24 + dx, 275, 0.6, () => badge(c, name, 0, 0, t))
+  }
+  text(c, '+', x + 22, 271, mint)
+  if (!calm && t >= 0.26 && t < 0.44) {
+    for (const dir of [-1, 1]) r(c, x + 24, 274 + dir * R(6 + (t - 0.26) * 14), 1, 2, cream)
+  }
+  text(c, payoff, x + 58, 271, cream)
+}
+
+// The route meters leave the center of this strip free. Reuse it for
+// the movement needed by this job, even if a crew got here on foot.
+function flightKeys(c, g, pilots, pads, calm) {
+  const both = pilots.length > 1
+  const groups = pilots.map((p) => {
+    const keys = controls(g, p, pads[p.id], 'lift')
+    const width = keys.reduce(
+      (sum, [key, msg]) => sum + key.length * 6 + 9 + (both ? 0 : 5 + msg.length * 6),
+      (keys.length - 1) * 15,
+    )
+    return { p, keys, width }
+  })
+  let x = 267 - R((groups.reduce((n, a) => n + a.width, 0) + 40 + (both ? 16 : 0)) / 2)
+  moveSign(c, 'lift', x, both ? cream : seat(pilots[0]), g.clock, calm)
+  x += 40
+  for (const { p, keys } of groups) {
+    const col = seat(p)
+    if (both && p.id) {
+      r(c, x + 7, 266, 1, 17, hudRule)
+      x += 16
+    }
+    for (const [i, [key, msg]] of keys.entries()) {
+      if (i) {
+        text(c, '>', x + 5, 271, col)
+        x += 15
+      }
+      x += controlCap(c, key, x, 268, col, true)
+      if (!both) {
+        text(c, msg, x + 5, 271, cream)
+        x += 5 + msg.length * 6
+      }
+    }
+  }
+}
+
+function firstRideHud(c, g, pads, goal, calm) {
+  // Leave the warning lane at y=13 and the whole playfield below it clear.
+  r(c, 0, 0, 512, 14, hudInk)
+  for (const p of g.players) pilotPanel(c, p, g, pads[p.id], true)
+  const count = g.total && (g.arena || g.done < g.total) ? g.done + '/' + g.total : ''
+  text(c, goal, 256 - (count ? count.length * 3 + 6 : 0), 3, cream, 1, 'center')
+  if (count) text(c, count, 262 + (goal.length - count.length) * 3, 3, sun)
+  const duo = g.players.length > 1
+  const early = learning(g)
+  if (early && !duo) {
+    const danger = pace(g)
+    if (danger) text(c, 'Danger ' + danger, 387, 3, sun)
+    text(c, 'Leg ' + g.level + '/' + total(g), 504, 3, hudFog, 1, 'right')
+  }
+  readout(c, g, false)
+  r(c, 0, 261, 512, 27, hudInk)
+  r(c, 0, 261, 512, 1, hudRule)
+  if (g.finish > 0) return label(c, 'CLEAR', 256, 115, cream, 3)
+  if (!early) rideProgress(c, g)
+  if (lockerStrip(c, g)) return
+  const raid = g.raidEvent
+  if (raid) return text(c, raid.hint || raids[raid.kind][1], 256, 271, sun, 1, 'center')
+  const stuck = g.players.filter((p) => p.hp && p.coast?.stalled)
+  if (stuck.length) {
+    let x = 256 - (stuck.length === 2 ? 100 : 50)
+    for (const p of stuck) {
+      const [[key, msg]] = controls(g, p, pads[p.id], 'coast')
+      x += controlCap(c, key, x, 268, seat(p), true) + 5
+      text(c, msg, x, 271, cream)
+      x += 84
+    }
+    return
+  }
+  if (!early && g.lift < 48) {
+    const flyers = g.players.filter((p) => p.hp && needsLift(g, p))
+    if (flyers.length) return flightKeys(c, g, flyers, pads, calm)
+  }
+  const urgent =
+    early &&
+    g.players.some(
+      (p) =>
+        !p.hp ||
+        needsLift(g, p) ||
+        g.job === 'vault' ||
+        (g.level === 1 && (!p.shots || !p.kicks || !p.recoilLift)),
+    )
+  if (g.toastT > 0 && !urgent) return text(c, g.toast, 256, 271, mint, 1, 'center')
+  if (
+    g.fittedPair?.leg === g.level &&
+    g.clock < 2 &&
+    g.lift < 40 &&
+    g.job !== 'vault' &&
+    g.players.every((p) => p.hp && p.recoilLift && p.kicks) &&
+    (early || g.fittedPair.payoff.length <= 30)
+  )
+    return pairReceipt(c, g, calm)
+  if (!early) {
+    const cue =
+      g.lift > 48
+        ? 'Release fire + tap down to dive'
+        : mailNear(g)
+          ? 'Jump + fire down for air mail'
+          : !g.arena && g.scene >= 8
+            ? tips[g.scene]
+            : weather[g.mod] || scenes[g.scene]
+    return text(c, cue, 256, 271, cream, 1, 'center')
+  }
+  if (duo) r(c, 255, 266, 1, 17, hudRule)
+  for (const p of g.players) {
+    const mid = duo ? (p.id ? 384 : 128) : 256
+    const col = p.id ? sun : mint
+    if (!p.hp) {
+      text(c, rescueCall(g), mid, 271, col, 1, 'center')
+      continue
+    }
+    const mark =
+      (!p.kicks || g.job === 'vault') &&
+      p.target &&
+      g.foes.find((e) => e.uid === p.target && validMark(g, e))
+    const action = technique(g, p, mark)
+    const keys = controls(g, p, pads[p.id], action)
+    const demo = action === 'lift' ? 42 : action === 'kick' ? 56 : 0
+    const gap = action === 'lift' ? 19 : duo ? 10 : 22
+    const width = keys.reduce(
+      (w, [key, msg]) => w + 14 + 6 * (key.length + msg.length) + gap,
+      demo - gap,
+    )
+    let x = mid - Math.round(width / 2)
+    if (demo) {
+      moveSign(c, action, x, col, g.clock, calm)
+      x += demo
+    }
+    for (const [i, [key, msg]] of keys.entries()) {
+      if (action === 'lift' && i) text(c, '>', x - 13, 271, col)
+      const first = keys.length === 2 && i === 0
+      const phase = g.clock % 1.5
+      const showStep =
+        action === 'lift' && !calm && (first ? phase < 0.405 : phase >= 0.405 && phase < 1.065)
+      x += controlCap(c, key, x, 268, showStep ? cream : col, true) + 5
+      text(c, msg, x, 271, cream)
+      x += msg.length * 6 + gap
+    }
+  }
+}
+
+function hud(c, g, bossesNow, order, pads, calm) {
+  if (!bossesNow.length && !g.siding && simpleRide(g)) {
+    const goal = objective(g)
+    if (goal) return firstRideHud(c, g, pads, goal, calm)
+  }
+  routePanel(c, g, pads)
+  r(c, 0, 261, 512, 27, hudInk)
+  if ((g.loopBoss || g.conductor) && bossesNow.length) {
+    const cue = backlashCue(g, g.conductor ? conductorCue(g) : loopCue(g))
+    returnCall(c, g, cue)
+    c.save()
+    c.translate(0, 6)
+    bossMeter(c, jobs[g.job][0], bossesNow, { cuts: [1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6] })
+    c.restore()
+    return
+  }
+  if (g.guardian && bossesNow.length) return guardianBar(c, g, bossesNow[0])
+  if (g.finale && bossesNow.length) {
+    drawFinalBar(c, g, bossesNow[0])
+    if (g.finish > 0) label(c, 'ESCAPED', 256, 115, cream, 3)
+    return
+  }
+  if (bossesNow.length) {
+    bossMeter(c, jobs[g.job][0], bossesNow)
+    if (order) return showBar(c, g, order)
+  }
+  let help =
+    g.toastT > 0
+      ? g.toast
+      : g.job === 'heist'
+        ? 'JUMP + FIRE DOWN FOR HEIGHT'
+        : sidingHint(g) || jobs[g.job][1]
+  if (!g.loop && g.level === 1 && g.clock < 16) {
+    help =
+      !g.kills && !g.players[0].shots
+        ? pads[0]
+          ? 'STICK MOVE   A JUMP   RT FIRE'
+          : 'A/D MOVE   W JUMP   HOLD F TO FIRE'
+        : !g.kicks
+          ? g.clock < 6
+            ? 'WEAKEN A FOE THEN ' + (pads[0] ? 'B' : 'E') + ' TO KICK'
+            : (pads[0] ? 'Y' : 'Q') + '   ' + cores[g.players[0].core][0]
+          : g.clock < 9
+            ? pads[0]
+              ? 'JUMP + FIRE DOWN FOR HEIGHT'
+              : 'JUMP + S + F TO RIDE RECOIL'
+            : sidingHint(g) || jobs[g.job][1]
+  }
+  if (g.toastT > 0) help = g.toast
+  else if (g.raidEvent) help = g.raidEvent.hint || raids[g.raidEvent.kind][1]
+  else if (g.lift > 48) help = 'RELEASE FIRE + TAP DOWN TO DIVE'
+  else if (!g.arena && g.scene >= 8 && g.clock > 3.7 && g.clock < 6.5) help = tips[g.scene]
+  else if (mailNear(g)) help = 'JUMP + FIRE DOWN FOR AIR MAIL'
+  if (!bossesNow.length) {
+    c.save()
+    c.translate(0, 2)
+    jobPanel(c, g, help)
+    c.restore()
+  }
+  if (g.brake || (bossesNow.length && (g.raidEvent || g.toastT > 0 || g.clock < 3))) {
+    let cue = g.toastT > 0 ? g.toast : sidingHint(g) || jobs[g.job][1]
+    if (g.brake) {
+      cue = g.brake.twin
+        ? g.players.every((p) => p.hp > 0)
+          ? 'GRAB BOTH BRAKES   /   SPLIT UP'
+          : 'GRAB EITHER BRAKE'
+        : 'TOUCH THE BRAKE TO DROP THE SHIELD'
+    } else if (g.raidEvent)
+      cue = 'BACKUP   /   ' + (g.raidEvent.tactic || raids[g.raidEvent.kind][0])
+    callout(c, cue, !g.brake && g.raidEvent ? sun : mint)
+  }
+  readout(c, g, bossesNow.length > 0)
+  if (g.finish > 0) label(c, 'CLEAR', 256, 115, cream, 3)
+}

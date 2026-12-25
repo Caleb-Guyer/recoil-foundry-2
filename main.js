@@ -1,0 +1,346 @@
+import { preparePresentation, combatDisplay } from './presentation.js'
+import { runFrames, refreshClock, stepsDue } from './display.js'
+import { model, act, tick, pause, playSpeed } from './session.js'
+import { highestUnlocked } from './difficulty.js'
+import { render } from './ui.js'
+import { Soundtrack } from './audio.js'
+import { fieldOffset } from './combat-ui.js'
+import { allBosses as bosses } from './catalog.js'
+import { battleDisplay } from './battle-display.js'
+import { primeCombat } from './warmup.js'
+import { Pads } from './pad.js'
+import { sceneryPlanner } from './scenery.js'
+const surface = document.getElementById('rail'),
+  c = surface.getContext('2d', { alpha: false }),
+  a = model(),
+  band = new Soundtrack(),
+  pads = new Pads()
+// Keep frequent updates to the field independent of the page around it.
+if (surface.style) surface.style.willChange = 'transform'
+preparePresentation()
+const keepDisplay = combatDisplay()
+const display = battleDisplay(c, a)
+const warmScenery = sceneryPlanner(globalThis, display?.share)
+warmScenery(a)
+const warmOpening = primeCombat(a, globalThis, display?.preview)
+const elapsedSeconds = refreshClock()
+let focused = true
+// Replays replace the input bindings below. They never poll physical pads.
+let capturePad,
+  inputRevision = 0
+function onDisplayGap() {
+  if (!focused || document.hidden) return
+  if (a.screen === 'play') capturePad?.()
+  // Only refill the existing score. Cues stay tied to visible game ticks.
+  if (!band.mood) return
+  band.update(a.screen === 'pause' || a.screen === 'confirm' ? 'pause' : band.mood)
+}
+const held = new Set(),
+  tap = new Set()
+let mouse = (a.mouse = { x: 0, y: 0, active: false }),
+  fire = false
+capturePad = () => pads.capture()
+function clearInputs() {
+  inputRevision++
+  pads.clearPending()
+  held.clear()
+  tap.clear()
+  fire = false
+  mouse.active = false
+  a.hoverKey = null
+}
+function send(key, index) {
+  inputRevision++
+  const from = a.screen
+  act(a, key, index)
+  if (from !== a.screen) clearInputs()
+  keepDisplay(focused && a.screen, true)
+}
+window.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft', 'Backspace'].includes(e.code))
+    e.preventDefault()
+  if (e.repeat && !(browsing() && ['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code))) return
+  band.unlock()
+  if (a.screen !== 'play' || e.code === 'Escape' || e.code === 'KeyP') {
+    a.padHints = false
+    a.hoverKey = null
+    send(e.code)
+    return
+  }
+  held.add(e.code)
+  tap.add(e.code)
+  if (e.code === 'KeyF' || (e.code.startsWith('Arrow') && !a.two)) mouse.active = false
+})
+window.addEventListener('keyup', (e) => held.delete(e.code))
+function point(e) {
+  let b = surface.getBoundingClientRect()
+  mouse.x = ((e.clientX - b.left) * 512) / b.width
+  mouse.y = ((e.clientY - b.top) * 288) / b.height
+  let hit = a.bounds.find(
+    (o) => mouse.x >= o.x && mouse.x < o.x + o.w && mouse.y >= o.y && mouse.y < o.y + o.h,
+  )
+  // Crossing a locked row on the way to Choose gear must not hide the
+  // button. A deliberate click can still inspect that difficulty.
+  const locked = a.screen === 'difficulty' && hit?.i > highestUnlocked(a.prof)
+  const fitted = a.screen === 'draft' && a.g.m[a.g.choices[hit?.i]?.id]
+  if (a.screen !== 'play' && Number.isInteger(hit?.i) && !locked && !fitted) {
+    if (a.screen === 'book' && a.fusionPage && a.cursor !== hit.i) a.swapPart = false
+    a.cursor = hit.i
+  }
+  if (a.screen !== 'play') {
+    inputRevision++
+    a.padHints = false
+    a.hoverKey = hit?.key ?? null
+  }
+  return hit
+}
+// Repeating directions is reserved for browsable lists. Never repeat a
+// confirmation, change a setting or trigger a combat action by scrolling.
+function browsing() {
+  return (
+    ['book', 'journal', 'mutant', 'difficulty', 'arm', 'core', 'finals'].includes(a.screen) ||
+    (a.screen === 'records' && [1, 3, 4].includes(a.tab))
+  )
+}
+let lastScroll = -Infinity
+surface.addEventListener(
+  'wheel',
+  (e) => {
+    if (!browsing() || !e.deltaY || e.ctrlKey || e.metaKey) return
+    e.preventDefault()
+    if (a.t - lastScroll < 0.075) return
+    lastScroll = a.t
+    a.padHints = false
+    a.hoverKey = null
+    send(e.deltaY > 0 ? 'ArrowDown' : 'ArrowUp')
+  },
+  { passive: false },
+)
+surface.addEventListener('pointermove', (e) => {
+  point(e)
+  if (a.screen === 'play' && !held.has('KeyF')) mouse.active = true
+})
+surface.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 && e.button !== 2) return
+  band.unlock()
+  let hit = point(e)
+  if (a.screen !== 'play') {
+    if (e.button === 2) send('Escape')
+    else if (hit) send(hit.key, hit.i)
+    return
+  }
+  mouse.active = true
+  if (e.button === 0) {
+    fire = true
+    tap.add('fire')
+  }
+  if (e.button === 2) tap.add('kick')
+})
+window.addEventListener('pointerup', (e) => {
+  if (e.button === 0) fire = false
+})
+window.addEventListener('pointercancel', clearInputs)
+surface.addEventListener('pointerleave', () => {
+  inputRevision++
+  a.hoverKey = null
+  if (!fire) mouse.active = false
+})
+surface.addEventListener('contextmenu', (e) => e.preventDefault())
+function onBlur() {
+  focused = false
+  clearInputs()
+  pause(a)
+  band.update('pause')
+}
+window.addEventListener('blur', onBlur)
+window.addEventListener('focus', () => {
+  focused = true
+  // Buttons already held on return aren't a fresh Start or confirmation.
+  pads.sample(a.two)
+  last = 0
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) onBlur()
+  else {
+    focused = document.hasFocus?.() ?? true
+    pads.sample(a.two)
+    last = 0
+  }
+})
+const down = (k) => held.has(k),
+  hit = (k) => tap.has(k)
+function commands(p, pad) {
+  const second = p.id === 1
+  const [lt, rt, j, d, f, k] = second
+    ? ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyK', 'KeyL']
+    : ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyF', 'KeyE']
+  // Remember the last active device separately for each seat. A pad can
+  // belong to P2 while P1 is using the keyboard in the same frame.
+  const hints = (a.pilotPads ??= [])
+  if (pad.move || pad.hold || pad.jump || pad.drop || pad.fire || pad.kick || pad.special)
+    hints[p.id] = true
+  else if (
+    down(lt) ||
+    down(rt) ||
+    down(j) ||
+    down(d) ||
+    hit(f) ||
+    down(f) ||
+    hit(k) ||
+    hit(second ? 'KeyJ' : 'KeyQ') ||
+    (!second && (fire || hit('kick') || down('Space')))
+  )
+    hints[p.id] = false
+  const move = Number(down(rt)) - Number(down(lt)) || pad.move
+  const jumpTap = hit(j) || (!second && hit('Space'))
+  const u = {
+    move,
+    // A controller jump normally includes one held tick. Keep that
+    // first tick when the whole press fell between displayed frames.
+    hold:
+      down(j) ||
+      (!second && down('Space')) ||
+      pad.hold ||
+      pad.jump ||
+      (jumpTap && playSpeed(a) < 1),
+    jump: jumpTap || pad.jump,
+    drop: hit(d) || pad.drop,
+    down: down(d) || pad.down,
+    fire: down(f) || hit(f) || pad.fire || (!second && (fire || hit('fire'))),
+    special: hit(second ? 'KeyJ' : 'KeyQ') || pad.special,
+    kick: hit(k) || pad.kick || (!second && hit('kick')),
+    angle: pad.angle,
+  }
+  if (!second) {
+    let x = Number(down('ArrowRight')) - Number(down('ArrowLeft')),
+      y = Number(down('ArrowDown')) - Number(down('ArrowUp'))
+    if (!a.two && (x || y)) u.angle = Math.atan2(y, x)
+    else if ((fire || hit('fire') || (mouse.active && !down(f) && !pad.fire)) && !hit('KeyF'))
+      u.angle = Math.atan2(mouse.y - a.g.lift - fieldOffset(a.g) - p.y, mouse.x + a.g.cam - p.x)
+  }
+  if (!a.opts.assist && u.angle == null && !u.down) u.angle = (move || p.face) > 0 ? 0 : Math.PI
+  return u
+}
+let last = 0,
+  lag = 0
+let drawnGame, drawnTick, reticleX, reticleY, drawnScreen, drawnRevision
+function paint() {
+  // A fast display can request several frames between simulation steps.
+  // Menus animate on those same ticks. Refresh immediately on an input
+  // between ticks, including pointer highlights and the live reticle.
+  const game = a.screen === 'play' ? a.g : null
+  const x = mouse.active ? mouse.x : null
+  const y = mouse.active ? mouse.y : null
+  if (
+    game === drawnGame &&
+    drawnScreen === a.screen &&
+    drawnRevision === inputRevision &&
+    drawnTick === a.t &&
+    x === reticleX &&
+    y === reticleY
+  )
+    return
+  warmScenery(a)
+  if (!game) {
+    display?.reset()
+    warmOpening?.()
+  }
+  const queued = game && display?.draw()
+  if (!queued) render(c, a)
+  drawnScreen = a.screen
+  drawnRevision = inputRevision
+  drawnGame = game
+  drawnTick = a.t
+  reticleX = x
+  reticleY = y
+  return queued ? 'queued' : true
+}
+function frame(now, alternate) {
+  // Scale elapsed time only. All movement and hit tests still run in
+  // fixed simulation steps. Taps stay queued until the next such step.
+  const speed = playSpeed(a)
+  const elapsed = elapsedSeconds(last, now)
+  lag += speed * elapsed
+  last = now
+  let steps = stepsDue(lag, elapsed, speed)
+  while (steps-- > 0) {
+    if (!focused) {
+      lag -= 1 / 60
+      continue
+    }
+    const startingScreen = a.screen,
+      pad = pads.sample(a.two)
+    if (pad.press.length) band.unlock()
+    if (a.screen !== 'play') {
+      if (pad.press.length) {
+        a.padHints = true
+        a.hoverKey = null
+        send(pad.press[0])
+        // Use the same seat assignment as combat, including a single pad
+        // controlling P2. Show the right prompts on the very first frame.
+        if (a.screen === 'play') {
+          const hints = (a.pilotPads ??= [])
+          for (const [i, u] of pad.players.entries())
+            if (u.jump || u.special || u.fire || u.kick) hints[i] = true
+        }
+      }
+    } else if (pads.start) send('Escape')
+    tick(
+      a,
+      startingScreen === a.screen && a.screen === 'play'
+        ? a.g.players.map((p) => commands(p, pad.players[p.id]))
+        : [],
+    )
+    tap.clear()
+    lag -= 1 / 60
+  }
+  // Start the battle worker before scheduling sound. The mixer still
+  // receives the complete cue list for this exact simulation step.
+  paint()
+  playSounds(speed)
+}
+function playSounds(speed) {
+  let g = a.g,
+    mood =
+      a.screen === 'play'
+        ? g.finale?.phase === 3
+          ? g.job === 'ghost'
+            ? 'midnight'
+            : 'shutters'
+          : g.job === 'ghost'
+            ? 'lantern'
+            : bosses.includes(g.job)
+              ? 'boss'
+              : 'ride'
+        : a.screen === 'over'
+          ? g.mode === 'win'
+            ? 'victory'
+            : 'dead'
+          : ['pause', 'confirm'].includes(a.screen) || document.hidden
+            ? 'pause'
+            : a.screen === 'signal' && g.signal?.id === 'night'
+              ? 'junction'
+              : [
+                    'signal',
+                    'draft',
+                    'prize',
+                    'journal',
+                    'book',
+                    'heirloom',
+                    'splice',
+                    'vaultbook',
+                  ].includes(a.screen)
+                ? 'rest'
+                : 'title'
+  band.mix(a.opts.music / 10, a.opts.fx / 10)
+  const audible = focused && !document.hidden
+  keepDisplay(audible && a.screen)
+  band.update(audible ? mood : 'pause')
+  for (let list of [a.sounds, g?.sounds || []]) {
+    if (audible) for (const [name, x, chain] of list) band.play(name, x, chain, speed)
+    list.length = 0
+  }
+}
+render(c, a)
+runFrames(surface, frame, globalThis, onDisplayGap, !!display)

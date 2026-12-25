@@ -1,0 +1,8 @@
+node_modules/
+Recoil Foundry 2.html
+Recoil Foundry 2 - Co-op Test.html
+*.log
+.env
+.env.*
+.DS_Store
+Thumbs.db

@@ -1,0 +1,31 @@
+# Recoil Foundry 2
+
+**[Play in your browser](https://caleb-guyer.github.io/recoil-foundry-2/)** · [Full game guide](GUIDE.md) · [Play the original](https://caleb-guyer.github.io/recoil-foundry/)
+
+A solo and local co-op action roguelite aboard a runaway train. Fire down to launch yourself, kick wrecks through a crowd, and stack weapons, mutations and freight as you pick your route.
+
+**Desktop playtest v0.51.0** · Work in progress
+
+## First ride
+
+Choose **Ride solo** or **Local co-op**, then press **Enter** on Easy. Use the arrow keys to navigate menus and **Esc** to pause.
+
+| Action | Player 1 | Player 2 |
+| --- | --- | --- |
+| Move | A / D | ← / → |
+| Jump | W | ↑ |
+| Fire | F | K |
+| Fire down | S + F | ↓ + K |
+| Kick | E | L |
+
+Progress saves in the browser on this site. Local files and other devices use separate saves.
+
+## Build and test
+
+Use Node.js 24.4 or newer. Run `npm install`, then `npm run build` to create the standalone **Recoil Foundry 2.html**. Run `npm test` for the automated tests. The [guide](GUIDE.md) includes controls, progression, balancing tools and performance checks.
+
+## Publish an update
+
+Run `npm run build -- docs/index.html` from the repository root and commit the updated file along with the source changes. GitHub Pages serves the `docs` folder on `main`. The compiled game is self-contained.
+
+[MIT license](LICENSE)
