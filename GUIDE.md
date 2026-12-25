@@ -1,6 +1,6 @@
 # Recoil Foundry 2
 
-Open **Recoil Foundry 2.html** in a desktop browser. Choose **Ride solo** or **Local co-op**. On a new career, press Enter on **Easy** to ride with a ready-made kit. P1 has Service and bombs. P2 has Buckshot and a blade.
+Open **Recoil Foundry 2.html** in a desktop browser. Press any key, click the game or press a controller button to reveal the menu. Calm mode or your system's reduced motion setting replaces the camera move with a short fade. Choose **Ride solo** or **Local co-op**. On a new career, press Enter on **Easy** to ride with a ready-made kit. P1 has Service and bombs. P2 has Buckshot and a blade.
 
 ## Your first ride
 
@@ -14,7 +14,7 @@ Highlight **Pair** on an early ticket to see how it works with a part you alread
 
 On Easy, press X for **Choose gear** if you want to pick your own loadout, try Express or find all the optional pickups from the beginning. Once you clear three legs, reach 90 XP or win a run, Enter goes straight to gear selection. Use **Q** on Easy for **Ride now** on an established career, including when introducing a friend. On a controller, use A to confirm, X for Choose gear and Y for the returning player's Ride now shortcut.
 
-This 51st desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
+This 52nd desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
 
 ## Reading a fight
 

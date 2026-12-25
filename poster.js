@@ -1,6 +1,7 @@
 import { rect as r, line, disk, random, canvas, R } from './ink.js'
 import { drawBoss } from './boss.js'
 import { insertCut } from './scanline.js'
+import { evening, freight, nearBank } from './departure.js'
 
 const ink = '#121327'
 // Scan-convert the key art on the game's own pixel grid. All points are
@@ -35,7 +36,8 @@ function sky(c) {
     [1, '#ffdc83'],
   ])
     color.addColorStop(x, v)
-  r(c, 190, 0, 322, 288, color)
+  r(c, 0, 0, 720, 288, color)
+  evening(c, shape)
   // Sample to the outer pixel edge so the top of the sun has a flat arc.
   for (const radius of [106, 84, 69, 60, 53]) {
     for (let y = -radius; y <= radius; y++) {
@@ -193,6 +195,19 @@ function canyon(c) {
   )
   mesa(257, 83, 14, 89, '#913858', '#be4851', '#ef6646')
   mesa(282, 125, 5, 43, '#a33d52', '#d34e4a', '#ef6c47')
+  // The start screen looks down the rest of the train, beyond the
+  // right edge of the menu. Keep the same skyline as the camera pans.
+  shape(c, '#e1684d', 512, 120, 553, 127, 600, 111, 666, 128, 720, 87, 720, 288, 512, 288)
+  mesa(536, 87, 11, 63, ...far)
+  mesa(556, 94, 6, 58, ...far)
+  mesa(594, 107, 10, 47, ...far)
+  mesa(631, 86, 12, 86, '#b34553', '#dc624e', '#ff964e')
+  mesa(658, 105, 7, 59, '#ae4050', '#cd534d', '#ff9046')
+  mesa(695, 52, 17, 115, '#773255', '#983852', '#e75d4a')
+  shape(c, '#ad4150', 512, 136, 551, 145, 621, 119, 641, 127, 720, 111, 720, 288, 512, 288)
+  shape(c, '#843352', 512, 151, 591, 149, 720, 124, 720, 288, 512, 288)
+  shape(c, '#512747', 512, 183, 610, 161, 720, 140, 720, 288, 512, 288)
+  shape(c, '#2c1b39', 512, 221, 675, 179, 720, 188, 720, 288, 512, 288)
   shape(
     c,
     '#ad4150',
@@ -221,7 +236,7 @@ const rail = 155
 function trestle(c) {
   const steel = '#362037',
     gleam = '#b8504d'
-  for (let x = 305; x < 512; x += 64) {
+  for (let x = 113; x < 780; x += 64) {
     line(c, x, rail + 10, x + 63, rail + 54, steel, 4)
     line(c, x + 63, rail + 10, x, rail + 54, steel, 4)
     line(c, x, rail + 9, x + 63, rail + 53, gleam)
@@ -237,13 +252,11 @@ function trestle(c) {
     line(c, x - 10, rail + 56, x + 15, rail + 99, steel, 3)
     line(c, x + 13, rail + 56, x - 13, rail + 99, steel, 3)
   }
-  r(c, 259, rail, 253, 11, steel)
-  r(c, 259, rail, 253, 1, '#ffce6e')
-  r(c, 259, rail + 2, 253, 1, gleam)
-  r(c, 259, rail + 9, 253, 1, '#632b43')
-  for (let i = 260; i < 512; i += 14) r(c, i, rail + 5, 9, 2, '#603048')
-  shape(c, '#251b36', 386, 264, 431, 248, 459, 242, 486, 241, 512, 223, 512, 288, 386, 288)
-  shape(c, '#1c182f', 388, 282, 421, 266, 457, 250, 483, 246, 512, 239, 512, 288, 388, 288)
+  r(c, 110, rail, 670, 11, steel)
+  r(c, 110, rail, 670, 1, '#ffce6e')
+  r(c, 110, rail + 2, 670, 1, gleam)
+  r(c, 110, rail + 9, 670, 1, '#632b43')
+  for (let i = 116; i < 780; i += 16) r(c, i, rail + 5, 10, 2, '#603048')
 }
 
 function shade(c) {
@@ -612,17 +625,33 @@ function tender(c, t) {
   r(c, 135 + 4 * Math.cos(phase), -10 + 4 * Math.sin(phase), 2, 2, steel)
 }
 
-let scene, pilot
-export function poster(c, t) {
-  scene ??= canvas(512, 288, (b) => {
+let scene, bridge, panel, pilot, rocks
+// Wide shot and menu share the same painted layers. Travel back to
+// the menu on the pixel grid so the train never jumps off its rail.
+export function poster(c, t, wide = 0, age = 0) {
+  scene ??= canvas(720, 352, (b) => {
+    b.translate(0, 64)
     sky(b)
     canyon(b)
-    trestle(b)
-    shade(b)
   })
-  c.drawImage(scene, 0, 0)
+  bridge ??= canvas(780, 133, (b) => {
+    b.translate(0, -rail)
+    trestle(b)
+  })
+  rocks ??= canvas(512, 288, (b) => {
+    shape(b, '#251b36', 386, 264, 431, 248, 459, 242, 486, 241, 512, 223, 512, 288, 386, 288)
+    shape(b, '#1c182f', 388, 282, 421, 266, 457, 250, 483, 246, 512, 239, 512, 288, 388, 288)
+  })
+  panel ??= canvas(275, 288, shade)
+  const x = -R(202 * wide),
+    y = R(62 * wide)
+  const slide = R(((((t - age) * 52 + 32) % 64) - 32) * wide)
+  c.drawImage(scene, x, y - 64)
+  c.drawImage(bridge, x + slide, rail + y)
+  c.drawImage(rocks, 0, R(90 * wide))
   c.save()
-  c.translate(365 + R(3 * Math.cos(t * 0.73)), rail)
+  c.translate(365 - R(178 * wide) + R(3 * Math.cos(t * 0.73)), rail + y)
+  if (wide) freight(c, t)
   tender(c, t)
   drawBoss(
     c,
@@ -637,6 +666,11 @@ export function poster(c, t) {
     r(c, x, y, u < 0.5 ? 1 : 3, 1, u < 0.42 ? '#ffea94' : '#ff864b')
   }
   c.restore()
+  if (wide) nearBank(c, t, wide)
+  c.drawImage(panel, -R(280 * wide * wide), 0)
+  if (wide === 1) return
+  c.save()
+  c.translate(R(28 * wide), R(216 * wide))
   ribbon(c, t)
   pilot ??= canvas(512, 288, (b) => {
     jacket(b)
@@ -646,4 +680,5 @@ export function poster(c, t) {
     rivet(b)
   })
   c.drawImage(pilot, 0, 0)
+  c.restore()
 }

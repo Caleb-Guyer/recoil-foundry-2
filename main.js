@@ -37,6 +37,15 @@ function onDisplayGap() {
 }
 const held = new Set(),
   tap = new Set()
+// The start prompt belongs to a new page, never to a saved run. Coming
+// back from a ride, Options or Practice goes straight to the menu.
+const calmStart = a.opts.calm || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const menuLabel = surface.getAttribute?.('aria-label')
+a.intro = { frame: -1, duration: calmStart ? 10 : 36, calm: !!calmStart }
+surface.setAttribute?.(
+  'aria-label',
+  'Recoil Foundry 2. Press any key, click, or press a controller button to start.',
+)
 let mouse = (a.mouse = { x: 0, y: 0, active: false }),
   fire = false
 capturePad = () => pads.capture()
@@ -51,13 +60,21 @@ function clearInputs() {
 }
 function send(key, index) {
   inputRevision++
+  if (a.intro) {
+    if (a.intro.frame < 0) {
+      clearInputs()
+      a.intro.frame = 0
+      a.sounds.push(['press', 0, 1])
+    }
+    return
+  }
   const from = a.screen
   act(a, key, index)
   if (from !== a.screen) clearInputs()
   keepDisplay(focused && a.screen, true)
 }
 window.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft', 'Backspace'].includes(e.code))
     e.preventDefault()
   if (e.repeat && !(browsing() && ['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code))) return
@@ -118,12 +135,19 @@ surface.addEventListener(
   { passive: false },
 )
 surface.addEventListener('pointermove', (e) => {
+  if (a.intro) return
   point(e)
   if (a.screen === 'play' && !held.has('KeyF')) mouse.active = true
 })
 surface.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 && e.button !== 2) return
+  if (a.intro && e.button !== 0) return
   band.unlock()
+  if (a.intro) {
+    a.padHints = false
+    send('Enter')
+    return
+  }
   let hit = point(e)
   if (a.screen !== 'play') {
     if (e.button === 2) send('Escape')
@@ -157,14 +181,14 @@ window.addEventListener('blur', onBlur)
 window.addEventListener('focus', () => {
   focused = true
   // Buttons already held on return aren't a fresh Start or confirmation.
-  pads.sample(a.two)
+  pads.sample(a.two, !!a.intro)
   last = 0
 })
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) onBlur()
   else {
     focused = document.hasFocus?.() ?? true
-    pads.sample(a.two)
+    pads.sample(a.two, !!a.intro)
     last = 0
   }
 })
@@ -270,7 +294,7 @@ function frame(now, alternate) {
       continue
     }
     const startingScreen = a.screen,
-      pad = pads.sample(a.two)
+      pad = pads.sample(a.two, !!a.intro)
     if (pad.press.length) band.unlock()
     if (a.screen !== 'play') {
       if (pad.press.length) {
@@ -292,6 +316,11 @@ function frame(now, alternate) {
         ? a.g.players.map((p) => commands(p, pad.players[p.id]))
         : [],
     )
+    if (a.intro && a.intro.frame >= 0 && ++a.intro.frame >= a.intro.duration) {
+      a.intro = null
+      clearInputs()
+      if (menuLabel) surface.setAttribute('aria-label', menuLabel)
+    }
     tap.clear()
     lag -= 1 / 60
   }

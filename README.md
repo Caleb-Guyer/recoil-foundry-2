@@ -4,11 +4,11 @@
 
 A solo and local co-op action roguelite aboard a runaway train. Fire down to launch yourself, kick wrecks through a crowd, and stack weapons, mutations and freight as you pick your route.
 
-**Desktop playtest v0.51.0** · Work in progress
+**Desktop playtest v0.52.0** · Work in progress
 
 ## First ride
 
-Choose **Ride solo** or **Local co-op**, then press **Enter** on Easy. Use the arrow keys to navigate menus and **Esc** to pause.
+Press any key, click the game or press a controller button to open the menu. Choose **Ride solo** or **Local co-op**, then press **Enter** on Easy. Use the arrow keys to navigate menus and **Esc** to pause.
 
 | Action | Player 1 | Player 2 |
 | --- | --- | --- |

@@ -117,11 +117,11 @@ export class Pads {
     for (const held of this.previous.values()) held.pending = undefined
   }
 
-  sample(two) {
-    return this.poll(two, false)
+  sample(two, opening = false) {
+    return this.poll(two, false, opening)
   }
 
-  poll(two, capture) {
+  poll(two, capture, opening = false) {
     this.start = false
     const players = [idlePad(), idlePad()]
     const press = new Set(),
@@ -142,6 +142,18 @@ export class Pads {
       const old = this.previous.get(key)
       const previous = old && old.id === pad.id ? old : {}
       const state = readPad(pad, previous, press)
+      // The title accepts every physical button, including triggers.
+      // Never start from analog stick drift. Retain the ordinary edges
+      // so a held button cannot immediately confirm a menu option.
+      if (opening) {
+        let buttons = 0
+        for (let j = 0; j < (pad.buttons?.length || 0); j++) {
+          const b = pad.buttons[j]
+          if (b?.pressed || b?.value >= 0.5) buttons |= 1 << j
+        }
+        if (buttons & ~previous.buttons) press.add('Enter')
+        state.held.buttons = buttons
+      }
       if (capture) captureEdges(state, previous)
       else if (previous.pending) consumeEdges(state, previous.pending)
       next.set(key, state.held)
@@ -150,6 +162,6 @@ export class Pads {
     }
     this.previous = next
     if (two && count === 1) players.reverse()
-    return { players, press: [...press] }
+    return { players, press: opening ? (press.has('Enter') ? ['Enter'] : []) : [...press] }
   }
 }

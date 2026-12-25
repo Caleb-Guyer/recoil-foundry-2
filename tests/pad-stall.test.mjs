@@ -24,6 +24,22 @@ function setup(t, ...connected) {
   return { pads, connected, api }
 }
 
+test('the start screen accepts buttons on either pad without stick drift or a held confirmation', (t) => {
+  const first = controller(0),
+    second = controller(1)
+  const { pads } = setup(t, first, second)
+  first.axes[1] = 0.72
+  assert.deepEqual(pads.sample(false, true).press, [])
+  for (const i of [0, 1, 3, 6, 7, 8, 9, 11, 14]) {
+    second.buttons[i] = { pressed: true, value: 1 }
+    assert.deepEqual(pads.sample(false, true).press, ['Enter'])
+    assert.deepEqual(pads.sample(false, true).press, [])
+    assert.deepEqual(pads.sample(false).press, [])
+    second.buttons[i] = { pressed: false, value: 0 }
+    pads.sample(false, true)
+  }
+})
+
 test('a stalled frame remembers one combat tap per action without replaying a burst', (t) => {
   const p = controller(0)
   const { pads } = setup(t, p)

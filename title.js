@@ -4,6 +4,7 @@ import { choices } from './session.js'
 import { rulesFor } from './difficulty.js'
 import { logo } from './logo.js'
 import { poster } from './poster.js'
+import { invitation } from './departure.js'
 import { ink, sun, fog, type, blade, keycap, rule } from './panels.js'
 
 const symbols = {
@@ -100,9 +101,7 @@ function status(c, a) {
   }
 }
 
-export function title(c, a, bind) {
-  poster(c, a.opts.calm ? 0 : a.t)
-  logo(c, 25, 23)
+function menu(c, a, bind, reveal = 1) {
   const replace = a.screen === 'replace'
   if (replace) {
     text(c, 'Replace ride?', 27, 106, sun, 2, 'left', 1)
@@ -112,6 +111,13 @@ export function title(c, a, bind) {
   const rows = choices(a),
     dy = a.check ? 24 : 28
   for (const [i, item] of rows.entries()) {
+    const slide = Math.min(1, Math.max(0, (reveal - i * 0.055) / 0.72))
+    if (!slide) continue
+    if (slide < 1) {
+      c.save()
+      c.globalAlpha = Math.min(1, slide * 2)
+      c.translate(-Math.round(20 * (1 - slide) ** 3), 0)
+    }
     const hot = a.cursor === i
     const util = i >= rows.length - 3
     const y = replace
@@ -127,7 +133,49 @@ export function title(c, a, bind) {
       if (!replace) checkpointNote(c, g)
     }
     bind(a, i, 22, y - 12, 185 + extra, 24)
+    if (slide < 1) c.restore()
+  }
+  if (reveal < 1) {
+    c.save()
+    c.globalAlpha = Math.max(0, (reveal - 0.66) / 0.34)
   }
   prompts(c, a, bind)
   status(c, a)
+  if (reveal < 1) c.restore()
+}
+
+const inactive = () => {}
+export function title(c, a, bind) {
+  const intro = a.intro
+  const t = a.opts.calm || intro?.calm ? 0 : a.t
+  if (!intro) {
+    poster(c, t)
+    logo(c, 25, 23)
+    menu(c, a, bind)
+    return
+  }
+  const { frame, duration, calm } = intro
+  const phase = Math.max(0, frame) / duration
+  if (calm) {
+    // Only a short dip to the menu background, with no camera motion.
+    if (phase < 0.5) {
+      poster(c, 0, 1)
+      logo(c, 25, 23, 1)
+      invitation(c, 0, -1)
+    } else {
+      poster(c, 0)
+      logo(c, 25, 23)
+      menu(c, a, inactive)
+    }
+    c.save()
+    c.globalAlpha = 1 - Math.abs(1 - phase * 2)
+    r(c, 0, 0, 512, 288, ink)
+    c.restore()
+    return
+  }
+  const wide = 1 - phase * phase * (3 - 2 * phase)
+  poster(c, t, wide, Math.max(0, frame) / 60)
+  logo(c, 25, 23, wide)
+  if (frame < 10) invitation(c, t, frame)
+  if (phase > 0.56) menu(c, a, inactive, (phase - 0.56) / 0.44)
 }

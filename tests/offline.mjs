@@ -8,7 +8,7 @@ const { createCanvas } = createRequire(import.meta.url)('@napi-rs/canvas')
 const source = fs.readFileSync(process.argv[2] || 'Recoil Foundry 2.html', 'utf8')
 const script = source.match(/<script>([\s\S]*)<\/script>/)[1]
 const store = {}
-function boot(testHost) {
+function launchFile(testHost, reducedMotion = false) {
   const surface = createCanvas(512, 288),
     handlers = {}
   surface.getBoundingClientRect = () => ({ left: 0, top: 0, width: 512, height: 288 })
@@ -31,7 +31,7 @@ function boot(testHost) {
       createElement: () => createCanvas(1, 1),
       addEventListener: listen,
     },
-    window: { addEventListener: listen },
+    window: { addEventListener: listen, matchMedia: () => ({ matches: reducedMotion }) },
     localStorage: { getItem: (k) => store[k], setItem: (k, v) => (store[k] = v) },
     requestAnimationFrame: (cb) => {
       next = cb
@@ -124,6 +124,101 @@ function boot(testHost) {
     hidden,
   }
 }
+const entryFrames = 42
+function boot(testHost) {
+  const app = launchFile(testHost)
+  app.tap('Enter')
+  app.frames(entryFrames - 1)
+  return app
+}
+function checkOpening() {
+  function enter(method) {
+    const memory = {},
+      pad = { mapping: 'standard', buttons: [], index: 0 }
+    let writes = 0
+    const app = launchFile({
+      navigator: { getGamepads: () => (method === 'pad' ? [pad] : []) },
+      localStorage: {
+        getItem: (key) => memory[key] ?? null,
+        setItem(key, value) {
+          memory[key] = value
+          writes++
+        },
+      },
+    })
+    // Loading a profile can migrate it. Opening the menu should never write it.
+    const atBoot = writes
+    app.frames(5)
+    if (method === 'click') app.handlers.pointerdown({ clientX: 496, clientY: 14, button: 0 })
+    if (method === 'key') app.input('KeyZ')
+    if (method === 'pad') pad.buttons[0] = { pressed: true }
+    if (method === 'double') {
+      app.input('Enter')
+      app.input('Enter', false)
+    }
+    app.frames(4)
+    if (method === 'double') {
+      app.input('Enter')
+      app.input('ArrowDown')
+      app.input('ArrowDown', false)
+    }
+    app.frames(14)
+    const halfway = app.image()
+    app.frames(entryFrames - 19)
+    if (method === 'double') {
+      app.handlers.keydown({ code: 'Enter', repeat: true, preventDefault() {} })
+      app.input('Enter', false)
+    }
+    if (method === 'key') app.input('KeyZ', false)
+    if (method === 'click') app.handlers.pointerup({ button: 0 })
+    pad.buttons[0] = { pressed: false }
+    app.frames(1)
+    const menu = app.image()
+    assert.equal(writes, atBoot, method + ' changed the save while opening the menu')
+    if (method !== 'idle') {
+      app.tap('Enter') // Ride solo, not Easy.
+      assert.ok(!memory['rf2.express.1.run'], method + ' also selected the first menu item')
+      app.tap('Escape')
+      app.tap('Enter') // Returning to the menu should not replay the opening.
+      app.tap('Enter')
+      assert.ok(memory['rf2.express.1.run'], method + ' did not reach the playable menu')
+      const run = JSON.parse(memory['rf2.express.1.run'])
+      assert.equal(run.players.length, 1, method + ' moved the first menu selection')
+    }
+    return { halfway, menu }
+  }
+  // Compare at the same elapsed times so movement on the idle screen alone
+  // cannot make a missing transition pass the test.
+  const idle = enter('idle'),
+    key = enter('key')
+  assert.ok(!idle.halfway.equals(key.halfway), 'Start did not animate')
+  assert.ok(!idle.menu.equals(key.menu), 'Idle screen and menu are identical')
+  assert.ok(!key.halfway.equals(key.menu), 'Start animation did not advance')
+  for (const method of ['click', 'double'])
+    assert.ok(key.menu.equals(enter(method).menu), method + ' entered a different menu')
+  enter('pad') // Controller prompts intentionally differ from keyboard prompts.
+  const memory = {}
+  const reduced = launchFile(
+    {
+      localStorage: { getItem: (k) => memory[k] ?? null, setItem: (k, v) => (memory[k] = v) },
+    },
+    true,
+  )
+  const still = reduced.image()
+  reduced.frames(9)
+  assert.ok(still.equals(reduced.image()), 'Reduced motion moved the title camera')
+  reduced.handlers.pointerdown({ clientX: 146, clientY: 258, button: 0 })
+  reduced.frames(12)
+  assert.ok(!still.equals(reduced.image()), 'Reduced motion did not reach the menu')
+  reduced.handlers.pointerdown({ clientX: 110, clientY: 114, button: 0 })
+  reduced.frames(1)
+  assert.ok(
+    !memory['rf2.express.1.run'],
+    'Reduced motion started a ride without choosing a difficulty',
+  )
+  reduced.tap('Enter')
+  assert.ok(memory['rf2.express.1.run'], 'Reduced motion left the menu locked')
+}
 function checkWarmup() {
   function launch(warm) {
     const idle = [],
@@ -168,6 +263,7 @@ function checkWarmup() {
     assert.ok(cold[i].equals(warm[i]), 'Warm and cold pixels differ at screen ' + i)
   assert.deepEqual(cold[3], warm[3], 'Preview changed the live seed, crew or progress')
 }
+checkOpening()
 checkWarmup()
 boot().checkMenuRefresh()
 let app = boot()
@@ -385,5 +481,5 @@ for (const speed of [100, 75, 50]) {
   assert.ok(fullSpeed[1].equals(migrated[1]), 'Legacy pace changed gunfire at ' + speed + '%')
 }
 console.log(
-  'Portable file passed. Solo, combat, pause, controls, checkpoint, upgrade, restart, co-op and all nine practice fights.',
+  'Portable file passed. Opening, solo, combat, pause, controls, checkpoint, upgrade, restart, co-op and all nine practice fights.',
 )

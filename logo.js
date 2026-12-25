@@ -36,8 +36,8 @@ function word(c, s, x, top, widths, height, face, base, edge) {
   }
 }
 
-let sign
-export function logo(c, x, y) {
+let sign, shadow
+export function logo(c, x, y, wide = 0) {
   sign ??= canvas(220, 60, (b) => {
     word(b, 'RECOIL', 1, 0, [28, 25, 24, 28, 11, 24], 25, '#fff6da', '#874251', '#ffd69c')
     word(b, 'FOUNDRY', 1, 30, [18, 20, 20, 21, 20, 20, 18], 25, '#ffb637', '#9f363e', '#ff822a')
@@ -60,5 +60,29 @@ export function logo(c, x, y) {
       }
     }
   })
-  c.drawImage(sign, x, y)
+  if (!wide) return c.drawImage(sign, x, y)
+  shadow ??= canvas(230, 72, (b) => {
+    for (let i = -3; i <= 3; i++)
+      for (let j = -3; j <= 6; j++)
+        if (Math.abs(i) + Math.max(0, -j, j - 3) <= 4) b.drawImage(sign, 5 + i, 4 + j)
+    b.globalCompositeOperation = 'source-in'
+    rect(b, 0, 0, 230, 72, '#19142f')
+  })
+  // Leave daylight above the engine's highest puff of smoke. Round
+  // both edges from the same origin so the rim follows the sign.
+  const scale = 1 + wide * 0.31
+  const height = 1 + wide * 0.21
+  const left = Math.round(x + (256 - x - 110 * scale) * wide)
+  const top = y - Math.round(7 * wide)
+  c.save()
+  c.globalAlpha = Math.min(1, wide * 3)
+  c.drawImage(
+    shadow,
+    left - Math.round(5 * scale),
+    top - Math.round(4 * height),
+    Math.round(230 * scale),
+    Math.round(72 * height),
+  )
+  c.restore()
+  c.drawImage(sign, left, top, Math.round(220 * scale), Math.round(60 * height))
 }

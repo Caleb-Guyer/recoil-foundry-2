@@ -1,6 +1,7 @@
-RECOIL FOUNDRY 2    /    WINDOWS    /    0.51.0
+RECOIL FOUNDRY 2    /    WINDOWS    /    0.52.0
 
-New here? Pick Ride solo or Local co-op, then press Enter on Easy.
+Press any key, click the game or press a controller button to open the menu.
+Pick Ride solo or Local co-op, then press Enter on Easy.
 Use A/D to move, W to jump and hold F to fire. P2 uses the arrows and K.
 The goal is at the top. Esc shows controls, gear and the optional job.
 Kick a marked wreck with E or L. Jump and hold S+F or Down+K to fly.
