@@ -782,7 +782,6 @@ export function act(a, key, index) {
         launch(a, a.seed, a.guns, starters(a, 'rivet')[0], true, a.opts.pup, {
           cores: a.cores, totalLegs: a.totalLegs, rematch: a.opts.rematch, firstStops: true,
         })
-        click(a, 'start')
         return
       }
     } else return
@@ -1009,11 +1008,11 @@ export function act(a, key, index) {
       )
   }
 }
-export function tick(a, commands = []) {
+export function tick(a, commands = [], boarding = false) {
   a.t += 1 / 60
   a.age += 1 / 60
   const g = a.g
-  if (a.screen !== 'play') return
+  if (a.screen !== 'play' || boarding) return
   // Give a new crew the platform until someone acts. Looking around,
   // a held menu confirm and a partner reading their keys cost no time.
   // Run the very first command through the usual fixed step immediately.

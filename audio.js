@@ -414,15 +414,39 @@ const lanternScore = [
   [34, 0, 70, 2, 3, 74, 2, 6, 77, 2, 9, 81, 2],
   [33, 0, 79, 2, 2, 77, 1, 3, 76, 3, 6, 73, 3, 10, 69, 2],
 ]
+// The departure theme uses the same measure format as the ride. The
+// guitar climbs on the offbeats, then leaves a hole for the rails. Its
+// second eight bars trade the low pickup for a higher, longer answer.
+const departure = [
+  [28, 0, 71, 2, 3, 64, 1, 4, 67, 2, 6, 69, 1, 7, 71, 4, 12, 67, 2, 14, 64, 1],
+  [28, 0, 62, 1, 1, 64, 5, 9, 59, 1, 10, 62, 2, 13, 64, 2],
+  [31, 0, 74, 2, 3, 67, 1, 4, 71, 2, 6, 72, 1, 7, 74, 4, 12, 71, 2, 14, 67, 1],
+  [38, 0, 64, 1, 1, 66, 3, 6, 69, 2, 10, 62, 4],
+  [33, 0, 72, 2, 3, 69, 2, 6, 64, 1, 7, 69, 3, 11, 72, 1, 12, 76, 3],
+  [36, 0, 79, 3, 4, 76, 1, 6, 74, 1, 7, 72, 4, 12, 67, 3],
+  [35, 0, 66, 2, 3, 63, 1, 4, 66, 2, 6, 69, 1, 7, 71, 3, 11, 69, 1, 12, 66, 2],
+  [35, 0, 63, 5, 6, 59, 1, 7, 63, 2, 12, 59, 1, 14, 62, 1, 15, 63, 1],
+  [36, 0, 76, 6, 7, 74, 1, 8, 72, 2, 11, 67, 3],
+  [38, 0, 69, 2, 3, 74, 5, 10, 69, 1, 11, 66, 2, 14, 62, 1],
+  [28, 0, 64, 3, 4, 67, 1, 6, 71, 1, 7, 76, 5, 13, 74, 2],
+  [31, 0, 71, 3, 4, 67, 2, 8, 62, 2, 11, 67, 1, 12, 71, 3],
+  [33, 0, 72, 2, 3, 69, 2, 6, 76, 5, 12, 74, 1, 14, 72, 1],
+  [36, 0, 71, 1, 1, 72, 4, 7, 67, 3, 11, 64, 1, 12, 60, 2],
+  [35, 0, 59, 3, 4, 63, 1, 6, 66, 2, 8, 69, 3, 12, 71, 2, 14, 75, 1],
+  [35, 0, 78, 3, 4, 75, 2, 7, 71, 2, 10, 66, 1, 12, 63, 2, 15, 66, 1],
+]
+const inMenu = (mood) => mood === 'title' || mood === 'gear'
+const menuTempo = 144
 const railTempi = {
   shutters: 168,
   midnight: 153,
   junction: 76,
   lantern: 148,
-  title: 102,
-  ride: 136,
-  rest: 106,
-  boss: 156,
+  title: menuTempo,
+  gear: menuTempo,
+  ride: 148,
+  rest: 124,
+  boss: 162,
 }
 const railLevels = {
   shoot: 0.55,
@@ -675,12 +699,23 @@ export class Soundtrack {
     }
   }
 
+  // The scheduler runs ahead of the speakers. Interpolate from the next
+  // sixteenth so the menu follows the audible beat even between updates.
+  menuPhase() {
+    if (!inMenu(this.mood) || !this.music || this.ctx?.state !== 'running') return null
+    const now = this.ctx.currentTime - (this.ctx.outputLatency || 0) - (this.ctx.baseLatency || 0)
+    return Math.max(0, this.step / 4 + ((now - this.next) * menuTempo) / 60) % 1
+  }
+
   // Called from the game's render loop. Schedule only a little way ahead,
   // never trying to catch up on missing beats after the tab was hidden.
   update(mood) {
     const ctx = this.ctx
     if (!ctx || !this.bank || ctx.state !== 'running') return
     const now = ctx.currentTime
+    // The armory joins the current bar. Keep tails, tempo, and the notes
+    // already queued while moving between the title and equipment pages.
+    if (inMenu(mood) && inMenu(this.mood)) this.mood = mood
     if (this.mood !== mood) {
       for (const v of this.active) {
         if (!v.music) continue
@@ -690,9 +725,9 @@ export class Soundtrack {
       }
       if (mood === 'ride') this.step = this.rideStep || 0
       if (mood === 'boss') this.step = this.bossStep || 0
-      if (['title', 'rest', 'junction', 'lantern', 'midnight', 'shutters'].includes(mood))
+      if (inMenu(mood) || ['rest', 'junction', 'lantern', 'midnight', 'shutters'].includes(mood))
         this.step = 0
-      if (mood === 'title' || mood === 'dead' || mood === 'victory') {
+      if (inMenu(mood) || mood === 'dead' || mood === 'victory') {
         this.rideStep = this.bossStep = 0
       }
       this.mood = mood
@@ -780,7 +815,76 @@ export class Soundtrack {
       }
     }
   }
+  // Immediate downbeat on Start. The same tune follows the player from
+  // title to loadout. Picking equipment adds a second, palm-muted guitar
+  // across the stereo field and a high answer on the longer notes.
+  departure(step, at, tick, mood) {
+    const bar = Math.floor(step / 16) % 32
+    const i = step % 16
+    const rest = mood === 'rest'
+    const gear = mood === 'gear'
+    const sparse = rest || (bar >= 16 && bar < 20)
+    const line = departure[bar % 16]
+    const root = line[0]
+    const accent = i % 4 === 0
+    const fill = bar % 8 === 7 && i >= 10
+    const t = at + (i % 2 ? (rest ? 0.014 : 0.007) : 0)
+    const play = (key, vol, note = 0, pan = 0, beats = 12) =>
+      this.voice(
+        key,
+        key === 'twang' ? this.guitar : this.band,
+        t,
+        vol * (rest ? 0.68 : 0.87),
+        2 ** (note / 12),
+        pan,
+        tick * beats,
+      )
+
+    if (i === 0 && bar % 8 === 0 && !sparse) play('wash', 0.18, 1, 0.25)
+    if (i === 0 || i === 10) play('track', 0.16, i ? -3 : 0, i ? 0.37 : -0.37)
+    if ((sparse ? [0, 6, 11] : bar % 2 ? [0, 3, 8, 10, 14] : [0, 6, 8, 11]).includes(i))
+      play('kickDrum', accent ? 0.39 : 0.31)
+    if (fill && !rest) {
+      if (i !== 11) play('snare', i % 2 ? 0.14 : 0.29, i - 12, -0.13)
+    } else if (sparse ? i === 8 : i === 4 || i === 12) {
+      play('snare', sparse ? 0.24 : 0.33, 1, -0.12)
+    } else if (!sparse && i === 15 && bar % 2) play('snare', 0.106, -2, -0.18)
+    if (i % 2 === 0 || (!sparse && i === 13 && bar % 2)) {
+      const open = !sparse && i === 14 && bar % 2 === 1
+      play('hat', open ? 0.17 : accent ? 0.12 : 0.09, accent ? 0 : 1, 0.31, open ? 2 : 0.64)
+    }
+
+    // Kick and bass lock together, then a pickup leads into each next root.
+    if ((sparse ? [0, 6, 10, 14] : [0, 3, 6, 8, 11, 14]).includes(i)) {
+      const note =
+        i === 14
+          ? departure[(bar + 1) % 16][0] - 1
+          : root + (i === 6 || i === 11 ? 7 : i === 8 && bar % 2 ? 12 : 0)
+      play('bass', accent ? 0.34 : 0.285, note - 33, 0, sparse ? 3.6 : accent ? 2.9 : 1.78)
+    }
+    if (!sparse && (i === 2 || i === 5 || i === 10 || i === 13))
+      play('mute', 0.205, root - 36 + (i % 8 === 5 ? 7 : 0), -0.39, 1.35)
+    if (gear && (i === 0 || i === 3 || i === 7 || i === 11 || i === 14)) {
+      play('mute', 0.173, root - 29, 0.42, i === 7 ? 2.65 : 1.25)
+      if (i === 0 || i === 7) play('mute', 0.18, root - 36, -0.39, 2.6)
+    }
+
+    for (let j = 1; j < line.length; j += 3) {
+      if (line[j] !== i) continue
+      const note = line[j + 1],
+        length = line[j + 2]
+      if (sparse) {
+        if (length > 1) play('glass', 0.225, note - 76, 0.19, length + 0.8)
+        if (i < 8 || !rest) play('mute', 0.205, note - 60, -0.24, length)
+      } else {
+        play('twang', length >= 3 ? 0.285 : 0.248, note - 64, 0.1, length * 0.97)
+        if (length >= 3 && (gear || bar >= 24)) play('glass', 0.125, note - 64, -0.27, length + 0.6)
+      }
+    }
+  }
+
   beat(step, at, tick, mood) {
+    if (inMenu(mood) || mood === 'rest') return this.departure(step, at, tick, mood)
     if (mood === 'midnight' || mood === 'shutters')
       return this.escape(step, at, tick, mood === 'midnight')
     if (mood === 'lantern' || mood === 'junction')
@@ -789,8 +893,7 @@ export class Soundtrack {
       pos = step % 16
     const measure = bar % 8,
       section = Math.floor(bar / 8) % 4
-    const boss = mood === 'boss',
-      quiet = mood === 'title' || mood === 'rest'
+    const boss = mood === 'boss'
     const chart = (boss ? 2 : 0) + (section % 2)
     const line = railScore[chart][measure]
     const root = line[0]
@@ -800,44 +903,28 @@ export class Soundtrack {
     // A little sixteenth-note shuffle, less at high speed.
     const t = at + (pos % 2 ? (boss ? 0.005 : 0.012) : 0)
     const play = (key, vol, pan = 0, pitch = 1, beats = 20) =>
-      this.voice(
-        key,
-        key === 'twang' ? this.guitar : this.band,
-        t,
-        vol * (quiet ? 0.74 : 1),
-        pitch,
-        pan,
-        beats * tick,
-      )
+      this.voice(key, key === 'twang' ? this.guitar : this.band, t, vol, pitch, pan, beats * tick)
 
     if (pos === 0 || pos === 2 || pos === 8 || pos === 10) {
-      play('track', quiet ? 0.18 : 0.117, pos < 8 ? -0.37 : 0.34, accent ? 1 : 0.8)
+      play('track', 0.117, pos < 8 ? -0.37 : 0.34, accent ? 1 : 0.8)
     }
-    if (pos === 0 && measure === 0 && !quiet && !breakdown) play('wash', 0.23, 0.24)
-    if (!quiet || (bar >= 4 && mood === 'title')) {
-      const kick = boss ? [0, 3, 6, 8, 11, 14] : bar % 2 ? [0, 3, 6, 10] : [0, 6, 8, 11]
-      if (kick.includes(pos) && (!breakdown || pos === 0 || pos === 8)) play('kickDrum', 0.39)
-      if (fill) {
-        if (pos !== 11)
-          play('snare', pos === 10 || pos === 14 ? 0.31 : 0.17, -0.16, 0.91 + (pos - 10) * 0.061)
-      } else if (pos === 4 || pos === 12) {
-        if (!breakdown) play('snare', 0.34, -0.105)
-      } else if (((pos === 7 && bar % 2) || (pos === 15 && measure % 3)) && !breakdown) {
-        play('snare', 0.105, -0.11, 0.92)
-      }
-      if (pos % 2 === 0 || (boss && pos % 4 === 3) || (pos === 13 && bar % 2)) {
-        const open = pos === 14 && bar % 2
-        play(
-          'hat',
-          open ? 0.19 : accent ? 0.124 : 0.095,
-          0.28,
-          accent ? 0.97 : 1.07,
-          open ? 3 : 0.52,
-        )
-      }
+    if (pos === 0 && measure === 0 && !breakdown) play('wash', 0.23, 0.24)
+    const kick = boss ? [0, 3, 6, 8, 11, 14] : bar % 2 ? [0, 3, 6, 10, 14] : [0, 6, 8, 11]
+    if (kick.includes(pos) && (!breakdown || pos === 0 || pos === 8)) play('kickDrum', 0.39)
+    if (fill) {
+      if (pos !== 11)
+        play('snare', pos === 10 || pos === 14 ? 0.31 : 0.17, -0.16, 0.91 + (pos - 10) * 0.061)
+    } else if (pos === 4 || pos === 12) {
+      if (!breakdown) play('snare', 0.34, -0.105)
+    } else if (((pos === 7 && bar % 2) || (pos === 15 && measure % 3)) && !breakdown) {
+      play('snare', 0.105, -0.11, 0.92)
+    }
+    if (pos % 2 === 0 || (boss && pos % 4 === 3) || (pos === 13 && bar % 2)) {
+      const open = pos === 14 && bar % 2
+      play('hat', open ? 0.19 : accent ? 0.124 : 0.095, 0.28, accent ? 0.97 : 1.07, open ? 3 : 0.52)
     }
 
-    const walking = !quiet && !breakdown
+    const walking = !breakdown
     if (
       (walking ? (boss ? [0, 3, 5, 7, 8, 10, 13, 15] : [0, 3, 6, 8, 11, 14]) : [0, 8]).includes(pos)
     ) {
@@ -848,13 +935,13 @@ export class Soundtrack {
     }
     if (walking && (boss ? [0, 2, 3, 6, 8, 10, 11, 14] : [2, 5, 10, 13]).includes(pos)) {
       const note = root + 12 + (pos === 5 || pos === 11 ? 7 : 0)
-      play('mute', boss ? 0.21 : 0.165, -0.41, 2 ** ((note - 48) / 12), 1.6)
+      play('mute', boss ? 0.21 : 0.18, pos < 8 || boss ? -0.41 : 0.36, 2 ** ((note - 48) / 12), 1.6)
       if (boss && accent) play('mute', 0.17, 0.41, 2 ** ((note + 7 - 48) / 12), 2.5)
     }
-    if ((mood === 'rest' && bar % 2) || (breakdown && bar % 2 === 0)) return
+    if (breakdown && bar % 2 === 0) return
     for (let i = 1; i < line.length; i += 3) {
       if (line[i] !== pos) continue
-      const low = !boss && (section === 2 || mood === 'rest')
+      const low = !boss && section === 2
       const pitch = 2 ** ((line[i + 1] - 64 - (low ? 12 : 0)) / 12)
       const length = line[i + 2]
       play('twang', length > 2 ? 0.283 : 0.236, 0.12, pitch, length * 0.98)

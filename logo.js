@@ -36,8 +36,36 @@ function word(c, s, x, top, widths, height, face, base, edge) {
   }
 }
 
-let sign, shadow
-export function logo(c, x, y, wide = 0) {
+let sign, shadow, reflection
+function glint(c, x, y, t) {
+  const pass = (t % 5) - 1.1
+  if (pass < 0 || pass >= 0.7) return
+  reflection ??= canvas(220, 60, (b) => {
+    b.drawImage(sign, 0, 0)
+    b.globalCompositeOperation = 'source-in'
+    rect(b, 0, 0, 220, 60, '#fffbe4')
+  })
+  // The reflection tracks the slant of the lettering. Clip it to the
+  // original opaque pixels, including the red numeral.
+  const u = x - 34 + Math.round(pass * 400)
+  c.save()
+  c.beginPath()
+  for (const [left, w] of [
+    [u, 13],
+    [u + 18, 4],
+  ]) {
+    c.moveTo(left, y)
+    c.lineTo(left + w, y)
+    c.lineTo(left + w - 15, y + 60)
+    c.lineTo(left - 15, y + 60)
+    c.closePath()
+  }
+  c.clip()
+  c.globalAlpha *= 0.45
+  c.drawImage(reflection, x, y)
+  c.restore()
+}
+export function logo(c, x, y, wide = 0, t = 0) {
   sign ??= canvas(220, 60, (b) => {
     word(b, 'RECOIL', 1, 0, [28, 25, 24, 28, 11, 24], 25, '#fff6da', '#874251', '#ffd69c')
     word(b, 'FOUNDRY', 1, 30, [18, 20, 20, 21, 20, 20, 18], 25, '#ffb637', '#9f363e', '#ff822a')
@@ -60,7 +88,11 @@ export function logo(c, x, y, wide = 0) {
       }
     }
   })
-  if (!wide) return c.drawImage(sign, x, y)
+  if (!wide) {
+    c.drawImage(sign, x, y)
+    glint(c, x, y, t)
+    return
+  }
   shadow ??= canvas(230, 72, (b) => {
     for (let i = -3; i <= 3; i++)
       for (let j = -3; j <= 6; j++)

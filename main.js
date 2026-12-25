@@ -7,6 +7,7 @@ import { Soundtrack } from './audio.js'
 import { fieldOffset } from './combat-ui.js'
 import { allBosses as bosses } from './catalog.js'
 import { battleDisplay } from './battle-display.js'
+import { menuMotion } from './menu-motion.js'
 import { primeCombat } from './warmup.js'
 import { Pads } from './pad.js'
 import { sceneryPlanner } from './scenery.js'
@@ -19,7 +20,9 @@ const surface = document.getElementById('rail'),
 if (surface.style) surface.style.willChange = 'transform'
 preparePresentation()
 const keepDisplay = combatDisplay()
-const display = battleDisplay(c, a)
+a.reduceMotion = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const motion = menuMotion(c, a)
+const display = battleDisplay(c, a, globalThis, motion.present)
 const warmScenery = sceneryPlanner(globalThis, display?.share)
 warmScenery(a)
 const warmOpening = primeCombat(a, globalThis, display?.preview)
@@ -39,7 +42,7 @@ const held = new Set(),
   tap = new Set()
 // The start prompt belongs to a new page, never to a saved run. Coming
 // back from a ride, Options or Practice goes straight to the menu.
-const calmStart = a.opts.calm || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const calmStart = a.opts.calm || a.reduceMotion
 const menuLabel = surface.getAttribute?.('aria-label')
 a.intro = { frame: -1, duration: calmStart ? 10 : 36, calm: !!calmStart }
 surface.setAttribute?.(
@@ -69,7 +72,9 @@ function send(key, index) {
     return
   }
   const from = a.screen
+  motion.interact()
   act(a, key, index)
+  motion.sync(key)
   if (from !== a.screen) clearInputs()
   keepDisplay(focused && a.screen, true)
 }
@@ -94,8 +99,9 @@ function point(e) {
   let b = surface.getBoundingClientRect()
   mouse.x = ((e.clientX - b.left) * 512) / b.width
   mouse.y = ((e.clientY - b.top) * 288) / b.height
+  const x = motion.pointerX(mouse.x, mouse.y)
   let hit = a.bounds.find(
-    (o) => mouse.x >= o.x && mouse.x < o.x + o.w && mouse.y >= o.y && mouse.y < o.y + o.h,
+    (o) => x >= o.x && x < o.x + o.w && mouse.y >= o.y && mouse.y < o.y + o.h,
   )
   // Crossing a locked row on the way to Choose gear must not hide the
   // button. A deliberate click can still inspect that difficulty.
@@ -135,7 +141,7 @@ surface.addEventListener(
   { passive: false },
 )
 surface.addEventListener('pointermove', (e) => {
-  if (a.intro) return
+  if (a.intro || (motion.changing && a.screen !== 'play')) return
   point(e)
   if (a.screen === 'play' && !held.has('KeyF')) mouse.active = true
 })
@@ -149,6 +155,7 @@ surface.addEventListener('pointerdown', (e) => {
     return
   }
   let hit = point(e)
+  motion.interact()
   if (a.screen !== 'play') {
     if (e.button === 2) send('Escape')
     else if (hit) send(hit.key, hit.i)
@@ -265,13 +272,19 @@ function paint() {
     y === reticleY
   )
     return
+  motion.sync()
+  if (a.screen === 'title' || a.screen === 'replace')
+    a.menuPhase = band.menuPhase() ?? (a.t * 2.4) % 1
   warmScenery(a)
   if (!game) {
     display?.reset()
     warmOpening?.()
   }
   const queued = game && display?.draw()
-  if (!queued) render(c, a)
+  if (!queued) {
+    render(motion.target(), a)
+    motion.present()
+  }
   drawnScreen = a.screen
   drawnRevision = inputRevision
   drawnGame = game
@@ -310,12 +323,11 @@ function frame(now, alternate) {
         }
       }
     } else if (pads.start) send('Escape')
-    tick(
-      a,
+    const inputs =
       startingScreen === a.screen && a.screen === 'play'
         ? a.g.players.map((p) => commands(p, pad.players[p.id]))
-        : [],
-    )
+        : []
+    tick(a, inputs, motion.boarding(inputs))
     if (a.intro && a.intro.frame >= 0 && ++a.intro.frame >= a.intro.duration) {
       a.intro = null
       clearInputs()
@@ -361,7 +373,9 @@ function playSounds(speed) {
                     'vaultbook',
                   ].includes(a.screen)
                 ? 'rest'
-                : 'title'
+                : ['difficulty', 'arm', 'core', 'mutant', 'finals'].includes(a.screen)
+                  ? 'gear'
+                  : 'title'
   band.mix(a.opts.music / 10, a.opts.fx / 10)
   const audible = focused && !document.hidden
   keepDisplay(audible && a.screen)

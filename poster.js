@@ -129,18 +129,43 @@ function sky(c) {
   r(c, 353, 43, 4, 1, '#ffad6b')
   p('#ffae60', 256, 87, 277, 83, 285, 82, 293, 85, 312, 86, 284, 88)
   r(c, 287, 90, 12, 1, '#ffcf82')
-  p('#ffbc6a', 329, 109, 365, 106, 373, 103, 395, 102, 415, 98, 430, 111)
   p('#ffce77', 273, 117, 298, 115, 302, 112, 310, 113, 319, 116, 352, 117, 332, 119, 274, 119)
   r(c, 293, 122, 33, 1, '#ffd680')
-  // Three distant birds in the open sky.
-  for (const [x, y, n] of [
-    [321, 72, 4],
-    [331, 68, 3],
-    [335, 76, 2],
-  ]) {
-    line(c, x - n, y - 1, x, y + 1, '#8b4149')
-    line(c, x, y + 1, x + n, y - 2, '#8b4149')
+}
+// A flock crosses the sun in loose formation. Each wingbeat is followed
+// by a longer glide so the silhouettes stay legible at this distance.
+function birds(c, t) {
+  const u = (0.56 + t / 14) % 1
+  c.save()
+  c.globalAlpha *= Math.min(1, u * 8, (1 - u) * 8)
+  for (let i = 0; i < 3; i++) {
+    const phase = t * 2.6 - i * 1.2
+    const beat = Math.sin(phase * 4) * Math.max(0, Math.cos(phase))
+    const x = R(424 - 183 * u + i * 8 + 2 * Math.sin(phase / 3))
+    const y = R(72 + (i === 0 ? 0 : i === 1 ? -5 : 5) + 4 * Math.sin(t * 1.1 - i * 0.6))
+    const wing = R(y - 1 + (4 - i) * beat)
+    line(c, x - (4 - i), wing, x, y + 1, '#8b4149')
+    line(c, x, y + 1, x + (4 - i), wing - 1, '#8b4149')
   }
+  c.restore()
+}
+
+function wind(c, t) {
+  // Two low streaks of cloud travel at different depths in front of
+  // the sun. Ease out at either end of their paths, behind the train.
+  const u = (0.25 + t / 22) % 1
+  const v = (0.64 + t / 14) % 1
+  c.save()
+  c.translate(R(115 * u - 29), 0)
+  c.globalAlpha *= Math.min(1, u * 5, (1 - u) * 5)
+  shape(c, '#ffbc6a', 329, 109, 365, 106, 373, 103, 395, 102, 415, 98, 430, 111)
+  r(c, 343, 110, 51, 1, '#ffd77b')
+  c.restore()
+  c.save()
+  c.globalAlpha *= Math.min(1, v * 6, (1 - v) * 6)
+  r(c, 275 + v * 172, 92, 27, 1, '#ffc16c')
+  r(c, 308 + v * 172, 91, 6, 1, '#ffc16c')
+  c.restore()
 }
 function canyon(c) {
   const f = random(45)
@@ -267,6 +292,9 @@ function shade(c) {
 
 // The foreground helmet follows the three bands of the little pilot sprite.
 // Leave a dark rim against the sun, then pick out the top right in ivory.
+function visor(c, color) {
+  shape(c, color, 311, 168, 321, 161, 345, 155, 355, 155, 353, 171, 344, 176, 319, 181, 312, 178)
+}
 function helmet(c) {
   const p = (col, ...v) => shape(c, col, ...v)
   const navy = '#29304c',
@@ -354,7 +382,7 @@ function helmet(c) {
   p(slate, 298, 162, 308, 152, 337, 143, 351, 144, 332, 148)
   p(blue, 304, 156, 308, 152, 335, 144, 336, 146)
   p('#13565e', 305, 167, 317, 160, 345, 154, 355, 154, 353, 174, 346, 180, 317, 186, 308, 181)
-  p('#1cb6aa', 311, 168, 321, 161, 345, 155, 355, 155, 353, 171, 344, 176, 319, 181, 312, 178)
+  visor(c, '#1cb6aa')
   p('#43ffcf', 316, 166, 343, 157, 355, 156, 353, 170, 331, 175, 320, 174)
   p('#c4ffde', 330, 163, 345, 158, 355, 157, 354, 165, 337, 169)
   p('#ffffff', 340, 161, 354, 158, 354, 161, 342, 164)
@@ -476,7 +504,8 @@ function collar(c) {
 }
 // The tails move in the wind, but the fold tucked under the collar stays put.
 function ribbon(c, t) {
-  const phase = 4 * t
+  const gust = Math.sin(t * 2.1) + 0.5 * Math.sin(t * 3.9)
+  const phase = 5.5 * t + gust
   const anchor = 254
   function tail(tip, front) {
     let prevY, prevBottom
@@ -484,7 +513,9 @@ function ribbon(c, t) {
       const d = (anchor - x) / (anchor - tip)
       const bend = Math.sin((front ? 2.25 : 2.48) * d)
       const flutter = Math.sin(phase - d * 4.6 + (front ? 3.5 : 2.5)) * d * d
-      const top = front ? 209 - 21 * bend * bend + 6 * flutter : 216 - 5 * bend * bend + 5 * flutter
+      const rise = gust * d * 2
+      const top =
+        (front ? 209 - 21 * bend * bend + 7 * flutter : 216 - 5 * bend * bend + 6 * flutter) - rise
       // Cut each free end on the bias. Trim the rim and lit fold to
       // the same silhouette so even the last pixel moves with the cloth.
       const bottom = R(top + (front ? 8 + 4 * bend : 6 + 2 * bend))
@@ -500,8 +531,8 @@ function ribbon(c, t) {
       r(c, x, y, 1, Math.min(height, front ? 2 : 1), front ? '#ff923e' : '#ff5434')
     }
   }
-  tail(216, false)
-  tail(212, true)
+  tail(216 + R(2 * gust), false)
+  tail(212 + R(gust), true)
 }
 
 // A fold over the jacket brings both tails into the wrap.
@@ -571,9 +602,9 @@ function rivet(c) {
   bar(violet, 79, -11, 3, 22)
   bar(sky, 79, -11, 3, 6)
   // Gauntlet and support hand
-  shape(c, ink, 377, 271, 408, 245, 422, 264, 414, 288, 382, 288)
-  shape(c, navy, 380, 274, 407, 253, 418, 265, 410, 288, 388, 288)
-  shape(c, violet, 389, 288, 394, 275, 414, 261, 415, 267, 403, 288)
+  shape(c, ink, 377, 271, 408, 245, 422, 264, 412, 294, 372, 294)
+  shape(c, navy, 380, 274, 407, 253, 418, 265, 408, 294, 382, 294)
+  shape(c, violet, 387, 294, 394, 275, 414, 261, 415, 267, 400, 294)
   shape(c, steel, 411, 266, 417, 262, 414, 271, 409, 272)
   line(c, 408, 274, 414, 271, orange, 2)
   p(ink, 60, 50, 69, 21, 71, 13, 85, 9, 105, 9, 113, 14, 113, 25, 100, 50)
@@ -625,10 +656,94 @@ function tender(c, t) {
   r(c, 135 + 4 * Math.cos(phase), -10 + 4 * Math.sin(phase), 2, 2, steel)
 }
 
-let scene, bridge, panel, pilot, rocks
+// The glass and its reflection share a silhouette. Copy each lit
+// strip from the mask so the light can't cross the helmet's rim.
+function reflection(c, mask, phase) {
+  if (phase <= 0 || phase >= 1) return
+  const center = R(phase * 75) - 20
+  c.save()
+  c.globalAlpha *= 0.66 * Math.sin(phase * Math.PI)
+  for (let row = 0; row < 26; row++) {
+    const left = center + (row >> 1)
+    const x = Math.max(0, left)
+    const end = Math.min(44, left + 6)
+    if (end > x) c.drawImage(mask, x, row, end - x, 1, 311 + x, 155 + row, end - x, 1)
+    if (left > 3 && left < 48) c.drawImage(mask, left - 4, row, 1, 1, 307 + left, 155 + row, 1, 1)
+  }
+  c.restore()
+}
+
+// Prepaint each rigid part only once, keeping a few extra rows of
+// glove below frame so the pilot can raise the gun without a seam.
+function part(x, y, w, h, paint) {
+  return canvas(w, h, (b) => {
+    b.translate(-x, -y)
+    paint(b)
+  })
+}
+let coat, head, scarf, gun, glass
+function portrait(c, t) {
+  coat ??= part(210, 202, 170, 86, jacket)
+  head ??= part(252, 119, 108, 102, helmet)
+  scarf ??= part(238, 192, 104, 50, (b) => {
+    collar(b)
+    knot(b)
+  })
+  gun ??= part(288, 186, 154, 109, rivet)
+  glass ??= part(311, 155, 44, 26, (b) => visor(b, '#fffbe3'))
+
+  // The breath leads the weight of the gauntlet. Every few breaths
+  // the pilot lifts their head to follow the passing engine.
+  const breath = t * 2.42
+  const shoulder = R(1 - Math.cos(breath))
+  const glance = Math.min(1, Math.max(0, 2 * Math.sin(t * 1.21 - 0.8) - 0.95))
+  c.save()
+  c.translate(0, shoulder)
+  ribbon(c, t)
+  c.drawImage(coat, 210, 202)
+  c.save()
+  c.translate(R(2 * glance + Math.sin(breath) * 0.8), R(-Math.cos(breath - 0.35) - 2 * glance))
+  c.drawImage(head, 252, 119)
+  reflection(c, glass, ((t + 4.25) % 5.19) / 0.7)
+  c.restore()
+  c.drawImage(scarf, 238, 192)
+  c.restore()
+  c.drawImage(gun, 288 + R(Math.sin(breath - 0.7)), 186 - R(2 * Math.cos(breath - 0.74) + glance))
+}
+
+function steam(c, t) {
+  // One valve stroke per revolution of the drive wheels.
+  const cycle = ((t * 3.8) / (2 * Math.PI)) % 1
+  c.save()
+  const alpha = c.globalAlpha
+  for (let i = 0; i < 5; i++) {
+    const u = (cycle - i * 0.047) * 2
+    if (u <= 0 || u >= 1) continue
+    const x = 23 + R(u * (33 + 2 * i))
+    const y = -12 - R((11 + (i % 3) * 7) * u * u)
+    const size = R(1 + 6 * u)
+    c.globalAlpha = alpha * 0.48 * (1 - u)
+    disk(c, x, y, size, '#b8b6c2')
+    disk(c, x - 1, y - 1, size - 1, '#ffefcd')
+  }
+  c.restore()
+}
+
+function cinders(c, t) {
+  for (let i = 0; i < 17; i++) {
+    const u = (0.618 * i + t * (0.37 + 0.043 * (i % 5))) % 1
+    const x = 533 - R((146 + (i % 7) * 20) * u)
+    const y = 241 - R(60 * u + 17 * Math.sin(i * 29 + 3 * u)) - (i % 4) * 9
+    const len = i % 4 + 1
+    const color = u < 0.38 ? '#ffdb74' : u < 0.65 ? '#ff974c' : '#eb4932'
+    line(c, x, y, x + len, y + (len >> 1), color)
+  }
+}
+
+let scene, bridge, panel, rocks
 // Wide shot and menu share the same painted layers. Travel back to
 // the menu on the pixel grid so the train never jumps off its rail.
-export function poster(c, t, wide = 0, age = 0) {
+export function poster(c, t, wide = 0) {
   scene ??= canvas(720, 352, (b) => {
     b.translate(0, 64)
     sky(b)
@@ -645,8 +760,15 @@ export function poster(c, t, wide = 0, age = 0) {
   panel ??= canvas(275, 288, shade)
   const x = -R(202 * wide),
     y = R(62 * wide)
-  const slide = R(((((t - age) * 52 + 32) % 64) - 32) * wide)
+  // A span is 64 pixels wide. Keep it passing beneath the locomotive
+  // at the wheel speed even after the camera reaches the menu.
+  const slide = R(((t * 52 + 32) % 64) - 32)
   c.drawImage(scene, x, y - 64)
+  c.save()
+  c.translate(x, y)
+  wind(c, t)
+  birds(c, t)
+  c.restore()
   c.drawImage(bridge, x + slide, rail + y)
   c.drawImage(rocks, 0, R(90 * wide))
   c.save()
@@ -658,6 +780,7 @@ export function poster(c, t, wide = 0, age = 0) {
     { health: 1, wind: 0, open: 0.08 + 0.08 * Math.sin(t * 2), speed: 0, flash: 0, preview: true },
     t,
   )
+  steam(c, t)
   // Short-lived hot filings skim the rail behind the drive wheels.
   for (let i = 0; i < 8; i++) {
     const u = (i * 0.319 + t * 1.3) % 1
@@ -670,15 +793,11 @@ export function poster(c, t, wide = 0, age = 0) {
   c.drawImage(panel, -R(280 * wide * wide), 0)
   if (wide === 1) return
   c.save()
+  c.globalAlpha *= 1 - wide
+  cinders(c, t)
+  c.restore()
+  c.save()
   c.translate(R(28 * wide), R(216 * wide))
-  ribbon(c, t)
-  pilot ??= canvas(512, 288, (b) => {
-    jacket(b)
-    helmet(b)
-    collar(b)
-    knot(b)
-    rivet(b)
-  })
-  c.drawImage(pilot, 0, 0)
+  portrait(c, t)
   c.restore()
 }

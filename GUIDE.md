@@ -2,6 +2,8 @@
 
 Open **Recoil Foundry 2.html** in a desktop browser. Press any key, click the game or press a controller button to reveal the menu. Calm mode or your system's reduced motion setting replaces the camera move with a short fade. Choose **Ride solo** or **Local co-op**. On a new career, press Enter on **Easy** to ride with a ready-made kit. P1 has Service and bombs. P2 has Buckshot and a blade.
 
+You can navigate while the menus slide into place. Move, jump or fire to finish the launch animation immediately. Calm mode and reduced motion skip the slides.
+
 ## Your first ride
 
 Take your time on the first platform. The fight and the danger clock start with the first action from either pilot. Move with A/D, jump with W and hold F to fire. P2 uses the arrows and K. Shoot the red locks and head right. Each pilot gets their own prompts. Press Esc for controls, gear, score and the optional job.

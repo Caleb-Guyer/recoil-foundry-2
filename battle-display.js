@@ -5,7 +5,7 @@ import { discard, touchScene } from './world.js'
 // Keep input, gameplay, audio and all menus on the page. Only the last
 // drawing pass leaves the main thread. Present into the existing canvas
 // so focus, pointer mapping and the synchronous fallback stay identical.
-export function battleDisplay(c, a, host = globalThis) {
+export function battleDisplay(c, a, host = globalThis, onPaint) {
   if (
     !host.Worker ||
     !host.OffscreenCanvas?.prototype.transferToImageBitmap ||
@@ -70,6 +70,7 @@ export function battleDisplay(c, a, host = globalThis) {
         level === a.g.level
       ) {
         c.drawImage(data.bitmap, 0, 0)
+        onPaint?.()
         presented?.(data.misses)
       }
     } catch {

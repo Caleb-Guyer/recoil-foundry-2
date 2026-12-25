@@ -101,6 +101,29 @@ function status(c, a) {
   }
 }
 
+// Light the two cutouts in sequence on each downstroke. Keep all hit
+// areas, labels and the checkpoint readout stationary.
+function selection(c, a, y, width) {
+  blade(c, 22, y - 12, width, 24)
+  if (a.opts.calm || a.reduceMotion || a.menuPhase == null) return
+  const beat = a.menuPhase
+  const first = Math.max(0, 1 - beat * 3)
+  const second = Math.max(0, 1 - Math.abs(beat - 0.17) * 4)
+  c.save()
+  const alpha = c.globalAlpha
+  for (let j = 0; j < 24; j++) {
+    const x = 22 + Math.floor((23 - j) / 4)
+    const tail = x + width - 5
+    c.globalAlpha = alpha * first
+    r(c, tail - 10, y - 12 + j, 5, 1, cream)
+    c.globalAlpha = alpha * second
+    r(c, tail - 2, y - 12 + j, 2, 1, cream)
+    c.globalAlpha = alpha * (1 - beat)
+    r(c, x - 5 - Math.round(beat * 13), y - 12 + j, 2, 1, sun)
+  }
+  c.restore()
+}
+
 function menu(c, a, bind, reveal = 1) {
   const replace = a.screen === 'replace'
   if (replace) {
@@ -124,7 +147,7 @@ function menu(c, a, bind, reveal = 1) {
       ? 180 + i * 30
       : (a.check ? (i ? 118 : 104) : 114) + dy * i + (util ? (a.check ? 4 : 7) : 0)
     const extra = item === 'Continue' ? 12 : 0
-    if (hot) blade(c, 22, y - 12, 185 + extra, 24)
+    if (hot) selection(c, a, y, 185 + extra)
     option(c, item, y, hot)
     if (item === 'Continue') {
       const g = a.check
@@ -147,10 +170,10 @@ function menu(c, a, bind, reveal = 1) {
 const inactive = () => {}
 export function title(c, a, bind) {
   const intro = a.intro
-  const t = a.opts.calm || intro?.calm ? 0 : a.t
+  const t = a.opts.calm || intro?.calm || a.reduceMotion ? 0 : a.t
   if (!intro) {
     poster(c, t)
-    logo(c, 25, 23)
+    logo(c, 25, 23, 0, t)
     menu(c, a, bind)
     return
   }
@@ -174,7 +197,7 @@ export function title(c, a, bind) {
     return
   }
   const wide = 1 - phase * phase * (3 - 2 * phase)
-  poster(c, t, wide, Math.max(0, frame) / 60)
+  poster(c, t, wide)
   logo(c, 25, 23, wide)
   if (frame < 10) invitation(c, t, frame)
   if (phase > 0.56) menu(c, a, inactive, (phase - 0.56) / 0.44)

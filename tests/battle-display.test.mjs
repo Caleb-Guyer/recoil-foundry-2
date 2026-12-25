@@ -4,7 +4,7 @@ import { drawSnapshot, unpackShots } from '../draw-snapshot.js'
 import { stepsDue } from '../display.js'
 import { battleDisplay } from '../battle-display.js'
 
-function harness() {
+function harness(onPaint) {
   const sent = [],
     drawn = [],
     closed = [],
@@ -71,7 +71,7 @@ function harness() {
     pilotPads: [false, true],
     bounds: [{ x: 1 }],
   }
-  const display = battleDisplay(c, a, host)
+  const display = battleDisplay(c, a, host, onPaint)
   return { display, a, g, worker, sent, drawn, closed, created, stopped: () => terminated, c, host }
 }
 test('Combat rendering stays synchronous before readiness and on unsupported platforms', () => {
@@ -110,6 +110,20 @@ test('A queued frame captures the reticle and pilots. Only a completed draw coun
   assert.deepEqual(drawn, [[0, 0, 0]])
   assert.deepEqual(closed, [0])
   assert.equal(completed, 1)
+})
+test('The departure overlay follows the visible frame and skips stale worker replies', () => {
+  const order = []
+  const { display, worker, drawn } = harness(() => order.push(['overlay', drawn.length]))
+  worker.ready()
+  display.draw(() => order.push(['complete', drawn.length]))
+  worker.send(0)
+  display.draw()
+  display.reset()
+  worker.send(1)
+  assert.deepEqual(order, [
+    ['overlay', 1],
+    ['complete', 1],
+  ])
 })
 test('Discard a late picture on pause, new run or scene transition', () => {
   const { display, a, worker, drawn, closed } = harness()
