@@ -125,6 +125,27 @@ test('The departure opens on its own, and pause and ticket exits cannot hold com
   }
 })
 
+test('Only a new leg gets the passing signal, and movement immediately clears the tracks', () => {
+  const { a, m, c, send, draw } = setup()
+  send('Enter')
+  send('Enter')
+  draw(20)
+  a.g.mode = 'draft'
+  a.screen = 'draft'
+  draw(3)
+  draw(5)
+  assert.ok(Number.isNaN(m.pointerX(14, 54)))
+  assert.equal(m.pointerX(490, 54), 490)
+  draw(12)
+  a.g.level++
+  a.g.mode = 'play'
+  a.screen = 'play'
+  m.sync('Enter')
+  assert.equal(m.boarding([]), true)
+  assert.equal(draw(5), c)
+  assert.equal(m.boarding([{}, { move: 1 }]), false)
+  assert.equal(m.changing, false)
+})
 test('Continuing a cleared room does not delay its upcoming reward', () => {
   const { a, m } = setup()
   a.g = { finish: 0.001 }

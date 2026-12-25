@@ -3,6 +3,8 @@ import { hitPalette } from './hit-art.js'
 // The locomotive. Sprite coordinates are measured from the top; y=84 is rail level.
 // A small indexed surface preserves hard pixel edges through all the articulation.
 const forge = (() => {
+  // The entrance runs from a negative time into the first playable pose.
+  const cycle = (t) => t - Math.floor(t)
   const palette = [
     '000000',
     '17132c',
@@ -192,7 +194,7 @@ const forge = (() => {
     pin(x, y)
   }
   function fire(x, y, i, t, len) {
-    const p = (t * (1.25 + (i % 4) * 0.33) + i * 0.381) % 1
+    const p = cycle(t * (1.25 + (i % 4) * 0.33) + i * 0.381)
     const u = Math.round(x + p * (6 + (i % 6))),
       v = Math.round(y - p * len)
     line(p < 0.4 ? gold : p < 0.8 ? orange : red, u, v, u + 1, v - 1)
@@ -200,7 +202,7 @@ const forge = (() => {
   function exhaust(t, wind, health, drift) {
     const scorch = health < 0.42
     for (let i = 10; i >= 0; i--) {
-      const p = (i + ((t * 12) % 1)) / 11
+      const p = (i + cycle(t * 12)) / 11
       const x = 48 + Math.round(drift * p * p + 6 * Math.sin(p * 13 - t * 4) * p)
       const y = -2 - Math.round(34 * p + 5 * Math.cos(p * 19 - t * 3) * p)
       const r = Math.round((1 - p * p) * (9 + 4 * Math.sin(3 * p)))
@@ -212,7 +214,7 @@ const forge = (() => {
       if (p < 0.35) disc(wind > 0.2 ? orange : rust, x, y + 2, Math.round(r * 0.6))
     }
     for (let i = 0; i < 16; i++) {
-      const p = (t * (1.2 + (i % 4) * 0.31) + i * 0.61) % 1
+      const p = cycle(t * (1.2 + (i % 4) * 0.31) + i * 0.61)
       const x = 44 + Math.round((i % 9) + p * p * (17 + i * 4)),
         y = -1 - Math.round(p * (23 + i))
       line(p < 0.4 ? gold : orange, x, y, x + Math.round(2 * p), y - 1)
@@ -487,7 +489,7 @@ const forge = (() => {
       if (Math.abs(row) <= 1) rect(straw, x, y + row, Math.round(len * 0.4))
     }
     for (let i = 0; i < 7; i++) {
-      const q = (i * 0.75 + t * (3.5 + i * 0.21)) % 1
+      const q = cycle(i * 0.75 + t * (3.5 + i * 0.21))
       rect(
         i % 3 ? orange : straw,
         x + Math.round(q * (size + 14)),
@@ -747,7 +749,7 @@ const forge = (() => {
       )
       line(charge > 0.7 ? hot : fog, ...polar(a - 0.12 * dir, 24), ...polar(a + 0.18 * dir, 25))
       if (i % 2 === 1 || charge > 0.3) {
-        const p = (t * 4 + i * 0.37) % 1
+        const p = cycle(t * 4 + i * 0.37)
         const angle = a + 0.18 * dir
         const r = 26 + Math.round((3 + charge * 8) * p)
         if (!b.dead)
@@ -822,7 +824,7 @@ const forge = (() => {
       line(edge, 57, 26, 60, 29)
       if (!b.dead)
         for (let i = 0; i < 6; i++) {
-          const p = (t * 2 + i * 0.15) % 1
+          const p = cycle(t * 2 + i * 0.15)
           const u = 58 + Math.round((i + 2) * p),
             v = 26 - Math.round(24 * p)
           rect(i % 2 ? panel : glow, u, v, 2)
@@ -870,7 +872,7 @@ const forge = (() => {
     if (health < 0.3) for (let i = 0; i < 18; i++) fire(87, 46, i, t, 45)
     if (!dead && wind > 0.15)
       for (let i = 0; i < 10; i++) {
-        const p = (i * 0.634 + t * (2 + i * 0.04)) % 1
+        const p = cycle(i * 0.634 + t * (2 + i * 0.04))
         const r = 9 + Math.round(26 * (1 - p) * wind),
           a = i * 1.8 + t * 0.1
         const x = Math.round(30 + r * Math.cos(a)),

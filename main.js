@@ -3,9 +3,9 @@ import { runFrames, refreshClock, stepsDue } from './display.js'
 import { model, act, tick, pause, playSpeed } from './session.js'
 import { highestUnlocked } from './difficulty.js'
 import { render } from './ui.js'
-import { Soundtrack } from './audio.js'
+import { Soundtrack, bossMood, bossIntroFrames } from './audio.js'
+import { arrivals } from './arrival.js'
 import { fieldOffset } from './combat-ui.js'
-import { allBosses as bosses } from './catalog.js'
 import { battleDisplay } from './battle-display.js'
 import { menuMotion } from './menu-motion.js'
 import { primeCombat } from './warmup.js'
@@ -22,6 +22,10 @@ preparePresentation()
 const keepDisplay = combatDisplay()
 a.reduceMotion = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 const motion = menuMotion(c, a)
+const entrances = arrivals(a, (id) => {
+  band.restartBoss()
+  return bossIntroFrames(id)
+})
 const display = battleDisplay(c, a, globalThis, motion.present)
 const warmScenery = sceneryPlanner(globalThis, display?.share)
 warmScenery(a)
@@ -74,6 +78,7 @@ function send(key, index) {
   const from = a.screen
   motion.interact()
   act(a, key, index)
+  entrances.observe()
   motion.sync(key)
   if (from !== a.screen) clearInputs()
   keepDisplay(focused && a.screen, true)
@@ -100,9 +105,7 @@ function point(e) {
   mouse.x = ((e.clientX - b.left) * 512) / b.width
   mouse.y = ((e.clientY - b.top) * 288) / b.height
   const x = motion.pointerX(mouse.x, mouse.y)
-  let hit = a.bounds.find(
-    (o) => x >= o.x && x < o.x + o.w && mouse.y >= o.y && mouse.y < o.y + o.h,
-  )
+  let hit = a.bounds.find((o) => x >= o.x && x < o.x + o.w && mouse.y >= o.y && mouse.y < o.y + o.h)
   // Crossing a locked row on the way to Choose gear must not hide the
   // button. A deliberate click can still inspect that difficulty.
   const locked = a.screen === 'difficulty' && hit?.i > highestUnlocked(a.prof)
@@ -327,7 +330,9 @@ function frame(now, alternate) {
       startingScreen === a.screen && a.screen === 'play'
         ? a.g.players.map((p) => commands(p, pad.players[p.id]))
         : []
-    tick(a, inputs, motion.boarding(inputs))
+    const presenting = entrances.holding(inputs, tap.has('Enter'), speed)
+    tick(a, inputs, motion.boarding(inputs, tap.has('Enter')) || presenting)
+    entrances.observe(inputs)
     if (a.intro && a.intro.frame >= 0 && ++a.intro.frame >= a.intro.duration) {
       a.intro = null
       clearInputs()
@@ -349,11 +354,7 @@ function playSounds(speed) {
           ? g.job === 'ghost'
             ? 'midnight'
             : 'shutters'
-          : g.job === 'ghost'
-            ? 'lantern'
-            : bosses.includes(g.job)
-              ? 'boss'
-              : 'ride'
+          : (bossMood(g) ?? 'ride')
         : a.screen === 'over'
           ? g.mode === 'win'
             ? 'victory'

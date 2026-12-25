@@ -125,6 +125,18 @@ test('The departure overlay follows the visible frame and skips stale worker rep
     ['complete', 1],
   ])
 })
+test('A delayed entrance bitmap cannot cover a skipped opening or the first attack', () => {
+  const { display, a, worker, drawn, closed } = harness()
+  worker.ready()
+  a.arrival = { id: 'ghost', age: 22, frames: 112 }
+  display.draw()
+  a.arrival = null
+  display.draw()
+  worker.send(0)
+  worker.send(1)
+  assert.deepEqual(drawn, [[1, 0, 0]])
+  assert.deepEqual(closed, [0, 1])
+})
 test('Discard a late picture on pause, new run or scene transition', () => {
   const { display, a, worker, drawn, closed } = harness()
   worker.ready()

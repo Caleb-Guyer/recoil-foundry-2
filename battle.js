@@ -11,8 +11,18 @@ export function density(g, contrast) {
 }
 export function battle(c, a, skyLayers) {
   c.imageSmoothingEnabled = false
-  playfield(c, a.g, a.opts.calm, a.pilotPads, a.opts.contrast, skyLayers, a.load)
-  if (a.mouse?.active) {
+  playfield(
+    c,
+    a.g,
+    a.opts.calm,
+    a.pilotPads,
+    a.opts.contrast,
+    skyLayers,
+    a.load,
+    a.arrival,
+    a.reduceMotion,
+  )
+  if (!a.arrival && a.mouse?.active) {
     let { x, y } = a.mouse
     for (let k of [-1, 1]) {
       r(c, x - 1, y + k * 6 - 2, 3, 5, dark)

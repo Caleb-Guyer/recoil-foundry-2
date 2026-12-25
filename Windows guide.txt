@@ -1,4 +1,4 @@
-RECOIL FOUNDRY 2    /    WINDOWS    /    0.53.0
+RECOIL FOUNDRY 2    /    WINDOWS    /    0.54.0
 
 Press any key, click the game or press a controller button to open the menu.
 Pick Ride solo or Local co-op, then press Enter on Easy.

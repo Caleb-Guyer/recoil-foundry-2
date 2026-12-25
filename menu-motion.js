@@ -1,4 +1,4 @@
-import { canvas, rect, line, R, clamp, cream, mint } from './ink.js'
+import { canvas, rect, line, disk, R, clamp, cream, mint } from './ink.js'
 import { ink, sun } from './panels.js'
 
 const width = 512,
@@ -136,6 +136,55 @@ function launch(c, old, p, source, color) {
   if (base > 5 && p < 0.78) sparks(c, left + R(p * (width - left)), height - base, 1, p, color)
 }
 
+// Carry the same trackside signal past the window when the train
+// pulls in to the ticket counter and again as it leaves. The arena is
+// already painted underneath on departure, including on the worker.
+function signalPass(c, old, next, p, motion) {
+  const { color } = motion
+  const travel = ease(p)
+  const x = R(width + 70 - (width + 140) * travel)
+  motion.x = x
+  if (next) c.drawImage(next, 0, 0)
+  if (x > 0) {
+    const shift = R(76 * travel)
+    const w = Math.min(x, width - shift)
+    c.drawImage(old, shift, 0, w, height, 0, 0, w, height)
+    if (w < Math.min(width, x)) rect(c, w, 0, x - w, height, ink)
+  }
+  for (let i = 0; i < 17; i++) {
+    const y = 8 + ((i * 71) % 271)
+    const len = R((15 + (i % 5) * 14) * Math.sin(p * Math.PI))
+    rect(c, x + 9 + ((i * 23) % 59), y, len, 1, i % 3 ? '#ffdf9555' : cream)
+  }
+  // Steel channel, striped footing and two bolted joints.
+  rect(c, x - 12, 0, 24, height, ink)
+  rect(c, x - 9, 0, 4, height, '#474160')
+  rect(c, x + 4, 0, 5, height, '#754159')
+  rect(c, x + 9, 0, 2, height, '#c16952')
+  for (let j = 0; j < height; j += 24) {
+    line(c, x - 5, j, x + 4, j + 10, '#4b3a55', 2)
+    line(c, x + 4, j + 10, x - 5, j + 20, '#4b3a55', 2)
+  }
+  for (const y of [21, 184]) {
+    rect(c, x - 15, y, 30, 13, ink)
+    rect(c, x - 13, y + 1, 26, 9, '#573951')
+    for (const dx of [-9, 7]) rect(c, x + dx, y + 4, 3, 3, '#c47864')
+  }
+  for (let j = 0; j < 61; j++) rect(c, x - 9, 221 + j, 18, 1, (j >> 3) & 1 ? ink : sun)
+  rect(c, x - 18, 63, 36, 51, ink)
+  for (const y of [65, 111]) rect(c, x - 21, y - 2, 42, 4, '#70384b')
+  for (const y of [77, 99]) {
+    const on = (color === mint) === (y === 99)
+    disk(c, x, y, 10, '#3a2c45')
+    disk(c, x, y, 8, on ? color : '#662e43')
+    if (on) {
+      disk(c, x, y, 6, cream)
+      rect(c, x - 27, y, 54, 1, color)
+    }
+  }
+  sparks(c, x + 11, 240, 1, p, color)
+}
+
 function edge(c, p, color) {
   const x = R(width * ease(p))
   for (let i = 0; i < 4; i++) {
@@ -151,7 +200,8 @@ export function menuMotion(c, a) {
     active,
     old,
     incoming
-  let last = c
+  let last = c,
+    level = a.g?.level
   function sync(key) {
     if (!active && screen === 'play' && a.screen === screen) return
     const to = a.screen,
@@ -178,31 +228,55 @@ export function menuMotion(c, a) {
       (same && index < section && rack(to))
     screen = to
     section = index
+    const leaving = to === 'play' && key && from === 'draft' && a.g.level !== level
+    const stopping = from === 'play' && a.g?.mode === 'draft' && to !== 'play'
+    level = a.g?.level
     active = null
     a.bounds = []
     if (a.opts.calm || a.reduceMotion || a.intro) return
-    // During a run the action always wins. Resume and ticket handoffs
-    // only skim the border, leaving both pilots and warnings in view.
+    // Resume only skims the border. Only a new leg or a fresh departure
+    // can cover the incoming playfield.
     const entering =
       to === 'play' &&
       !a.g.finish &&
       key &&
       ['title', 'replace', 'difficulty', 'core', 'finals', 'over'].includes(from)
-    const trim = (to === 'play' && !entering) || (to === 'pause' && from === 'play')
-    const style = trim ? 'edge' : entering ? 'launch' : rack(to) && !back ? 'shop' : 'cross'
-    const frames = trim
-      ? 8
-      : entering
-        ? 18
-        : same
-          ? 9
-          : rack(to) || to === 'difficulty'
-            ? 16
-            : to === 'title'
-              ? 14
-              : 11
+    const trim = (to === 'play' && !entering && !leaving) || (to === 'pause' && from === 'play')
+    const style =
+      leaving || stopping
+        ? 'signal'
+        : trim
+          ? 'edge'
+          : entering
+            ? 'launch'
+            : rack(to) && !back
+              ? 'shop'
+              : 'cross'
+    const frames = leaving
+      ? a.arrival
+        ? 14
+        : 22
+      : stopping
+        ? 13
+        : trim
+          ? 8
+          : entering
+            ? 18
+            : same
+              ? 9
+              : rack(to) || to === 'difficulty'
+                ? 16
+                : to === 'title'
+                  ? 14
+                  : 11
     const firstPilot = to === 'arm' ? index === 0 : to === 'core' && index < (a.rule === 3 ? 2 : 1)
-    const color = (a.two && firstPilot) || to === 'mutant' ? mint : sun
+    const color = leaving
+      ? a.arrival
+        ? '#ff613e'
+        : mint
+      : (a.two && firstPilot) || to === 'mutant'
+        ? mint
+        : sun
     if (!trim) {
       old ??= blank()
       old.drawImage(last.canvas, 0, 0)
@@ -224,6 +298,8 @@ export function menuMotion(c, a) {
     const { start, frames, style, color, from } = active
     const p = clamp(((a.t - start) * 60 + 1) / frames, 0, 1)
     if (style === 'edge') edge(c, p, color)
+    else if (style === 'signal')
+      signalPass(c, old.canvas, screen === 'play' ? null : incoming.canvas, p, active)
     else if (style === 'launch') launch(c, old.canvas, p, from, color)
     else if (style === 'shop') workshop(c, old.canvas, incoming.canvas, p, active)
     else cross(c, old.canvas, incoming.canvas, p, active)
@@ -231,6 +307,7 @@ export function menuMotion(c, a) {
   // Hit-test the last visible position. Clicking the outgoing page or
   // the rail itself can finish the transition but never select hidden gear.
   function pointerX(x, y) {
+    if (active?.style === 'signal' && screen !== 'play') return x > active.x + 21 ? x : NaN
     if (active?.style === 'shop') {
       if (x < active.left - 2) return x + split - active.left
       if (x >= active.right + 2) return x + split - active.right
@@ -242,9 +319,11 @@ export function menuMotion(c, a) {
     }
     return x
   }
-  function boarding(inputs) {
-    if (active?.style !== 'launch' || a.screen !== 'play') return false
+  function boarding(inputs, skip = false) {
+    if (a.screen !== 'play' || (active?.style !== 'launch' && active?.style !== 'signal'))
+      return false
     if (
+      !skip &&
       (a.t - active.start) * 60 < active.frames - 1 - 1e-7 &&
       !inputs.some((u) => u.move || u.fire || u.jump || u.drop || u.kick || u.special)
     )

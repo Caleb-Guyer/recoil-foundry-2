@@ -49,7 +49,7 @@ function setup(t) {
       // No ambient game variables or audio device in this sandbox.
       runInNewContext(source, {
         postMessage: (data, transfer) => {
-          assert.equal(transfer.length, 35)
+          assert.equal(transfer.length, 41)
           this.onmessage({ data: structuredClone(data, { transfer }) })
         },
       })
@@ -58,7 +58,7 @@ function setup(t) {
   return { workers, contexts: () => contexts }
 }
 
-test('Title preloads 35 exact samples without opening an audio device', async (t) => {
+test('Title preloads 41 exact samples without opening an audio device', async (t) => {
   const { workers, contexts } = setup(t)
   const band = new Soundtrack()
   assert.equal(workers.length, 1)
@@ -71,7 +71,7 @@ test('Title preloads 35 exact samples without opening an audio device', async (t
   globalThis.Worker = undefined
   const direct = new Soundtrack()
   direct.unlock()
-  assert.equal(Object.keys(band.bank).length, 35)
+  assert.equal(Object.keys(band.bank).length, 41)
   for (const [id, buf] of Object.entries(direct.bank))
     assert.deepEqual(band.bank[id].getChannelData(0), buf.getChannelData(0), id)
 })

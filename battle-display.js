@@ -17,6 +17,7 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
     ready = false,
     epoch = 0,
     current,
+    arrival,
     level
   const snapshot = drawSnapshot()
   const pending = []
@@ -66,6 +67,7 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
         worker &&
         data.epoch === epoch &&
         a.screen === 'play' &&
+        arrival === a.arrival &&
         current === a.g &&
         level === a.g.level
       ) {
@@ -107,10 +109,11 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
   }
   function draw(onPresent) {
     if (!ready) return false
-    if (current !== a.g || level !== a.g.level) {
+    if (current !== a.g || level !== a.g.level || arrival !== a.arrival) {
       waiting = undefined
       epoch++
       current = a.g
+      arrival = a.arrival
       level = current.level
     }
     // A worker finishing a frame can itself be waiting for the page.
@@ -136,6 +139,8 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
       }
       worker.postMessage({
         g: snapshot(a.g),
+        arrival: a.arrival,
+        reduceMotion: a.reduceMotion,
         opts: a.opts,
         mouse: a.mouse,
         pilotPads: a.pilotPads,

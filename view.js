@@ -1,4 +1,5 @@
 import { charges, helmet, returnCall } from './instruments.js'
+import { entrance, cleared } from './entrances.js'
 import { visualLoad, quietSky, platformEdge, impactPass, drawRay, drawRipple } from './clarity.js'
 import { slideProgress } from './guardian-habits.js'
 import { drawApproach as drawGuardianApproach } from './guardian-approach.js'
@@ -611,13 +612,15 @@ function fx(c, f, g, load = 0, sparks = f.n) {
     }
   }
 }
-export function playfield(c, g, calm = false, pads = [], contrast = false, skyLayers, density) {
+export function playfield(
+  c, g, calm = false, pads = [], contrast = false, skyLayers, density, arrival, reduceMotion = false,
+) {
   const t = g.clock,
     cam = R(g.cam)
   const load = density ?? visualLoad(g, cam, -R(g.lift) - fieldOffset(g), contrast)
   world(c, g.scene, cam, t + (g.boardingTime || 0), calm, skyLayers, load, true)
   if (g.loop) nightSky(c, g, calm)
-  const shake = calm ? 0 : g.shake * (1 - load * 0.48)
+  const shake = calm || arrival ? 0 : g.shake * (1 - load * 0.48)
   let sx = R(sin(t * 220) * shake)
   // Keep the kick of an impact without throwing a helmet or boot
   // behind the instruments when the two pilots are at opposite edges.
@@ -677,6 +680,16 @@ export function playfield(c, g, calm = false, pads = [], contrast = false, skyLa
     platformEdge(c, a.x - cam, a.y, a.w, load)
   }
   c.translate(-cam, 0)
+  if (arrival) {
+    const pilots = () => {
+      for (const p of g.players)
+        if (p.hp)
+          at(c, p.x, p.y, 1, () => drawHero(c, p, t, pair, shoulderRoom(g, p), null, load))
+    }
+    entrance(c, g, arrival, machine, pilots, sy)
+    c.restore()
+    return
+  }
   for (let gate of g.gates) {
     if (gate.open || gate.x - cam + sx > 519 || gate.x - cam + sx < -7) continue
     const x = gate.x
@@ -910,7 +923,8 @@ export function playfield(c, g, calm = false, pads = [], contrast = false, skyLa
   }
   c.restore()
   hud(c, g, bossesNow, cue, pads, calm)
-  drawCall(c, g)
+  if (g.finish > 0) cleared(c, g, calm || reduceMotion)
+  else drawCall(c, g)
 }
 const mailNear = (g) =>
   !g.profile.mail && g.drops.some((v) => v.kind === 'mail' && v.x - g.cam >= 0 && v.x - g.cam < 432)
@@ -1290,7 +1304,7 @@ function firstRideHud(c, g, pads, goal, calm) {
   readout(c, g, false)
   r(c, 0, 261, 512, 27, hudInk)
   r(c, 0, 261, 512, 1, hudRule)
-  if (g.finish > 0) return label(c, 'CLEAR', 256, 115, cream, 3)
+  if (g.finish > 0) return
   if (!early) rideProgress(c, g)
   if (lockerStrip(c, g)) return
   const raid = g.raidEvent
@@ -1397,7 +1411,6 @@ function hud(c, g, bossesNow, order, pads, calm) {
   if (g.guardian && bossesNow.length) return guardianBar(c, g, bossesNow[0])
   if (g.finale && bossesNow.length) {
     drawFinalBar(c, g, bossesNow[0])
-    if (g.finish > 0) label(c, 'ESCAPED', 256, 115, cream, 3)
     return
   }
   if (bossesNow.length) {
@@ -1450,5 +1463,4 @@ function hud(c, g, bossesNow, order, pads, calm) {
     callout(c, cue, !g.brake && g.raidEvent ? sun : mint)
   }
   readout(c, g, bossesNow.length > 0)
-  if (g.finish > 0) label(c, 'CLEAR', 256, 115, cream, 3)
 }

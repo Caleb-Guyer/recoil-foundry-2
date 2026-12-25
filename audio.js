@@ -1,4 +1,6 @@
 import { prepareSources } from './audio-sources.js'
+import { bossScores, bossTempi, performBoss } from './boss-music.js'
+export { bossMood, bossIntroFrames } from './boss-music.js'
 
 // A short mono sample bank, rendered once from the patches below. Only playback,
 // panning and the two slapback taps need to run on the browser's audio thread.
@@ -317,6 +319,62 @@ function makeRailBank() {
     steel(0.017, 217, 0.46, 0.29)
     grit(0.04, 0.22, 820, 5100, 0.62)
   })
+  // The boss band shares the sampler. Brass blooms from the low partials
+  // up, while the two reeds disagree slightly in pitch. Both start at E4.
+  sample('horn', 1.08, () => {
+    for (const [i, a] of [0.47, 0.54, 0.33, 0.25, 0.12, 0.095, 0.055].entries()) {
+      const f = 329.628 * (i + 1)
+      ring(0, 1.07, f * 0.91, f, a, 2 + i * 0.28, 0.014, 0.008 + i * 0.004)
+    }
+    grit(0, 0.1, 620, 4200, 0.13)
+  })
+  sample('reed', 1.12, () => {
+    for (const f of [328.5, 330.65]) {
+      ring(0, 1.1, f * 0.94, f, 0.38, 2.55, 0.016, 0.009)
+      ring(0, 0.95, f * 2.82, f * 3, 0.17, 2.8, 0.019, 0.017)
+      ring(0, 0.67, f * 4.81, f * 5, 0.1, 3.6, 0.014, 0.018)
+    }
+    grit(0, 0.27, 560, 5800, 0.18, 4, 0.007)
+  })
+  // Two counter-rotating saws, a wavering pipe, an iron bell and
+  // saturated low strings. Render once, never on a scene change.
+  sample('saws', 0.64, () => {
+    for (let j = 0; j < pcm.length; j++) {
+      const t = j / rate
+      const a = 329.628 * t,
+        b = a * 1.012 + 0.16
+      pcm[j] = ((a % 1) * 1.8 + (b % 1) * 1.4 - 1.6) * Math.exp(-6 * t) * Math.min(1, t * 190)
+    }
+  })
+  sample('pipe', 1.4, () => {
+    ring(0, 1.4, 320, 329.628, 0.72, 1.8, 0.025, 0.023)
+    ring(0, 1.37, 651, 662.1, 0.31, 2.3, 0.025, 0.034)
+    ring(0.01, 0.97, 982, 988.88, 0.23, 2, 0.029, 0.054)
+    ring(0.02, 1.21, 1305, 1312.4, 0.093, 3.1, 0.029, 0.078)
+  })
+  sample('peal', 1.46, () => {
+    for (const [ratio, level] of [
+      [1, 0.7],
+      [0.501, 0.31],
+      [1.202, 0.2],
+      [2.01, 0.32],
+      [2.991, 0.15],
+      [4.13, 0.098],
+    ]) {
+      const f = 329.628 * ratio
+      ring(0, 1.45, f * 1.016, f, level, 3.7 + ratio, 0.006)
+    }
+    clack(0, 957, 0.21)
+  })
+  sample('drive', 0.92, () => {
+    for (let j = 0; j < pcm.length; j++) {
+      const t = j / rate,
+        a = t * tau * 164.814 + 0.64 * (1 - Math.exp(-130 * t))
+      const x = Math.sin(a) + 0.49 * Math.sin(2 * a) + 0.27 * Math.sin(3.01 * a)
+      pcm[j] = 0.88 * Math.tanh(2.55 * x) * Math.exp(-3.3 * t) * Math.min(1, t * 450)
+    }
+    grit(0, 0.106, 240, 5100, 0.27)
+  })
   return { bank, rate }
 }
 
@@ -438,6 +496,7 @@ const departure = [
 const inMenu = (mood) => mood === 'title' || mood === 'gear'
 const menuTempo = 144
 const railTempi = {
+  ...bossTempi,
   shutters: 168,
   midnight: 153,
   junction: 76,
@@ -680,7 +739,8 @@ export class Soundtrack {
       return
     }
     const now = this.ctx.currentTime
-    if (now - (this.last[name] ?? -10) < (railGaps[name] || 0.025)) return
+    const gap = now - (this.last[name] ?? -10)
+    if (gap < (railGaps[name] || 0.025)) return
     this.last[name] = now
     let pitch = name === 'ratchet' ? speed : 1
     if (name === 'chain') {
@@ -689,7 +749,27 @@ export class Soundtrack {
     } else if (/^(shoot|scatter|rail|land|hit|kill|enemy|blast|kick|dash|slam)$/.test(name)) {
       pitch = 1 + 0.053 * Math.sin(++this.sequence * 2.4)
     }
-    this.voice(name, this.effects, now, volume, pitch, (Number(x) || 0) * 0.68)
+    // Keep the initial impact, but let each rival supply its own chord.
+    // The long warning still plays for a phase change or with music off.
+    if (name === 'boss' && this.music && bossScores[this.mood] && this.step < 4) {
+      this.voice(name, this.effects, now, volume * 0.52, 1, (Number(x) || 0) * 0.68, 0.22)
+      return
+    }
+    // Keep the first shot at full strength. Only repeated weapon sounds
+    // make room for the theme, never enemy warnings, kicks or impacts.
+    const repeating =
+      gap < 0.65 &&
+      this.music &&
+      bossScores[this.mood] &&
+      (name === 'scatter' || name === 'shoot' || name === 'rail')
+    this.voice(
+      name,
+      this.effects,
+      now,
+      volume * (repeating ? 0.7 : 1),
+      pitch,
+      (Number(x) || 0) * 0.68,
+    )
     if (now >= this.dipUntil && /^(kick|slam|rail|blast|hurt|boss|win|lose)$/.test(name)) {
       const duck = this.duck.gain
       duck.cancelScheduledValues(now)
@@ -707,6 +787,13 @@ export class Soundtrack {
     return Math.max(0, this.step / 4 + ((now - this.next) * menuTempo) / 60) % 1
   }
 
+  // Retry is a new entrance even when a practice fight restarts in place.
+  // Pausing or inspecting the journal keeps the current place in the score.
+  restartBoss() {
+    this.rival = null
+    if (bossScores[this.mood]) this.mood = ''
+  }
+
   // Called from the game's render loop. Schedule only a little way ahead,
   // never trying to catch up on missing beats after the tab was hidden.
   update(mood) {
@@ -716,7 +803,15 @@ export class Soundtrack {
     // The armory joins the current bar. Keep tails, tempo, and the notes
     // already queued while moving between the title and equipment pages.
     if (inMenu(mood) && inMenu(this.mood)) this.mood = mood
+    const score = bossScores[mood]
     if (this.mood !== mood) {
+      // A pause cancels future attacks. Wind back only the queued notes
+      // that never reached the speakers, so resuming keeps the phrase.
+      const previous = bossScores[this.mood]
+      if (previous) {
+        const pending = Math.max(0, Math.ceil((this.next - now) / previous.tick - 1e-7) - 1)
+        this.rivalStep = Math.max(0, this.step - pending)
+      }
       for (const v of this.active) {
         if (!v.music) continue
         v.gain.gain.cancelScheduledValues(now)
@@ -725,6 +820,10 @@ export class Soundtrack {
       }
       if (mood === 'ride') this.step = this.rideStep || 0
       if (mood === 'boss') this.step = this.bossStep || 0
+      if (score) {
+        this.step = this.rival === mood ? this.rivalStep : 0
+        this.rival = mood
+      }
       if (inMenu(mood) || ['rest', 'junction', 'lantern', 'midnight', 'shutters'].includes(mood))
         this.step = 0
       if (inMenu(mood) || mood === 'dead' || mood === 'victory') {
@@ -735,7 +834,7 @@ export class Soundtrack {
     }
     const tempo = railTempi[mood]
     if (!tempo || !this.music) return
-    const tick = (mood === 'lantern' || mood === 'junction' ? 20 : 15) / tempo
+    const tick = score?.tick ?? (mood === 'lantern' || mood === 'junction' ? 20 : 15) / tempo
     if (this.next < now - 0.055) this.next = now + 0.01
     while (this.next < now + 0.123) {
       this.beat(this.step, Math.max(this.next, now), tick, mood)
@@ -884,6 +983,7 @@ export class Soundtrack {
   }
 
   beat(step, at, tick, mood) {
+    if (bossScores[mood]) return performBoss(this, bossScores[mood], step, at)
     if (inMenu(mood) || mood === 'rest') return this.departure(step, at, tick, mood)
     if (mood === 'midnight' || mood === 'shutters')
       return this.escape(step, at, tick, mood === 'midnight')
