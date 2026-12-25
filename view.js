@@ -1,5 +1,6 @@
 import { charges, helmet, returnCall } from './instruments.js'
 import { entrance, cleared } from './entrances.js'
+import { drawTurns, drawFalls } from './encounter-art.js'
 import { visualLoad, quietSky, platformEdge, impactPass, drawRay, drawRipple } from './clarity.js'
 import { slideProgress } from './guardian-habits.js'
 import { drawApproach as drawGuardianApproach } from './guardian-approach.js'
@@ -613,7 +614,7 @@ function fx(c, f, g, load = 0, sparks = f.n) {
   }
 }
 export function playfield(
-  c, g, calm = false, pads = [], contrast = false, skyLayers, density, arrival, reduceMotion = false,
+  c, g, calm = false, pads = [], contrast = false, skyLayers, density, arrival, reduceMotion = false, encounter,
 ) {
   const t = g.clock,
     cam = R(g.cam)
@@ -690,6 +691,8 @@ export function playfield(
     c.restore()
     return
   }
+  const quiet = calm || reduceMotion
+  if (boss && !quiet) drawTurns(c, g, encounter, bossesNow)
   for (let gate of g.gates) {
     if (gate.open || gate.x - cam + sx > 519 || gate.x - cam + sx < -7) continue
     const x = gate.x
@@ -748,9 +751,17 @@ export function playfield(
   drawTrack(c, g)
   drawArea(c, g, t)
   if (g.rivalStrike) drawStrike(c, g, calm)
-  cargoField(c, g)
-  drawEvolutions(c, g)
-  drawHeirlooms(c, g, t)
+  // Projectile physics stop on victory. Fade the last volley and its
+  // attachments together so beams don't hang across the wreck.
+  const victory = boss && g.finish > 0
+  const volley = victory ? clamp((g.finish - 0.8) / 0.24, 0, 1) : 1
+  if (volley) {
+    c.globalAlpha = volley
+    cargoField(c, g)
+    drawEvolutions(c, g)
+    drawHeirlooms(c, g, t)
+    c.globalAlpha = 1
+  }
   if (g.siding && !g.guardian) drawGuardianApproach(c, g, t)
   if (!g.guardian) drawSidings(c, g)
   drawIncident(c, g, t)
@@ -777,13 +788,20 @@ export function playfield(
   if (g.approach) drawFinalApproach(c, g, t, calm)
   for (let b of g.drops) if (b.x > cam - 14 && b.x < cam + 530) drop(c, b, t, frame)
   // Once builds fill the screen, fade friendly trails below warnings and pilots.
-  drawShots(c, g, cam - sx, -sy, contrast, load)
+  if (volley) {
+    c.globalAlpha = volley
+    drawShots(c, g, cam - sx, -sy, contrast, load)
+    c.globalAlpha = 1
+  }
   impactPass(c, g, cam - sx, -sy, boss, load, fx)
+  if (boss) drawFalls(c, g, encounter, bossesNow, machine, pads, quiet)
   for (let b of g.blasts)
     if (b.p) {
+      c.globalAlpha = volley
       roundSprite(c, b.x, b.y, 6, dark)
       roundSprite(c, b.x, b.y, 4, sin(t * 32) > 0 ? gold : red)
-    } else {
+      c.globalAlpha = 1
+    } else if (!victory) {
       // Draw from the damaging shell itself. Even a full particle queue
       // can't drop its warning. The moving lip touches deck at impact.
       const u = 1 - b.t / (b.duration || 0.79)
@@ -817,7 +835,7 @@ export function playfield(
       }
     }
   drawSpecimen(c, g, t)
-  if (g.guardian) guardianField(c, g, t)
+  if (g.guardian && !g.finish) guardianField(c, g, t)
   drawWorldEvents(c, g)
   drawOddities(c, g)
   if (g.loop) {
@@ -825,29 +843,22 @@ export function playfield(
     drawNightShift(c, g)
     drawNightField(c, g)
   }
-  if (g.loopBoss) loopField(c, g)
-  if (g.conductor) conductorField(c, g)
-  if (g.conductor || g.loopBoss) drawBacklash(c, g)
-  if (g.show) showField(c, g)
+  if (!g.finish) {
+    if (g.loopBoss) loopField(c, g)
+    if (g.conductor) conductorField(c, g)
+    if (g.conductor || g.loopBoss) drawBacklash(c, g)
+    if (g.show) showField(c, g)
+  }
   for (let e of g.foes)
     if (beasts[e.kind] && e.hp > 0 && e.warn <= 0 && e.x > cam - 57 && e.x < cam + 571)
       drawBeastField(c, g, e, t)
   for (let e of g.foes)
     if (e.lamp && g.finale?.duel) continue
     else if (e.kind === 'boss' || (e.x > cam - 57 && e.x < cam + 571)) {
-      if (g.wreckAt != null && e.boss) {
-        const k = Math.min(1, (g.clock - g.wreckAt) / 0.8)
-        if (k < 1) {
-          c.save()
-          c.globalAlpha = (1 - k) ** 2
-          c.translate(0, (e.kind === 'ghost' ? -1 : 1) * 75 * k * k)
-          machine(c, g, e, t, pads)
-          c.restore()
-        }
-      } else machine(c, g, e, t, pads)
+      if (!e.boss || e.hp > 0) machine(c, g, e, t, pads)
     }
   drawFinale(c, g)
-  if (g.show?.rush && !g.show.gate) drawRush(c, g, g.show)
+  if (!g.finish && g.show?.rush && !g.show.gate) drawRush(c, g, g.show)
   if (g.finale?.duel) for (const e of g.foes) if (e.lamp && e.hp > 0) machine(c, g, e, t, pads)
   const owner = g.players.find((p) => p.hp > 0)
   if (owner && g.pup) at(c, owner.dogX, owner.dogY, 1, () => drawPup(c, g.pup, t, owner.face))
@@ -891,8 +902,12 @@ export function playfield(
   }
   // Keep both characters above orbitals, pickups and friendly fire.
   // The smaller dome goes in front so the high stacks still show.
-  drawMutants(c, g, t, load)
-  drawCutter(c, g)
+  if (volley) {
+    c.globalAlpha = volley
+    drawMutants(c, g, t, load)
+    drawCutter(c, g)
+    c.globalAlpha = 1
+  }
   const [a, b] = g.players
   const pilots = pair && a.hp ? [b, a] : g.players
   const close = a?.hp && b?.hp && abs(a.x - b.x) < 31 && abs(a.y - b.y) < 26
@@ -923,8 +938,9 @@ export function playfield(
   }
   c.restore()
   hud(c, g, bossesNow, cue, pads, calm)
-  if (g.finish > 0) cleared(c, g, calm || reduceMotion)
-  else drawCall(c, g)
+  if (g.finish > 0) {
+    if (!boss || g.finale?.escaped || g.finish <= 0.48) cleared(c, g, quiet)
+  } else drawCall(c, g)
 }
 const mailNear = (g) =>
   !g.profile.mail && g.drops.some((v) => v.kind === 'mail' && v.x - g.cam >= 0 && v.x - g.cam < 432)
@@ -1399,6 +1415,10 @@ function hud(c, g, bossesNow, order, pads, calm) {
   }
   routePanel(c, g, pads)
   r(c, 0, 261, 512, 27, hudInk)
+  if (g.finish && bossesNow.length && !g.finale?.escaped) {
+    bossMeter(c, g.guardian?.name || jobs[g.job][0], bossesNow)
+    return
+  }
   if ((g.loopBoss || g.conductor) && bossesNow.length) {
     const cue = backlashCue(g, g.conductor ? conductorCue(g) : loopCue(g))
     returnCall(c, g, cue)

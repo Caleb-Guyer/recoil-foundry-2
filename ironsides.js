@@ -435,7 +435,12 @@ function drawDoors(c, g, s) {
   }
   const paired = s.duo && !s.shared
   const y = round(47 + (deck - 47) * s.close)
+  // Bring up the stage tint as the boiler falls. The door edges,
+  // numbers and countdown remain solid throughout the handover.
+  const opacity = c.globalAlpha ?? 1
+  c.globalAlpha = opacity * unit(t / 0.72)
   box(c, 0, top, 512, deck - top, s.until < 0.29 ? '#a4021365' : '#2c001a57')
+  c.globalAlpha = opacity
   let left = 0
   for (const gap of [...s.gaps].sort((a, b) => a.x - b.x)) {
     const x = gap.x - gap.half

@@ -1,5 +1,5 @@
 import { prepareSources } from './audio-sources.js'
-import { bossScores, bossTempi, performBoss } from './boss-music.js'
+import { bossScores, bossTempi, performBoss, playEnding } from './boss-music.js'
 export { bossMood, bossIntroFrames } from './boss-music.js'
 
 // A short mono sample bank, rendered once from the patches below. Only playback,
@@ -572,6 +572,8 @@ export class Soundtrack {
     this.idle = []
     this.last = Object.create(null)
     this.step = 0
+    this.rivalProgress = 0
+    this.fallen = null
     this.sequence = 0
     this.mood = ''
     this.dipUntil = 0
@@ -791,19 +793,49 @@ export class Soundtrack {
   // Pausing or inspecting the journal keeps the current place in the score.
   restartBoss() {
     this.rival = null
+    this.rivalProgress = 0
+    this.fallen = null
     if (bossScores[this.mood]) this.mood = ''
+  }
+
+  fadeScore(now) {
+    for (const v of this.active) {
+      if (!v.music) continue
+      v.gain.gain.cancelScheduledValues(now)
+      v.gain.gain.setTargetAtTime(0, now, 0.012)
+      v.src.stop(now + 0.067)
+    }
+  }
+
+  // Leave the impact and any live warning on their own bus. The two
+  // escape grooves can begin under their endings on the very same tick.
+  bossFall(id) {
+    const mood = 'rival:' + id
+    if (!bossScores[mood] || this.fallen === mood) return
+    this.fallen = mood
+    if (!this.ctx || !this.bank || this.ctx.state !== 'running') return
+    const now = this.ctx.currentTime
+    if (this.mood === mood) this.fadeScore(now)
+    if (this.music) playEnding(this, id, now)
   }
 
   // Called from the game's render loop. Schedule only a little way ahead,
   // never trying to catch up on missing beats after the tab was hidden.
-  update(mood) {
+  update(mood, progress) {
+    const score = bossScores[mood]
+    // Display-only updates can omit progress. A heal shouldn't rewind
+    // the arrangement or toggle parts back and forth at a threshold.
+    if (score) {
+      if (this.rival !== mood) this.rivalProgress = 0
+      if (Number.isFinite(progress))
+        this.rivalProgress = Math.max(this.rivalProgress, Math.min(1, progress))
+    }
     const ctx = this.ctx
     if (!ctx || !this.bank || ctx.state !== 'running') return
     const now = ctx.currentTime
     // The armory joins the current bar. Keep tails, tempo, and the notes
     // already queued while moving between the title and equipment pages.
     if (inMenu(mood) && inMenu(this.mood)) this.mood = mood
-    const score = bossScores[mood]
     if (this.mood !== mood) {
       // A pause cancels future attacks. Wind back only the queued notes
       // that never reached the speakers, so resuming keeps the phrase.
@@ -812,12 +844,8 @@ export class Soundtrack {
         const pending = Math.max(0, Math.ceil((this.next - now) / previous.tick - 1e-7) - 1)
         this.rivalStep = Math.max(0, this.step - pending)
       }
-      for (const v of this.active) {
-        if (!v.music) continue
-        v.gain.gain.cancelScheduledValues(now)
-        v.gain.gain.setTargetAtTime(0, now, 0.012)
-        v.src.stop(now + 0.067)
-      }
+      const escape = mood === 'shutters' || mood === 'midnight'
+      if (!escape || this.fallen !== this.mood) this.fadeScore(now)
       if (mood === 'ride') this.step = this.rideStep || 0
       if (mood === 'boss') this.step = this.bossStep || 0
       if (score) {
@@ -833,7 +861,7 @@ export class Soundtrack {
       this.next = now + 0.01
     }
     const tempo = railTempi[mood]
-    if (!tempo || !this.music) return
+    if (!tempo || !this.music || mood === this.fallen) return
     const tick = score?.tick ?? (mood === 'lantern' || mood === 'junction' ? 20 : 15) / tempo
     if (this.next < now - 0.055) this.next = now + 0.01
     while (this.next < now + 0.123) {
@@ -983,7 +1011,7 @@ export class Soundtrack {
   }
 
   beat(step, at, tick, mood) {
-    if (bossScores[mood]) return performBoss(this, bossScores[mood], step, at)
+    if (bossScores[mood]) return performBoss(this, bossScores[mood], step, at, this.rivalProgress)
     if (inMenu(mood) || mood === 'rest') return this.departure(step, at, tick, mood)
     if (mood === 'midnight' || mood === 'shutters')
       return this.escape(step, at, tick, mood === 'midnight')

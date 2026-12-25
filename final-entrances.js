@@ -79,7 +79,7 @@ export function ironsides(c, e, p, draw) {
     }
 }
 
-function spirit(c, x, y, size) {
+export function spirit(c, x, y, size) {
   disk(c, x, y, size + 5, '#60fff329')
   disk(c, x, y, size + 1, dark)
   rect(c, x - size, y - size, 2 * size + 1, size * 2 + 1, '#30bec7')

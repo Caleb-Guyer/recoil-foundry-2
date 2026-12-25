@@ -6,6 +6,8 @@ You can navigate while the menus slide into place. Move, jump or fire to finish 
 
 When a leg ends, the signal slides past to reveal your rewards. Each boss gets one bar of music to make an entrance. The fight and danger clock wait until the reveal ends. Either pilot can move, jump or fire to skip it and act immediately. Press **Enter** to skip without taking an action. Calm mode and reduced motion go straight to the fight with the same music.
 
+Watch the boss when its tactics change. The Baron fires up his propellers, the Bell Diver vents bubbles and the Last Lantern spins a pair of moons. Each theme adds parts as the fight heats up. Keep moving through the changes. The Buzz Brothers fall separately, and beating Old Ironsides or the Last Lantern starts the escape immediately.
+
 ## Your first ride
 
 Take your time on the first platform. The fight and the danger clock start with the first action from either pilot. Move with A/D, jump with W and hold F to fire. P2 uses the arrows and K. Shoot the red locks and head right. Each pilot gets their own prompts. Press Esc for controls, gear, score and the optional job.

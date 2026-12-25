@@ -336,19 +336,89 @@ const leads = {
   conductor: 'horn',
 }
 
+// Countermelodies for each boss. Each pair is a subdivision
+// and an interval above this measure's bass. Leave the lead room to answer
+// on alternate strokes through the first half of the arrangement.
+// prettier-ignore
+const replies = {
+  baron: ['horn', 0,19, 2,24, 4,31, 6,24, 8,19, 10,14, 11,19],
+  twins: ['saws', 1,24, 3,31, 4,24, 6,19, 9,31, 11,24, 12,31, 14,36],
+  marshal: ['twang', 0,24, 2,31, 5,36, 6,31, 8,26, 9,24, 11,19],
+  kraken: ['pipe', 0,36, 2,31, 3,26, 5,24, 7,19, 9,24, 11,31],
+  queen: ['reed', 0,31, 1,36, 2,43, 4,36, 6,31, 7,36, 8,43, 10,38, 12,36, 13,31],
+  oracle: ['glass', 1,36, 3,43, 5,38, 7,31, 9,26, 11,26, 13,31, 15,38, 17,43, 19,36],
+  digger: ['drive', 0,12, 2,19, 3,24, 5,19, 8,12, 9,19, 12,24, 13,25, 15,26],
+  boss: ['horn', 0,24, 2,19, 3,24, 5,19, 7,14, 8,24, 10,31, 11,26, 13,24, 15,19],
+  ghost: ['peal', 0,36, 2,31, 4,24, 5,31, 7,36, 8,38, 10,43, 11,38],
+  kestrel: ['glass', 1,48, 3,43, 4,38, 6,36, 8,31, 10,26, 11,24, 13,31, 15,38],
+  kiln: ['saws', 0,12, 1,12, 4,19, 5,19, 8,24, 9,24, 12,19, 13,19, 15,14],
+  conductor: ['drive', 0,24, 2,19, 3,24, 5,31, 7,26, 8,24, 10,19, 11,24, 13,19, 15,26],
+  loom: ['twang', 0,24, 1,36, 3,19, 5,31, 6,26, 7,38, 9,19, 11,31, 12,24, 13,36],
+  bells: ['horn', 0,24, 2,19, 3,31, 5,24, 6,36, 8,19, 9,31, 11,24],
+  mint: ['peal', 1,36, 2,43, 4,38, 6,36, 7,31, 9,36, 10,43, 12,48, 13,43, 15,38],
+}
+
+// The last notes follow each machine's motion, from the descending
+// airship to the parting saws. Times are in hundredths of a second.
+// Ironsides and the Lantern end in the key of their respective escapes.
+// prettier-ignore
+const endings = {
+  baron: ['horn', 0,74, 11,71, 21,67, 34,62, 51,55],
+  twins: ['saws', 0,66, 7,67, 16,61, 23,60, 35,54, 49,66],
+  marshal: ['reed', 0,76, 17,75, 22,76, 34,69, 53,57],
+  kraken: ['pipe', 0,65, 9,62, 24,57, 40,53, 52,50],
+  queen: ['saws', 0,71, 6,72, 12,71, 18,66, 28,59, 41,47],
+  oracle: ['glass', 0,79, 10,74, 20,72, 30,74, 40,79, 55,84],
+  digger: ['drive', 0,59, 7,58, 14,57, 21,56, 30,53, 46,52],
+  boss: ['drive', 0,64, 10,59, 20,52, 38,40],
+  ghost: ['glass', 0,74, 15,81, 23,77, 35,86],
+  kestrel: ['reed', 0,69, 9,76, 16,81, 27,76, 42,64, 51,57],
+  kiln: ['drive', 0,53, 10,53, 21,60, 31,48, 52,41],
+  conductor: ['horn', 0,59, 8,66, 18,71, 30,75, 38,71, 54,59],
+  loom: ['twang', 0,73, 6,61, 14,68, 21,56, 29,61, 44,49],
+  bells: ['peal', 0,75, 19,70, 42,63],
+  mint: ['peal', 0,60, 6,67, 13,72, 21,76, 31,79, 46,84],
+}
+export function playEnding(band, id, now) {
+  const notes = endings[id]
+  const t = now + 0.045
+  const low = charts[id].lines[0][0]
+  band.voice('bass', band.band, t, 0.29, 2 ** ((low - 33) / 12), 0, 0.29)
+  for (let j = 1; j < notes.length; j += 2) {
+    const last = j === notes.length - 2
+    const key = id === 'twins' && j % 4 === 3 ? 'twang' : notes[0]
+    const pan = (j % 4 === 3 ? 1 : -1) * (id === 'twins' ? 0.54 : 0.22)
+    // Overlap the strokes just enough to cover each sampler fade.
+    const length = last ? 0.345 : (1.2 * (notes[j + 2] - notes[j])) / 100
+    band.voice(
+      key,
+      band.band,
+      t + notes[j] / 100,
+      last ? 0.27 : 0.235,
+      2 ** ((notes[j + 1] - keys[key]) / 12),
+      pan,
+      length,
+    )
+  }
+}
+
 // The overture is only played once. The fight reprises its own eight
 // measures as a riff, with harmony, in a breakdown, then in a full-band return.
-export function performBoss(band, score, step, at) {
+export function performBoss(band, score, step, at, progress = 0) {
   const { id, steps, tick, lines, kick, snare, chop } = score
   const i = step % steps
   const intro = step < steps
+  const heat = intro ? 0 : progress
+  const answering = heat >= 0.25,
+    pressing = heat >= 0.5,
+    sprint = heat >= 0.75
   const bar = Math.floor(step / steps) - 1
   const section = intro ? 0 : Math.floor(bar / 8) % 4
   const measure = intro ? 0 : (bar % 8) + 1
   const line = lines[measure],
     root = line[0]
-  const breakTime = section === 2 && measure <= 4
-  const fill = measure === 8 && i >= steps - 4
+  const breakTime = section === 2 && !pressing && measure <= (answering ? 2 : 4)
+  const fill = (measure === 8 || (sprint && measure % 2 === 0)) && i >= steps - 4
   const beat = score.triplet ? 3 : 4
   const strong = i % beat === 0
   const side = i < steps / 2 ? -1 : 1
@@ -358,6 +428,10 @@ export function performBoss(band, score, step, at) {
   // The same mono bank, selective echo sends and short fades as the ride.
   const play = (key, volume, note = 0, pan = 0, span = 12) => {
     const pitch = 2 ** ((note - (keys[key] || 0)) / 12)
+    // Trim overlapping percussion tails so rapid subdivisions don't use
+    // up the sampler or mask a combat cue, even across a phase change.
+    if (!intro && (key === 'kickDrum' || key === 'snare' || key === 'track'))
+      span = Math.min(2, span)
     band.voice(key, key === 'twang' ? band.guitar : band.band, t, volume, pitch, pan, span * tick)
   }
   const heavy = id === 'kiln' || id === 'digger' || id === 'boss'
@@ -381,12 +455,17 @@ export function performBoss(band, score, step, at) {
   // the entrance speak without crowding the lead or the impact sound.
   const sparse = breakTime || (intro && i < steps / 2)
   if (stamp && (!sparse || i === 0)) play('kickDrum', strong ? 0.38 : 0.3, heavy ? -2 : 0)
+  else if (pressing && (strong || (sprint && chop.includes(i))))
+    play('kickDrum', strong ? 0.3 : 0.23, heavy ? -2 : 1)
   if (fill && i !== steps - 3) {
     play('snare', i === steps - 2 ? 0.29 : 0.18, 3 * (i - steps) + 6, -0.12)
   } else if (snare.includes(i) && (!sparse || i >= steps / 2)) {
     play('snare', id === 'baron' && i === 11 ? 0.17 : 0.32, heavy ? -3 : 0, -0.12)
   }
-  if (!sparse && (i % 2 === 0 || (score.triplet && strong) || (section === 3 && i % 4 === 3))) {
+  if (
+    !sparse &&
+    (sprint || i % 2 === 0 || (score.triplet && strong) || (section === 3 && i % 4 === 3))
+  ) {
     const open = i === steps - 2 && measure % 2 === 0
     play('hat', open ? 0.17 : strong ? 0.125 : 0.092, strong ? 0 : 2, 0.3, open ? 2 : 0.58)
   }
@@ -415,7 +494,27 @@ export function performBoss(band, score, step, at) {
   if (chop.includes(i) && !sparse) {
     const upper = id === 'loom' || id === 'mint' || id === 'queen'
     play('mute', heavy ? 0.23 : 0.183, root + (upper ? 24 : 12), -0.37, upper ? 0.88 : 1.6)
-    if (heavy || section === 3) play('mute', 0.14, root + 19, 0.37, 1.63)
+    if ((heavy && !pressing) || (!answering && section === 3))
+      play('mute', 0.14, root + 19, 0.37, 1.63)
+  }
+
+  // The same transport continues across damage gates. Bring in alternate
+  // notes first, then the complete answer, then its upper register.
+  if (answering) {
+    const reply = replies[id]
+    for (let j = 1; j < reply.length; j += pressing ? 2 : 4) {
+      if (reply[j] !== i) continue
+      const octave = sprint && j % 4 === 3 && reply[j + 1] < 36 ? 12 : 0
+      const pan = id === 'twins' ? -side * 0.48 : j % 4 === 3 ? 0.32 : -0.32
+      play(
+        reply[0],
+        0.153 + 0.068 * heat,
+        root + reply[j + 1] + octave,
+        pan,
+        pressing ? 1.04 : 1.55,
+      )
+      break
+    }
   }
 
   for (let j = 1; j < line.length; j += 3) {
@@ -464,10 +563,13 @@ export function performBoss(band, score, step, at) {
         if (id === 'boss' && loud) play('twang', 0.128, note - 12, -0.32, span)
         if (id === 'conductor') play('glass', 0.111, note, -0.24, span * 0.74)
     }
-    if (section === 1 && loud) play('mute', 0.15, root + 31, 0.31, span)
-    if (section === 3 && (loud || strong)) {
+    // Leave the first downbeat of the drilling riff to the crash and
+    // twin guitar parts. The harmony joins on the next accent.
+    if (id === 'digger' && measure === 1 && !i) continue
+    if (section === 1 && loud && !pressing) play('mute', 0.15, root + 31, 0.31, span)
+    if ((section === 3 || sprint) && (loud || strong)) {
       const octave = note >= 69 ? note - 12 : note + 12
-      play('twang', 0.124, octave, -0.36, span)
+      play('twang', 0.124, octave, -0.36, pressing ? Math.min(2, span) : span)
     }
   }
 }

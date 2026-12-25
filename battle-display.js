@@ -140,6 +140,7 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
       worker.postMessage({
         g: snapshot(a.g),
         arrival: a.arrival,
+        encounter: a.encounter,
         reduceMotion: a.reduceMotion,
         opts: a.opts,
         mouse: a.mouse,

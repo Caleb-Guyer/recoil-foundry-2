@@ -144,7 +144,14 @@ export function nightAct(g, s, a) {
 
 export function drawNightAct(c, g, s) {
   if (!s?.marks || s.done) return
-  if (s.phase === 3) clock(c, s)
+  if (s.phase === 3) {
+    // Let the dragon's lanterns form the clock. The escape marks below
+    // still appear at full contrast from the very first frame.
+    const opacity = c.globalAlpha ?? 1
+    c.globalAlpha = opacity * clamp((s.t - 0.32) / 0.45, 0, 1)
+    clock(c, s)
+    c.globalAlpha = opacity
+  }
   for (const m of s.marks) {
     const left = m.at - s.age
     if (left <= -span[s.kind]) continue

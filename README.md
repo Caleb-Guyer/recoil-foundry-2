@@ -4,7 +4,7 @@
 
 A solo and local co-op action roguelite aboard a runaway train. Fire down to launch yourself, kick wrecks through a crowd, and stack weapons, mutations and freight as you pick your route.
 
-**Desktop playtest v0.54.0** · Work in progress
+**Desktop playtest v0.55.0** · Work in progress
 
 ## First ride
 
@@ -12,7 +12,7 @@ Press any key, click the game or press a controller button to open the menu. Cho
 
 On a fresh save, press **X** on Easy to choose your own weapon and core. You can move or fire as soon as you depart to skip the launch animation.
 
-Every boss has a signature entrance and battle theme. Press **X** on the main menu to try a practice fight. Either pilot can skip an entrance by moving, firing or pressing **Enter**.
+Each boss has its own entrance, phase changes and final animation. The music builds as you wear the boss down. Press **X** on the main menu to try a practice fight. Either pilot can skip an entrance by moving, firing or pressing **Enter**.
 
 | Action | Player 1 | Player 2 |
 | --- | --- | --- |
