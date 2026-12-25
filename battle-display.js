@@ -141,6 +141,7 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
         g: snapshot(a.g),
         arrival: a.arrival,
         encounter: a.encounter,
+        landscape: a.landscape,
         reduceMotion: a.reduceMotion,
         opts: a.opts,
         mouse: a.mouse,

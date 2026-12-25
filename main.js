@@ -6,6 +6,8 @@ import { render } from './ui.js'
 import { Soundtrack, bossMood, bossIntroFrames } from './audio.js'
 import { arrivals } from './arrival.js'
 import { bossSequence } from './boss-sequence.js'
+import { trackAction } from './track-action.js'
+import { landscapeMood } from './landscape-music.js'
 import { fieldOffset } from './combat-ui.js'
 import { battleDisplay } from './battle-display.js'
 import { menuMotion } from './menu-motion.js'
@@ -24,6 +26,7 @@ const keepDisplay = combatDisplay()
 a.reduceMotion = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 const motion = menuMotion(c, a)
 const trackFight = bossSequence()
+const trackLeg = trackAction()
 let scoredEnding
 const entrances = arrivals(a, (id) => {
   band.restartBoss()
@@ -279,7 +282,10 @@ function paint() {
   )
     return
   motion.sync()
-  if (game || !a.g) a.encounter = trackFight(game)
+  if (game || !a.g) {
+    a.encounter = trackFight(game)
+    a.landscape = trackLeg(a.encounter ? null : game, game && band.landscapeBeat(game.scene))
+  }
   if (a.screen === 'title' || a.screen === 'replace')
     a.menuPhase = band.menuPhase() ?? (a.t * 2.4) % 1
   warmScenery(a)
@@ -358,7 +364,7 @@ function playSounds(speed) {
           ? g.job === 'ghost'
             ? 'midnight'
             : 'shutters'
-          : (bossMood(g) ?? 'ride')
+          : (bossMood(g) ?? landscapeMood(g.scene))
         : a.screen === 'over'
           ? g.mode === 'win'
             ? 'victory'
@@ -389,7 +395,7 @@ function playSounds(speed) {
     scoredEnding = encounter
     if (audible) band.bossFall(encounter.id)
   }
-  band.update(audible ? mood : 'pause', encounter?.progress)
+  band.update(audible ? mood : 'pause', encounter?.progress ?? a.landscape?.action)
   for (let list of [a.sounds, g?.sounds || []]) {
     if (audible) for (const [name, x, chain] of list) band.play(name, x, chain, speed)
     list.length = 0

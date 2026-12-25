@@ -614,12 +614,16 @@ function fx(c, f, g, load = 0, sparks = f.n) {
   }
 }
 export function playfield(
-  c, g, calm = false, pads = [], contrast = false, skyLayers, density, arrival, reduceMotion = false, encounter,
+  c, g, calm = false, pads = [], contrast = false, skyLayers, density, arrival, reduceMotion = false,
+  encounter, landscape,
 ) {
   const t = g.clock,
     cam = R(g.cam)
   const load = density ?? visualLoad(g, cam, -R(g.lift) - fieldOffset(g), contrast)
-  world(c, g.scene, cam, t + (g.boardingTime || 0), calm, skyLayers, load, true)
+  world(
+    c, g.scene, cam, t + (g.boardingTime || 0), calm, skyLayers, load, true,
+    reduceMotion ? null : landscape,
+  )
   if (g.loop) nightSky(c, g, calm)
   const shake = calm || arrival ? 0 : g.shake * (1 - load * 0.48)
   let sx = R(sin(t * 220) * shake)

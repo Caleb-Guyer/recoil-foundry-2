@@ -24,8 +24,23 @@ function floor(s, cam, shift, t, offset = 0) {
 for (const [s, name] of scenes.entries()) {
   world(c, s, 2116, 0, true)
   const still = read(0, 288)
-  world(c, s, 2116, 4.17, true)
+  world(c, s, 2116, 4.17, true, undefined, 0, false, { action: 1, beat: 0 })
   assert.ok(still.equals(read(0, 288)), name + ' scenery moves in Calm mode')
+  let changed = false
+  // Hold the scrolling layers and weather still. Check the actual play
+  // area, so art drawn under a solid strip or hidden by HUDs cannot pass.
+  for (const t of [0.61, 1.74, 3.43, 5.43]) {
+    const draw = (action, beat) => {
+      world(c, s, 122, t, false, undefined, 0, true, { action, beat })
+      assert.equal(c.globalAlpha, 1)
+      return read(30, 210)
+    }
+    const rest = draw(0, null)
+    const attack = draw(1, 0)
+    if (!rest.equals(attack)) changed = true
+    assert.ok(rest.equals(draw(0, null)), name + ' retained effects from the previous paint')
+  }
+  assert.ok(changed, name + ' scenery did not respond to the fight')
   for (const [i, cam] of [0, 1, 15, 127, 255, 508, 511, 512, 4095].entries()) {
     const t = i * 0.057
     for (const dx of [-12, 12]) {

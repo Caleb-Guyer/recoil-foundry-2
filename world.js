@@ -1,6 +1,8 @@
 import { rect as r, line as l, disk, canvas, R, random } from './ink.js'
 import { landLayers, drawLand, orb } from './lands.js'
 import { horizon } from './horizon.js'
+import { localLines } from './local-lines.js'
+import { valleyLines } from './valley-lines.js'
 // Each landscape has a separate sky ramp, cloud pair, far and near pairs, ink and glint.
 const palettes = [
   '524984 ec7669 ffb364 fff1a4 fff1b2 fda567 e36a45 af4353 8c3956 622d52 392447 ffc35c',
@@ -300,16 +302,6 @@ function viaduct(c, col, lit) {
   }
   r(c, 0, 153, 1024, 1, col)
   r(c, 0, 158, 1024, 3, lit)
-  for (const x of [26, 443, 782]) {
-    r(c, x, 153, 35, 5, col)
-    r(c, x + 3, 148, 12, 6, col)
-    r(c, x + 29, 146, 4, 8, col)
-    for (let i = 0; i < 8; i++) {
-      c.globalAlpha = 0.3 - i * 0.033
-      disk(c, x + 30 - i * 7, 142 - i * 3, 2 + i, '#f5ffd7')
-    }
-    c.globalAlpha = 1
-  }
 }
 function ropeway(c, col, lit) {
   for (let x = -39; x < 1024; x += 256) {
@@ -323,15 +315,6 @@ function ropeway(c, col, lit) {
       l(c, x + w, y, x - w, y + 17, col)
     }
     r(c, x - 11, 88, 22, 3, col)
-    for (const u of [57, 199]) {
-      const a = x + u,
-        y = 89 + R(132 * (u / 256) * (1 - u / 256))
-      r(c, a - 2, y, 4, 10, col)
-      r(c, a - 8, y + 8, 16, 10, col)
-      r(c, a - 7, y + 18, 14, 1, col)
-      r(c, a - 9, y + 8, 18, 1, '#a8caf0')
-      for (let i = -1; i <= 1; i++) r(c, a + i * 4 - 1, y + 10, 3, 4, lit)
-    }
   }
 }
 function skyline(c, col, lit, gl) {
@@ -564,7 +547,7 @@ function landscape(c, s, p, f, front) {
 function cable(c, x, y, w, drop, col) {
   for (let i = 0; i < w; i++) {
     const u = i / w
-    r(c, x + i, y + R(4 * drop * u * (1 - u)), 1, 1, col)
+    span(c, x + i, y + R(4 * drop * u * (1 - u)), 1, 1, col)
   }
 }
 function desertLine(c, p, f) {
@@ -820,11 +803,14 @@ export function world(
   layers = prepareScene(s),
   load = 0,
   field = false,
+  landscape,
 ) {
-  if (s >= 8 && s < 14) return drawLand(c, layers, s, cam, time, calm, load, field)
+  const living = !calm && landscape
+  if (s >= 8 && s < 14) return drawLand(c, layers, s, cam, time, calm, load, field, living)
   const t = calm ? 0 : time,
     d = cam + t * 123
   const reused = field && horizon(c, layers, bands[s], cam, d, false)
+  const transit = s === 1 || s === 2
   if (!reused) c.drawImage(layers[0], 0, 0)
   for (let i = 1; i < 5; i++) {
     if (!layers[i]) continue
@@ -839,7 +825,18 @@ export function world(
         const u = ((x + site + 1054) % 1024) - 30
         if (u < 542) windmill(c, u, 158, t, palettes[s][9])
       }
-    if (i === 2 && s !== 4 && s !== 6)
+    // The train, lift and hammer sit on the near strip. Other traffic
+    // crosses behind it, outside the cached horizon on both render paths.
+    if (i === (transit || s === 6 ? 3 : 2)) {
+      if (living) {
+        const alpha = c.globalAlpha
+        c.globalAlpha = alpha * (1 - 0.68 * load)
+        const draw = s < 4 ? localLines : valleyLines
+        draw(c, s, d, t, living.action, living.beat)
+        c.globalAlpha = alpha
+      } else if (transit) localLines(c, s, d, 0)
+    }
+    if (i === 2 && (s === 5 || (!living && s !== 4 && s !== 6)))
       for (let k = 0; k < 4; k++) {
         const xx = 516 - ((d * 0.19 + k * 15) % 620),
           yy = 76 + Math.sin(k * 4) * 6 + Math.sin(t + 3 * k) * 3

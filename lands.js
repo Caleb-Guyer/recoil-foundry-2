@@ -1,5 +1,6 @@
 import { rect as r, line as l, disk, R, random, canvas } from './ink.js'
 import { horizon } from './horizon.js'
+import { farLines } from './far-lines.js'
 import { insertCut } from './scanline.js'
 
 // Six continuous panoramas. The two spare margins in each strip are folded
@@ -1108,7 +1109,7 @@ export function* landLayers(scene) {
     else yield fn ? panorama(bands[scene - 8][i - 1], (c) => fn(c, f)) : null
   }
 }
-export function drawLand(c, layers, scene, cam, time, calm, load = 0, field = false) {
+export function drawLand(c, layers, scene, cam, time, calm, load = 0, field = false, landscape) {
   const t = calm ? 0 : time,
     d = cam + t * 123
   // The shoal in region 8 swims between the two far layers.
@@ -1130,6 +1131,12 @@ export function drawLand(c, layers, scene, cam, time, calm, load = 0, field = fa
       c.globalAlpha = alpha
     }
     if (scene === 10 && i === 2) streams(c, t, x)
+    if (landscape && i === 2) {
+      const alpha = c.globalAlpha
+      c.globalAlpha = alpha * (1 - 0.68 * load)
+      farLines(c, scene, d, t, landscape.action, landscape.beat)
+      c.globalAlpha = alpha
+    }
     if (scene === 11 && i === 3) carts(c, t, x)
     if (scene === 12 && i === 3) turbines(c, x, t)
     if (i === 4 && (scene === 12 || scene === 13)) {

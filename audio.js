@@ -1,4 +1,5 @@
 import { prepareSources } from './audio-sources.js'
+import { landscapeScores, playLandscape } from './landscape-music.js'
 import { bossScores, bossTempi, performBoss, playEnding } from './boss-music.js'
 export { bossMood, bossIntroFrames } from './boss-music.js'
 
@@ -375,6 +376,35 @@ function makeRailBank() {
     }
     grit(0, 0.106, 240, 5100, 0.27)
   })
+  // Region instruments live in the same one-time bank. Nothing gets
+  // decoded or synthesized when the train crosses a region boundary.
+  string('mandolin', 329.628, 1.04, [0.79, 0.57, -0.21, 0.24, 0.22, 0.15, -0.13, 0.09], 0.002)
+  sample('wood', 0.83, () => {
+    ring(0, 0.82, 336, 329.628, 0.95, 4.6, 0.004)
+    ring(0, 0.35, 1316, 1316, 0.28, 5)
+    ring(0, 0.13, 3228, 3228, 0.21, 6)
+    grit(0, 0.032, 550, 4000, 0.51)
+  })
+  sample('tines', 1.86, () => {
+    ring(0, 1.85, 330, 329.628, 0.91, 2.95, 0.004, 0.004)
+    ring(0.003, 1.6, 661, 661, 0.26, 4.3, 0.013, 0.008)
+    ring(0, 0.58, 989, 989, 0.16, 4)
+    ring(0, 0.26, 2310, 2308, 0.18, 6)
+  })
+  sample('bow', 1.65, () => {
+    for (const f of [328.6, 330.65]) {
+      ring(0, 1.64, 325, f, 0.36, 1.22, 0.03, 0.049)
+      ring(0, 1.6, 654, f * 2, 0.19, 1.74, 0.027, 0.055)
+      ring(0, 1.31, 982, f * 3, 0.12, 2.08, 0.035, 0.072)
+      ring(0, 1.18, 1635, f * 5, 0.055, 2.42, 0.032, 0.061)
+    }
+    grit(0, 1.12, 1800, 5000, 0.08, 3, 0.027)
+  })
+  sample('skin', 0.42, () => {
+    ring(0, 0.4, 228, 126, 0.94, 5, 0.015)
+    ring(0, 0.33, 363, 199, 0.48, 7, 0.021)
+    grit(0, 0.08, 440, 5400, 1.05)
+  })
   return { bank, rate }
 }
 
@@ -575,6 +605,8 @@ export class Soundtrack {
     this.rivalProgress = 0
     this.fallen = null
     this.sequence = 0
+    this.lineAction = this.lineLayer = 0
+    this.lineSteps = []
     this.mood = ''
     this.dipUntil = 0
     this.prepared = prepareRailBank()
@@ -759,23 +791,26 @@ export class Soundtrack {
     }
     // Keep the first shot at full strength. Only repeated weapon sounds
     // make room for the theme, never enemy warnings, kicks or impacts.
+    const line = landscapeScores[this.mood]
     const repeating =
       gap < 0.65 &&
       this.music &&
-      bossScores[this.mood] &&
+      (bossScores[this.mood] || line) &&
       (name === 'scatter' || name === 'shoot' || name === 'rail')
     this.voice(
       name,
       this.effects,
       now,
-      volume * (repeating ? 0.7 : 1),
+      volume * (repeating ? (line ? 0.46 : 0.7) : 1),
       pitch,
       (Number(x) || 0) * 0.68,
+      repeating && line ? (name === 'shoot' ? 0.17 : 0.26) : undefined,
     )
     if (now >= this.dipUntil && /^(kick|slam|rail|blast|hurt|boss|win|lose)$/.test(name)) {
       const duck = this.duck.gain
       duck.cancelScheduledValues(now)
-      duck.setTargetAtTime(1 - 0.49 * this.fx, now, 0.008)
+      const dip = line && (name === 'rail' || name === 'blast') ? 0.22 : 0.49
+      duck.setTargetAtTime(1 - dip * this.fx, now, 0.008)
       duck.setTargetAtTime(1, now + 0.085, 0.107)
       this.dipUntil = now + 0.13
     }
@@ -787,6 +822,13 @@ export class Soundtrack {
     if (!inMenu(this.mood) || !this.music || this.ctx?.state !== 'running') return null
     const now = this.ctx.currentTime - (this.ctx.outputLatency || 0) - (this.ctx.baseLatency || 0)
     return Math.max(0, this.step / 4 + ((now - this.next) * menuTempo) / 60) % 1
+  }
+
+  landscapeBeat(scene) {
+    const line = landscapeScores[this.mood]
+    if (!line || line.scene !== scene || !this.music || this.ctx?.state !== 'running') return null
+    const now = this.ctx.currentTime - (this.ctx.outputLatency || 0) - (this.ctx.baseLatency || 0)
+    return Math.max(0, (this.step + (now - this.next) / line.tick) / line.pulse) % 1
   }
 
   // Retry is a new entrance even when a practice fight restarts in place.
@@ -823,6 +865,8 @@ export class Soundtrack {
   // never trying to catch up on missing beats after the tab was hidden.
   update(mood, progress) {
     const score = bossScores[mood]
+    const line = landscapeScores[mood]
+    if (line && Number.isFinite(progress)) this.lineAction = progress
     // Display-only updates can omit progress. A heal shouldn't rewind
     // the arrangement or toggle parts back and forth at a threshold.
     if (score) {
@@ -839,14 +883,28 @@ export class Soundtrack {
     if (this.mood !== mood) {
       // A pause cancels future attacks. Wind back only the queued notes
       // that never reached the speakers, so resuming keeps the phrase.
-      const previous = bossScores[this.mood]
+      const outgoing = landscapeScores[this.mood]
+      const previous = outgoing || bossScores[this.mood]
       if (previous) {
         const pending = Math.max(0, Math.ceil((this.next - now) / previous.tick - 1e-7) - 1)
-        this.rivalStep = Math.max(0, this.step - pending)
+        const heard = Math.max(0, this.step - pending)
+        if (outgoing) {
+          // Resume in place on pause. A later visit to the same landscape
+          // brings back its theme on the next downbeat, not the opening riff.
+          this.lineSteps[outgoing.scene] =
+            mood === 'pause' ? heard : Math.ceil(heard / outgoing.steps) * outgoing.steps
+        } else this.rivalStep = heard
       }
       const escape = mood === 'shutters' || mood === 'midnight'
       if (!escape || this.fallen !== this.mood) this.fadeScore(now)
       if (mood === 'ride') this.step = this.rideStep || 0
+      if (line) {
+        this.step = this.lineSteps[line.scene] || 0
+        if (this.mood !== 'pause') {
+          this.lineLayer = 0
+          if (!Number.isFinite(progress)) this.lineAction = 0
+        }
+      }
       if (mood === 'boss') this.step = this.bossStep || 0
       if (score) {
         this.step = this.rival === mood ? this.rivalStep : 0
@@ -856,13 +914,15 @@ export class Soundtrack {
         this.step = 0
       if (inMenu(mood) || mood === 'dead' || mood === 'victory') {
         this.rideStep = this.bossStep = 0
+        this.lineSteps.length = 0
       }
       this.mood = mood
       this.next = now + 0.01
     }
-    const tempo = railTempi[mood]
+    const tempo = line?.bpm ?? railTempi[mood]
     if (!tempo || !this.music || mood === this.fallen) return
-    const tick = score?.tick ?? (mood === 'lantern' || mood === 'junction' ? 20 : 15) / tempo
+    const tick =
+      line?.tick ?? score?.tick ?? (mood === 'lantern' || mood === 'junction' ? 20 : 15) / tempo
     if (this.next < now - 0.055) this.next = now + 0.01
     while (this.next < now + 0.123) {
       this.beat(this.step, Math.max(this.next, now), tick, mood)
@@ -1011,6 +1071,7 @@ export class Soundtrack {
   }
 
   beat(step, at, tick, mood) {
+    if (landscapeScores[mood]) return playLandscape(this, landscapeScores[mood], step, at)
     if (bossScores[mood]) return performBoss(this, bossScores[mood], step, at, this.rivalProgress)
     if (inMenu(mood) || mood === 'rest') return this.departure(step, at, tick, mood)
     if (mood === 'midnight' || mood === 'shutters')

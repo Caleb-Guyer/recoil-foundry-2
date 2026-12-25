@@ -22,6 +22,7 @@ export function battle(c, a, skyLayers) {
     a.arrival,
     a.reduceMotion,
     a.encounter,
+    a.landscape,
   )
   if (!a.arrival && a.mouse?.active) {
     let { x, y } = a.mouse
