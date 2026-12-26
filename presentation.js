@@ -44,7 +44,7 @@ export function combatDisplay(host = globalThis) {
   let active = false
   let request
   let expiry
-  const choices = new Set(['signal', 'prize', 'splice', 'heirloom', 'draft'])
+  const choices = new Set(['signal', 'prize', 'splice', 'heirloom', 'evolve', 'draft'])
   function cancelExpiry() {
     if (expiry == null) return
     host.clearTimeout(expiry)

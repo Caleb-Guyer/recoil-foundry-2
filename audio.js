@@ -405,6 +405,160 @@ function makeRailBank() {
     ring(0, 0.33, 363, 199, 0.48, 7, 0.021)
     grit(0, 0.08, 440, 5400, 1.05)
   })
+
+  // Bake each evolved report into one short voice. Keep these last so
+  // the seeded noise layers of the original bank stay sample-identical.
+  // Rivet. Revolver latch, cycling rotor and a relay switching over.
+  sample('shot:quickdraw', 0.29, () => {
+    clack(0, 1340, 0.75)
+    boom(0.006, 1, 0.24)
+    ring(0.045, 0.19, 1560, 505, 0.29, 4, 0.055)
+    steel(0.105, 1520, 0.15, 0.16)
+  })
+  sample('shot:redshift', 0.14, () => {
+    boom(0, 0.86, 0.14)
+    grit(0.003, 0.09, 530, 5500, 1.45)
+    for (let i = 0; i < 3; i++) clack(i * 0.028, 465 + i * 215, 0.54 - i * 0.12)
+  })
+  sample('shot:relay', 0.21, () => {
+    clack(0, 746, 0.54)
+    ring(0.003, 0.099, 1350, 150, 0.74, 4, 0.017)
+    boom(0.003, 0.79, 0.19)
+    ring(0.063, 0.128, 267, 1173, 0.33, 5, 0.032)
+  })
+
+  // Scatter. A collapsing pressure wave, a jet and a double concussion.
+  sample('shot:supernova', 0.37, () => {
+    grit(0, 0.21, 180, 4800, 1.59, 3, 0.065)
+    ring(0, 0.16, 118, 1250, 0.53, 3, 0.092)
+    boom(0.043, 1.4, 0.32)
+    ring(0.066, 0.24, 1510, 62, 0.55, 4, 0.025)
+  })
+  sample('shot:dragon', 0.36, () => {
+    clack(0, 278, 0.44)
+    boom(0, 0.97, 0.31)
+    grit(0.005, 0.34, 89, 1320, 3.2, 2.9, 0.032)
+    grit(0.013, 0.29, 650, 6070, 1.32, 3.6, 0.032)
+  })
+  sample('shot:aftershock', 0.41, () => {
+    boom(0, 1.25, 0.29)
+    steel(0.011, 213, 0.32, 0.28)
+    boom(0.091, 0.79, 0.31)
+    clack(0.097, 424, 0.52)
+  })
+
+  // Rail. Deflections, a live wire and a falling shower of needles.
+  sample('shot:bankrobber', 0.35, () => {
+    ring(0, 0.11, 2198, 134, 0.64, 4, 0.016)
+    boom(0.006, 1.21, 0.33)
+    for (let i = 0; i < 3; i++) steel(0.019 + 0.062 * i, 814 + 435 * i, 0.27 - i * 0.06, 0.2)
+  })
+  sample('shot:stormloom', 0.33, () => {
+    ring(0, 0.22, 173, 1670, 0.48, 4, 0.052)
+    boom(0.011, 1.16, 0.31)
+    for (const t of [0.013, 0.029, 0.038, 0.086, 0.112, 0.123]) grit(t, 0.021, 1440, 7800, 1.5)
+  })
+  sample('shot:railrain', 0.38, () => {
+    clack(0, 1160, 0.58)
+    boom(0.004, 1.19, 0.36)
+    for (let i = 0; i < 4; i++)
+      ring(0.025 + 0.03 * i, 0.19, 2100 - 286 * i, 197, 0.34 - i * 0.049, 4, 0.053)
+  })
+
+  // Saw. Spin-up, snagging teeth and crossing blades.
+  sample('shot:tetherwheel', 0.25, () => {
+    boom(0, 0.74, 0.22)
+    for (const r of [1, 1.051, 2.09]) ring(0, 0.23, 153 * r, 721 * r, 0.32, 4, 0.076)
+    grit(0, 0.2, 991, 5120, 0.91)
+  })
+  sample('shot:hitchhiker', 0.21, () => {
+    boom(0, 0.87, 0.195)
+    for (let i = 0; i < 5; i++) clack(i * i * 0.007, 997 - 155 * i, 0.57 - i * 0.072)
+  })
+  sample('shot:scissorlift', 0.23, () => {
+    boom(0, 0.77, 0.22)
+    ring(0, 0.15, 1463, 252, 0.39, 4, 0.067)
+    ring(0, 0.15, 291, 1500, 0.36, 4, 0.067)
+    clack(0.054, 1540, 0.53)
+  })
+
+  // Hornet. Detuned wings, a cable snapping taut and a dive whistle.
+  sample('shot:swarmhalo', 0.16, () => {
+    clack(0, 871, 0.44)
+    boom(0, 0.71, 0.153)
+    for (const f of [571, 608, 1171]) ring(0.003, 0.15, f * 1.72, f, 0.24, 4, 0.034)
+  })
+  sample('shot:ripcord', 0.18, () => {
+    grit(0, 0.095, 1410, 7100, 1.03)
+    ring(0, 0.091, 172, 1370, 0.62, 3, 0.027)
+    clack(0.022, 353, 0.49)
+    boom(0.018, 0.77, 0.154)
+  })
+  sample('shot:airraid', 0.21, () => {
+    boom(0, 0.88, 0.18)
+    grit(0, 0.13, 333, 3300, 1.32)
+    ring(0.012, 0.19, 1437, 330, 0.39, 3, 0.098)
+  })
+
+  // Furnace. Skipping shells, ringing shards and a blasting plunger.
+  sample('shot:sunskip', 0.39, () => {
+    boom(0, 1.18, 0.38)
+    for (const t of [0, 0.113, 0.184]) {
+      ring(t, 0.15, 683, 139, 0.54 - t, 4, 0.026)
+      grit(t, 0.09, 771, 5260, 1.29 - t * 3)
+    }
+  })
+  sample('shot:glasshouse', 0.4, () => {
+    boom(0, 1.16, 0.38)
+    grit(0.003, 0.19, 1340, 7210, 1.48)
+    for (const f of [966, 1510, 2257]) steel(0.008 + white() * 0.007, f, 0.19, 0.37)
+  })
+  sample('shot:demolition', 0.4, () => {
+    clack(0, 254, 0.86)
+    boom(0.019, 1.44, 0.38)
+    ring(0.026, 0.314, 164, 48, 0.73)
+    grit(0.062, 0.25, 1750, 8120, 1.01, 2.9)
+  })
+
+  // Maul. A chain pulled free, piston strokes and a hammered anvil.
+  sample('shot:chainbreaker', 0.39, () => {
+    boom(0, 1.22, 0.35)
+    for (let i = 0; i < 5; i++) {
+      clack(0.04 * i, 355 + white() * 146, 0.55 - i * 0.084)
+      steel(0.04 * i, 972 + white() * 282, 0.22 - i * 0.03, 0.19)
+    }
+  })
+  sample('shot:stampede', 0.37, () => {
+    for (const t of [0, 0.046, 0.124]) {
+      boom(t, 1.12 - 4 * t, 0.23)
+      clack(t, 288 - 570 * t, 0.49 - t)
+    }
+  })
+  sample('shot:skyforge', 0.43, () => {
+    boom(0, 1.14, 0.36)
+    steel(0, 511, 0.58, 0.42)
+    steel(0.012, 1436, 0.19, 0.38)
+    ring(0.017, 0.18, 143, 943, 0.39, 4, 0.039)
+  })
+
+  // Twin. Opposing bolts, a coin flick and an accelerating rotary.
+  sample('shot:pincer', 0.2, () => {
+    boom(0, 0.82, 0.2)
+    clack(0, 1138, 0.66)
+    clack(0.037, 558, 0.52)
+    ring(0.037, 0.122, 567, 98, 0.52, 4, 0.014)
+  })
+  sample('shot:bankheist', 0.25, () => {
+    boom(0, 0.93, 0.23)
+    clack(0, 671, 0.42)
+    steel(0.025, 1789, 0.24, 0.22)
+    steel(0.069, 1674, 0.18, 0.16)
+  })
+  sample('shot:hotstreak', 0.171, () => {
+    boom(0, 0.79, 0.17)
+    ring(0, 0.157, 128, 685, 0.53, 4, 0.057)
+    for (const t of [0, 0.044, 0.066, 0.077]) grit(t, 0.061, 650, 4400, 1.27 - t * 6)
+  })
   return { bank, rate }
 }
 
@@ -773,9 +927,27 @@ export class Soundtrack {
       return
     }
     const now = this.ctx.currentTime
-    const gap = now - (this.last[name] ?? -10)
-    if (gap < (railGaps[name] || 0.025)) return
-    this.last[name] = now
+    // Only gun cues carry a path ID in place of the chain count. Keep
+    // the original family for mix decisions and unknown ID fallback.
+    const gun = name === 'shoot' || name === 'scatter' || name === 'rail'
+    const patch = gun && typeof chain === 'string' ? 'shot:' + chain : ''
+    const key = this.bank[patch] ? patch : name
+    const gap = now - (this.last[key] ?? -10)
+    // Let both pilots' distinct mechanisms through, even on one frame.
+    // Coalesce echoes, cap two rapid-fire paths at 40 voices/sec total
+    // and leave headroom for warnings over simultaneous attacks.
+    const spacing = key === name ? railGaps[name] || 0.025 : name === 'shoot' ? 0.05 : 0.085
+    if (gap < spacing) return
+    this.last[key] = now
+    const paired =
+      gun &&
+      this.lastGun !== key &&
+      now - (this.lastGunAt ?? -10) < 0.036 &&
+      (key !== name || this.lastGun?.startsWith('shot:'))
+    if (gun) {
+      this.lastGun = key
+      this.lastGunAt = now
+    }
     let pitch = name === 'ratchet' ? speed : 1
     if (name === 'chain') {
       const notes = [0, 3, 5, 7, 10, 12, 15, 17, 19]
@@ -792,16 +964,12 @@ export class Soundtrack {
     // Keep the first shot at full strength. Only repeated weapon sounds
     // make room for the theme, never enemy warnings, kicks or impacts.
     const line = landscapeScores[this.mood]
-    const repeating =
-      gap < 0.65 &&
-      this.music &&
-      (bossScores[this.mood] || line) &&
-      (name === 'scatter' || name === 'shoot' || name === 'rail')
+    const repeating = gun && gap < 0.65 && this.music && (bossScores[this.mood] || line)
     this.voice(
-      name,
+      key,
       this.effects,
       now,
-      volume * (repeating ? (line ? 0.46 : 0.7) : 1),
+      volume * (repeating ? (line ? 0.46 : 0.7) : 1) * (paired ? 0.68 : 1),
       pitch,
       (Number(x) || 0) * 0.68,
       repeating && line ? (name === 'shoot' ? 0.17 : 0.26) : undefined,

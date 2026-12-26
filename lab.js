@@ -10,6 +10,7 @@ import { drawGuardian } from './guardian-art.js'
 import { still } from './world.js'
 import { medalFace, medalArt } from './stops.js'
 import { simpleRide } from './onboarding.js'
+import { pathFor } from './gun-paths.js'
 
 function crop(c, x, y, w, h, scene) {
   c.drawImage(still(scene, 'sample'), 0, 0, w, h, x, y, w, h)
@@ -180,7 +181,8 @@ export function spliceScreen(c, a) {
     }
     const growth = !n && nextEvolution(g, starters[k]) >= 0
     const duo = !n && !g.cargo?.[starters[k]] && linkFor(g, starters[k])
-    const note = growth
+    const weapon = !n && pathFor(p)?.gene === k
+    const note = weapon ? 'Gun combo' : growth
       ? 'Evolve'
       : duo
         ? 'Link'

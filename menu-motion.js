@@ -26,6 +26,8 @@ function page(a) {
       return 2 * a.mutantPilot + Number(!!a.mixPage)
     case 'splice':
       return Number(!!a.mixPage)
+    case 'evolve':
+      return a.g.players.filter(p => p.evolution).length
     case 'journal':
       return a.freightPage || 0
     default:

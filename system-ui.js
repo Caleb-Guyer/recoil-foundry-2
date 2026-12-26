@@ -47,6 +47,7 @@ import { phaseName } from './finale.js'
 import { difficulties, highestUnlocked, rulesFor } from './difficulty.js'
 import { at, machine, cog } from './view.js'
 import { drawHero } from './actors.js'
+import { pathFor } from './gun-paths.js'
 import { drawCore, cores } from './cores.js'
 import { drawBoss } from './boss.js'
 import { drawLantern } from './lantern.js'
@@ -374,7 +375,7 @@ function pilot(c, a, p, y, height, t, intro) {
   c.restore()
   // Both sizes need room for 18 pixels of scarf and 25 of spinning flywheel.
   at(c, 208, center, 2, () =>
-    drawHero(c, { id: p.id, look: p.look, gun: p.gun, vx: 0, ground: true, angle: -0.21 }, t),
+    drawHero(c, { id: p.id, look: p.look, gun: p.gun, evolution: p.evolution, vx: 0, ground: true, angle: -0.21 }, t),
   )
   for (let i = 0; i < height; i++) {
     const x = 271 - Math.floor(i / 5)
@@ -383,7 +384,9 @@ function pilot(c, a, p, y, height, t, intro) {
   }
   r(c, 279, y + 8, 20, 13, tint)
   text(c, 'P' + (p.id + 1), 284, y + 11, ink)
-  type(c, guns[p.gun][0], 306, y + 9)
+  const path = pathFor(p)
+  if (path) text(c, path.name, 306, y + 11, path.color)
+  else type(c, guns[p.gun][0], 306, y + 9)
   text(c, cores[p.core][0], 494, y + (p.second ? 6 : 11), tint, 1, 'right')
   if (p.second) text(c, '+ ' + cores[p.second][0], 494, y + 18, tint, 1, 'right')
   bound(a, null, 166, y, 346, height, key)
@@ -542,8 +545,8 @@ export function pauseMenu(c, a) {
   }
   footer(c, a, [
     ['Enter', 'Select'],
-    ...(!intro || g.heirlooms?.length || g.players.some((p) => carried(p).length)
-      ? [['KeyQ', 'Mutations', mint]]
+    ...(!intro || g.heirlooms?.length || g.players.some((p) => pathFor(p) || carried(p).length)
+      ? [['KeyQ', g.players.some(pathFor) ? 'Pilot build' : 'Mutations', mint]]
       : []),
     ['KeyB', 'Parts book'],
     ['KeyR', 'Journal'],
@@ -563,10 +566,10 @@ export function confirmQuit(c, a) {
   world(c, g.scene, g.cam, g.clock, true)
   drawDeck(c, g.cam, g.clock, g.scene)
   r(c, 0, 0, 512, 288, 'rgba(18,19,39,.38)')
-  const { id, gun, look } = g.players[0]
+  const { id, gun, look, evolution } = g.players[0]
   const angle = Math.PI - portraitAngle(gun)
   at(c, 396, 204, 4, () =>
-    drawHero(c, { id, look, gun, vx: 0, ground: true, angle }, titleTime(a)),
+    drawHero(c, { id, look, gun, evolution, vx: 0, ground: true, angle }, titleTime(a)),
   )
   rail(c, 272, 260)
   heading(c, 'Paused', scenes[g.scene] + '  /  ' + jobs[g.job][0])
@@ -731,6 +734,7 @@ export function end(c, a) {
           id: p.id,
           look: p.look,
           gun: p.gun,
+          evolution: p.evolution,
           vx: 0,
           ground: true,
           angle: portraitAngle(p.gun, win),

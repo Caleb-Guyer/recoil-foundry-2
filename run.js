@@ -41,6 +41,7 @@ import { midbosses, pull } from './catalog.js'
 import { trophies, trophyHooks } from './trophies.js'
 import { coreHooks, cores } from './cores.js'
 import { weaponHooks } from './weaponry.js'
+import { pathHooks } from './gun-paths.js'
 import { relicHooks } from './relics.js'
 import { total, coreKeys, hasCore, ranks, rank, training, specialties, success } from './catalog.js'
 import { setupTrack } from './track.js'
@@ -788,7 +789,7 @@ export function stage(g, card) {
     p.dogY = p.y - 23
   }
   if (bosses.includes(job)) readyCrew(g)
-  for (const system of [signalHooks, spoilsHooks, coreHooks, weaponHooks, relicHooks, trophyHooks])
+  for (const system of [signalHooks, spoilsHooks, coreHooks, weaponHooks, relicHooks, trophyHooks, pathHooks])
     system.stage?.(g)
   sound(g, arena ? 'boss' : g.level === 1 ? 'start' : 'whistle')
   const tile = (x, y, w, i) => g.tiles.push({ x, y, w, style: i % 4 })

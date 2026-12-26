@@ -43,6 +43,7 @@ import { danger } from './raids.js'
 import { trophyHooks } from './trophies.js'
 import { coreHooks } from './cores.js'
 import { weaponHooks } from './weaponry.js'
+import { pathHooks } from './gun-paths.js'
 import { relicHooks } from './relics.js'
 import { tickTrack } from './track.js'
 import { clamp, mint, red, gold, cream } from './ink.js'
@@ -404,6 +405,7 @@ export const api = {
     g.spent = (g.spent || 0) + 1
     contrabandHooks.parry(g, p, api)
     contrabandHooks.kick(g, p, null, api)
+    pathHooks.kick(g, p, null, api)
   },
   mend,
   hurt,
@@ -444,6 +446,7 @@ const systems = [
   oddityHooks,
   worldHooks,
   contrabandHooks,
+  pathHooks,
 ]
 const attack = { hurt, shot: hostile, warn: strike, damage, addFoe, impact, sound, pop, burst }
 function round(g, p, x, y, a, s, d, kind = 'spark', etc = {}) {
@@ -471,7 +474,7 @@ function round(g, p, x, y, a, s, d, kind = 'spark', etc = {}) {
   if (bullet.main) for (const kit of systems) kit.shot?.(g, p, bullet, api)
   return bullet
 }
-function shoot(g, p, a, echo = false, fan = p.shots % 3 === 2, volley = {}, auto = false) {
+export function shoot(g, p, a, echo = false, fan = p.shots % 3 === 2, volley = {}, auto = false) {
   let m = g.m,
     [, , cd, k, base, n, v, spread] = guns[p.gun],
     air = !p.ground
@@ -568,6 +571,7 @@ function shoot(g, p, a, echo = false, fan = p.shots % 3 === 2, volley = {}, auto
         ? 'rail'
         : 'shoot',
     p.x,
+    p.evolution || 1,
   )
   impact(g, k > 200 ? 2 : 0.9)
   return air && kick > 0 && sin(a) >= 0.8
@@ -825,6 +829,7 @@ export function move(g, p, u) {
     mutateKick(g, p, e, api)
     contrabandHooks.kick(g, p, e, api)
     heirloomHooks.kick(g, p, api)
+    pathHooks.kick(g, p, e, api)
   }
   const autonomous =
     hasMutation(p, 'arsenal') &&
@@ -1014,7 +1019,7 @@ function shotSteps(vx, vy) {
   if (v2 > 1 && v2 < (stepSpeed - 1) ** 2) return 1
   return Math.ceil(hypot(vx, vy) / stepSpeed)
 }
-function projectiles(g) {
+export function projectiles(g) {
   // A scrolling leg can hold dozens of machines many screens away.
   // The camera stays fixed for this projectile pass. Keep live eligibility
   // checks, and use the live roster in arenas where hits can add targets.
@@ -1043,6 +1048,7 @@ function projectiles(g) {
       if (bells) sidingHooks.travel(g, b, api)
       if (reverse) signalHooks.travel(g, b, api)
       weaponHooks.travel(g, b, api)
+      if (b.p.evolution) pathHooks.travel(g, b, api)
       if (sight) relicHooks.travel(g, b, api)
       if (b.pinball) worldHooks.travel(g, b, api)
     }

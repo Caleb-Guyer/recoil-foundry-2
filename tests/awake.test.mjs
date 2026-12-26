@@ -130,7 +130,7 @@ test('unsupported, denied or revoked requests do not break play or cause a reque
   assert.doesNotThrow(() => combatDisplay(host)('play'))
 })
 
-test('keep the same request across all five kinds of reward, including a pending grant', async () => {
+test('keep the same request across all kinds of reward, including a pending grant', async () => {
   const { host, grant, pending } = mock()
   const update = combatDisplay(host)
   update('draft', true)
@@ -138,7 +138,7 @@ test('keep the same request across all five kinds of reward, including a pending
   update('play')
   update('signal')
   const lease = await grant(0)
-  for (const screen of ['signal', 'heirloom', 'splice', 'prize', 'draft']) {
+  for (const screen of ['signal', 'heirloom', 'splice', 'evolve', 'prize', 'draft']) {
     update(screen, true)
     const next = [...host.timers.keys()]
     assert.equal(next.length, 1)

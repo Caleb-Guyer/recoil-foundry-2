@@ -1,4 +1,7 @@
-import { rect as r, line, cream, mint, gold, dark, text, R } from './ink.js'
+import { at, rect as r, line, cream, mint, gold, dark, text, R } from './ink.js'
+import { pathFor } from './gun-paths.js'
+import { drawWeapon } from './actors.js'
+import { finishId } from './looks.js'
 import { blade, bound, footer, ink, panel, rule, sun, fog, type } from './panels.js'
 import {
   mutations,
@@ -429,6 +432,32 @@ export function notebook(c, p, id, offer = false) {
     text(c, desc, 260, y + 12, ready ? cream : fog)
   }
 }
+export function comboNotes(c, g, p, path, t) {
+  text(c, 'Combos', 244, 165, path.color)
+  r(c, 288, 168, 206, 1, rule)
+  const { gene, cargo } = path
+  for (let i = 0; i < 2; i++) {
+    const y = 179 + i * 37
+    const active = i ? !!g.cargo?.[cargo] : hasMutation(p, gene)
+    const name = i ? freightItems[cargo][0] : mutations[gene][0]
+    if (i) freightIcon(c, cargo, 260, y + 15)
+    else mutantArt(c, gene, 260, y + 15, t)
+    text(c, name, 282, y + 4, active ? mint : cream)
+    if (active) text(c, 'Active', 494, y + 4, mint, 1, 'right')
+    text(c, path.combo[i], 282, y + 17, fog)
+  }
+}
+
+function weaponNotes(c, g, p, path, t) {
+  const offset = { twin: 0, maul: -11, saw: -11, rail: -10 }
+  at(c, 368, 85, 4, () => {
+    c.translate(offset[p.gun] ?? -9, 0)
+    drawWeapon(c, p.gun, t, 0, false, finishId(p.look, 'weapon'), path)
+  })
+  text(c, path.desc, 367, 136, cream, 1, 'center')
+  comboNotes(c, g, p, path, t)
+}
+
 export function mutantMenu(c, a) {
   const pilot = a.mutantPilot
   const ids = mutationKeys
@@ -438,6 +467,7 @@ export function mutantMenu(c, a) {
   const t = a.opts.calm ? 0 : a.t
   const inspect = a.inspectMutation
   const p = inspect ? a.g.players[pilot] : null
+  const path = pathFor(p)
   const hasSet = inspect && carried(p).length > 0
   r(c, 0, 0, 512, 288, ink)
   r(c, 0, 37, 512, 1, rule)
@@ -446,7 +476,7 @@ export function mutantMenu(c, a) {
     r(c, 18, 12, 21, 14, pilot ? sun : mint)
     text(c, 'P' + (pilot + 1), 23, 16, ink)
   }
-  type(c, 'Mutations', a.two ? 48 : 18, 13)
+  type(c, path ? 'Pilot build' : 'Mutations', a.two ? 48 : 18, 13)
   if (inspect) {
     text(c, 'Carried   ' + carried(p).length + ' / 6', 238, 15, cream)
     text(
@@ -466,19 +496,24 @@ export function mutantMenu(c, a) {
     const y = 40 + i * 30,
       hot = i === a.cursor
     if (hot) blade(c, 10, y, 216, 29)
-    mutantArt(c, key, 32, y + 14, 0)
+    if (!i && path)
+      at(c, p.gun === 'twin' ? 32 : 22, y + 14, 1, () =>
+        drawWeapon(c, p.gun, t, 0, false, finishId(p.look, 'weapon'), path))
+    else mutantArt(c, key, 32, y + 14, 0)
     const n = inspect && i ? mutationRank(p, key) : 0
     type(
       c,
-      mutations[key][0],
+      !i && path ? path.name : mutations[key][0],
       53,
       y + 9,
-      hot ? ink : n || (!inspect && key === fitted) || (inspect && !i && !hasSet) ? mint : cream,
+      hot ? ink : !i && path ? path.color :
+        n || (!inspect && key === fitted) || (inspect && !i && !hasSet) ? mint : cream,
     )
     for (let j = 0; j < n; j++) r(c, 53 + 9 * j, y + 23, 7, 2, hot ? ink : mint)
     bound(a, i, 10, y, 216, 30)
   }
-  if (a.mixPage && id !== 'plain') notebook(c, p, id)
+  if (path && id === 'plain') weaponNotes(c, a.g, p, path, t)
+  else if (a.mixPage && id !== 'plain') notebook(c, p, id)
   else {
     showcase(c, id, t)
     if (!inspect) bound(a, null, 232, 38, 280, 102, 'Enter')
@@ -499,7 +534,7 @@ export function mutantMenu(c, a) {
     if (mastery[id]) text(c, mastery[id], 238, 248, sun)
   }
   footer(c, a, [
-    ['vertical', 'Mutation'],
+    ['vertical', path ? 'Browse' : 'Mutation'],
     ...(inspect
       ? [
           ...(id === 'plain' ? [] : [['KeyB', a.mixPage ? 'Info' : 'Ranks + mixes']]),

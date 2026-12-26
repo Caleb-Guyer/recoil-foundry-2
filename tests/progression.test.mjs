@@ -122,6 +122,10 @@ test('Express keeps ten legs and two one-time salvage choices, separate time and
   let n = 0
   for (let i = 1; i <= 10; i++) {
     clear(a)
+    if (a.screen === 'evolve') {
+      act(a, 'Enter')
+      a.age = 0.41
+    }
     if (a.screen === 'signal') {
       act(a, 'Enter', 2)
       a.age = 0.41

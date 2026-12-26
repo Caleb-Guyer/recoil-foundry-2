@@ -1,5 +1,6 @@
 import { hasMutation, pods, reflection, ventPoint } from './mutations.js'
 import { drawWeapon } from './actors.js'
+import { pathFor } from './gun-paths.js'
 import { accent } from './signature-fx.js'
 import { finishId } from './looks.js'
 import { fieldOffset, seat, ink, rule } from './combat-ui.js'
@@ -26,7 +27,7 @@ function clearance(g, x, y) {
 
 // Small profiles still have the muzzle at the end of the gun. They
 // crossfade with the main sprite instead of flickering between two sizes.
-function profile(c, p, kick, t) {
+function profile(c, p, kick, t, path) {
   const gun = p.gun
   const x = -kick
   const end = gun === 'rail' ? 20 : 17
@@ -54,11 +55,13 @@ function profile(c, p, kick, t) {
     r(c, x + 13, -1, 2, 3, tone)
   }
   // In a dense volley the muzzle keeps its enamel on the narrow profile.
+  if (path) r(c, x + 5, 0, 4, 1, path.color)
   r(c, x + end - 2, 0, 2, 1, accent(finishId(p.look, 'weapon')) || cream)
 }
 
 function arsenal(c, g, p, t, pressure) {
   const z = hasMutation(p, 'echo') && reflection(g, p)
+  const path = pathFor(p)
   const alpha = c.globalAlpha
   const kick = R((p.fireAnim || 0) * 3)
   const tone = seat(p)
@@ -85,11 +88,11 @@ function arsenal(c, g, p, t, pressure) {
     c.rotate(Math.atan2(dy, d * dx))
     if (fade < 0.96) {
       c.globalAlpha = alpha * space * (1 - fade)
-      drawWeapon(c, p.gun, t, kick, false, finishId(p.look, 'weapon'))
+      drawWeapon(c, p.gun, t, kick, false, finishId(p.look, 'weapon'), path)
     }
     if (fade > 0.04) {
       c.globalAlpha = alpha * fade * (0.22 + 0.55 * space)
-      profile(c, p, kick, t)
+      profile(c, p, kick, t, path)
     }
     c.restore()
     c.globalAlpha = alpha * (1 - 0.72 * (1 - space)) * (1 - pressure * 0.32)

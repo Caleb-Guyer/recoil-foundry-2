@@ -2,6 +2,7 @@ import { bossFight, readyCrew, fightTotals, reconcileAttempt } from './boss-chec
 import { difficulties, validDifficulty, clearCount, highestUnlocked, rulesFor, loopRank } from './difficulty.js'
 import { newcomer, atDeparture } from './onboarding.js'
 import { takeSpecimen } from './specimens.js'
+import { gunPaths, nextSmith, evolveGun, pathFor } from './gun-paths.js'
 import { heirlooms } from './heirlooms.js'
 import { mutationKeys, mutations, carried } from './mutations.js'
 import { sidingOffer, visitedSidings } from './sidings.js'
@@ -143,6 +144,7 @@ function nextStop(g) {
   if (g.mode !== 'draft') return g.mode
   if (g.chest) return 'heirloom'
   if (g.splices?.length) return 'splice'
+  if (nextSmith(g)) return 'evolve'
   return g.signal ? 'signal' : g.prize ? 'prize' : 'draft'
 }
 function restore(a) {
@@ -405,6 +407,8 @@ export function choices(a) {
       return g.heirlooms.map((id) => heirlooms[id][0])
     case 'splice':
       return g.splices[0].options.map((id) => mutations[id][0])
+    case 'evolve':
+      return gunPaths[nextSmith(g).gun].map(path => path.name)
     case 'prize':
       return a.g.prize.map((k) => mods[k][0])
     case 'book':
@@ -417,8 +421,12 @@ export function choices(a) {
           : a.tab === 1
             ? gunList
             : ['Back']
-    case 'mutant':
-      return Object.values(mutations).map((row) => row[0])
+    case 'mutant': {
+      const rows = Object.values(mutations).map((row) => row[0])
+      const path = a.inspectMutation && pathFor(g.players[a.mutantPilot])
+      if (path) rows[0] = path.name
+      return rows
+    }
     case 'core':
       return coreKeys.map((k) => cores[k][0])
     case 'difficulty':
@@ -689,12 +697,24 @@ export function act(a, key, index) {
     if (a.inspectMutation) a.mutations = g.players.map((p) => carried(p)[0] || 'plain')
     const second = a.rule === 3 && a.seconds?.length < a.cores?.length
     a.mutantPilot = a.inspectMutation ? Number(key === 'pilot2') : a.cores.length - Number(second)
-    open(a, 'mutant', Math.max(0, mutationKeys.indexOf(a.mutations[a.mutantPilot])))
+    const gear = a.inspectMutation && pathFor(g.players[a.mutantPilot])
+    open(a, 'mutant', gear ? 0 : Math.max(0, mutationKeys.indexOf(a.mutations[a.mutantPilot])))
     if (key === 'heirlooms') {
       a.inspectRow = a.cursor
       open(a, 'vaultbook')
     }
     click(a)
+    return
+  }
+  if (s === 'evolve') {
+    if (sideways) {
+      a.cursor = (k + sideways + n) % n
+      click(a)
+    } else if (ok && a.age >= 0.18 && evolveGun(g, k)) {
+      checkpoint(a)
+      click(a, 'pickup')
+      open(a, nextStop(g))
+    }
     return
   }
   if (s === 'splice' && (key === 'KeyB' || (back && a.mixPage))) {
@@ -738,7 +758,8 @@ export function act(a, key, index) {
     }
     if (a.inspectMutation && a.two && key === 'KeyQ') {
       a.mutantPilot = 1 - a.mutantPilot
-      a.cursor = Math.max(0, mutationKeys.indexOf(a.mutations[a.mutantPilot]))
+      a.cursor = pathFor(g.players[a.mutantPilot])
+        ? 0 : Math.max(0, mutationKeys.indexOf(a.mutations[a.mutantPilot]))
     } else if (back || ok) {
       if (ok && !a.inspectMutation) a.mutations[a.mutantPilot] = mutationKeys[k]
       open(a, ...a.fromMutation)

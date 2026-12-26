@@ -1,5 +1,6 @@
 import { spliceScreen, heirloomScreen } from './lab.js'
 import { difficultyScreen } from './difficulty-screen.js'
+import { evolutionScreen } from './evolution-screen.js'
 import { mutantMenu } from './mutant-art.js'
 import { rect as r, cream, dark } from './ink.js'
 import { battle } from './battle.js'
@@ -44,6 +45,9 @@ export function render(c, a) {
       break
     case 'splice':
       spliceScreen(c, a)
+      break
+    case 'evolve':
+      evolutionScreen(c, a)
       break
     case 'heirloom':
     case 'vaultbook':

@@ -62,6 +62,7 @@ import { trophyHooks } from './trophies.js'
 import { recovery, validMark, mortarRadius } from './sim.js'
 import { cores, coreHooks } from './cores.js'
 import { weaponHooks } from './weaponry.js'
+import { pathHooks } from './gun-paths.js'
 import { relicHooks } from './relics.js'
 import { contracts, success, total } from './catalog.js'
 import { drawPup } from './pup.js'
@@ -736,7 +737,7 @@ function feedback(c, g, tags, left, top, load, boss, prompts) {
   }
 }
 
-function fx(c, f, g, load = 0, sparks = f.n) {
+export function fx(c, f, g, load = 0, sparks = f.n) {
   const { x, y, x2, y2, col, n } = f,
     u = 1 - f.life / f.dur
   if (f.type === 'ring') return drawRipple(c, f, R(n * (1 - (1 - u) ** 3)), u < 0.36 ? 2 : 1)
@@ -955,6 +956,7 @@ export function playfield(
   if (g.siding && !g.guardian) drawGuardianApproach(c, g, t)
   if (!g.guardian) drawSidings(c, g)
   drawIncident(c, g, t, prompts)
+  pathHooks.draw(c, g, load)
   for (const sys of [spoilsHooks, signalHooks, trophyHooks, weaponHooks, relicHooks, coreHooks])
     sys.draw?.(c, g, t)
   if (g.job === 'tower' && g.post) {

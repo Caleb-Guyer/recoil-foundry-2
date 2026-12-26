@@ -381,6 +381,7 @@ function playSounds(speed) {
                     'journal',
                     'book',
                     'heirloom',
+                    'evolve',
                     'splice',
                     'vaultbook',
                   ].includes(a.screen)

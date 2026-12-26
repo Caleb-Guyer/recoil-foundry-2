@@ -91,6 +91,7 @@ test('On Hard a lost Express midboss can retry the actual departure in isolation
   const { a, store } = boot(t)
   while (a.g.level < 4) {
     finish(a)
+    while (a.screen === 'evolve') press(a)
     if (a.screen === 'signal') press(a)
     press(a)
   }

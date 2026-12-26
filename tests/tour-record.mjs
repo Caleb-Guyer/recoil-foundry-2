@@ -24,6 +24,7 @@ export function recordTour({
   loop = false,
   seed = 3717316,
   guns = ['twin', 'rail'],
+  paths = [0, 1],
   options = { cores: ['cr_echo', 'cr_turret'], rivalArmor: true },
   ticket,
 } = {}) {
@@ -78,7 +79,8 @@ export function recordTour({
       continue
     }
     if (g.mode !== 'draft') break
-    while (a.screen === 'splice') select(0)
+    while (a.screen === 'splice' || a.screen === 'heirloom') select(0)
+    for (let seat = 0; seat < g.players.length && a.screen === 'evolve'; seat++) select(paths[seat] ?? 0)
     // On the return trip keep the two existing world rules, prioritize
     // legendary picks and avoid raids when there's a clean ticket.
     if (g.loop && g.signal?.id === 'current') select(2)

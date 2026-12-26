@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { model, act, tick, choices } from '../session.js'
 import { render } from '../ui.js'
+import { start } from '../run.js'
+import { gunPaths } from '../gun-paths.js'
 import { mods, coreKeys, guns } from '../catalog.js'
 import { signal, stories } from '../signals.js'
 import { raids } from '../raids.js'
@@ -54,6 +56,7 @@ for (const pad of [false, true]) {
     assert.equal(a.screen, 'play')
     a.g.finish = 0.001
     tick(a)
+    while (a.screen === 'evolve') press(0)
     if (a.screen === 'signal') press(2)
     a.g.scrap = 0
     screen('draft')
@@ -209,6 +212,41 @@ for (const pad of [false, true]) {
     }
   }
 }
-console.log(
-  drawn + ' layouts passed. Difficulty, weapons, starter, cores, tickets, all parts and signals.',
-)
+// Preview each live path for both pilots. Looking around must never roll
+// the next ticket, alter the train or write the isolated demo to a save.
+for (const [gun, paths] of Object.entries(gunPaths)) {
+  a = model()
+  const g = a.g = start(874, [gun, gun], a.prof, false, false)
+  a.screen = 'evolve'
+  a.two = true
+  Object.assign(g, { level: 3, mode: 'draft', choices: [] })
+  for (const p of g.players) {
+    a.padHints = !!p.id
+    for (const path of paths) {
+      a.cursor = path.slot
+      p.genes = { [path.gene]: 1 }
+      g.cargo = { [path.cargo]: 2 }
+      const before = JSON.stringify(g)
+      for (let f = 0; f < 180; f += 4) {
+        a.t += 4 / 60
+        screen('evolve')
+      }
+      assert.equal(JSON.stringify(g), before)
+    }
+    press(p.id)
+    assert.equal(p.evolution, paths[p.id].id)
+  }
+  g.mode = a.screen = 'play'
+  act(a, 'Escape')
+  const paused = JSON.stringify(g)
+  press('KeyQ')
+  for (const p of g.players) {
+    if (p.id) press('KeyQ')
+    assert.equal(choices(a)[a.cursor], paths[p.id].name)
+    screen('mutant')
+  }
+  act(a, 'Escape')
+  assert.equal(a.screen, 'pause')
+  assert.equal(JSON.stringify(g), paused)
+}
+console.log(drawn + ' layouts passed. Loadouts, all 24 evolutions, parts, tickets and signals.')

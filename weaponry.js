@@ -171,7 +171,7 @@ branch(
   'drop',
   'Dive Cutter',
   'Swing while falling to score a slam.',
-  'Aftershock',
+  'Fault Line',
   'Slams split into traveling ground saws.',
 )
 branch(

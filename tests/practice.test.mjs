@@ -221,6 +221,7 @@ for (const win of [false, true])
       launch(a, 2)
       while (a.g.level < 10) {
         finish(a)
+        while (a.screen === 'evolve') press(a)
         if (a.screen === 'signal') press(a, 'Enter', a.g.signal.id === 'night' && win ? 0 : 1)
         if (a.screen === 'prize') press(a)
         assert.equal(a.screen, 'draft')

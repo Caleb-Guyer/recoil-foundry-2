@@ -142,7 +142,7 @@ test('The departure opens on its own, and pause and ticket exits cannot hold com
   draw(18)
   assert.equal(m.boarding([]), false)
   assert.equal(m.changing, false)
-  for (const stop of ['pause', 'draft', 'signal', 'prize', 'heirloom', 'splice']) {
+  for (const stop of ['pause', 'draft', 'signal', 'prize', 'heirloom', 'splice', 'evolve']) {
     a.screen = stop
     draw()
     a.screen = 'play'

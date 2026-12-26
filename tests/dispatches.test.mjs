@@ -152,6 +152,7 @@ for (const totalLegs of [10, 24])
         g.finish = 0.001
         tick(a)
         if (leg === totalLegs) break
+        while (a.screen === 'evolve') select(a)
         if (a.screen === 'signal') {
           const offer = g.signal
           a = resume()

@@ -22,7 +22,42 @@ Highlight **Pair** on an early ticket to see how it works with a part you alread
 
 On Easy, press X for **Choose gear** if you want to pick your own loadout, try Express or find all the optional pickups from the beginning. Once you clear three legs, reach 90 XP or win a run, Enter goes straight to gear selection. Use **Q** on Easy for **Ride now** on an established career, including when introducing a friend. On a controller, use A to confirm, X for Choose gear and Y for the returning player's Ride now shortcut.
 
-This 52nd desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
+This 53rd desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 24 weapon evolutions, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
+
+## Weapon evolutions
+
+Clear leg 3 on either route. Browse with the arrow keys or D-pad to watch each gun fire, then press **Enter** or **A** to fit it. Each pilot gets one free choice per ride, even if both picked the same gun. You keep your normal upgrades and recoil jump. Your choice survives a boss retry, Continue and looping. A fresh ride lets you pick again. An older save past leg 3 gets its choice at the next upgrade stop.
+
+Each combo works independently. The mutation belongs to that pilot and the freight benefits the whole crew. Find both and the effects stack. Pause and open **Pilot build** with **Q** or **Y** to see which are active. In co-op, press the same button again to switch pilots.
+
+| Gun | Path | How to play | Mutation bonus | Freight bonus |
+| --- | --- | --- | --- | --- |
+| Service | **Quickdraw** | Rest to mark. Fire to hit all. | Mirror Twin · A second shot through each mark | Sun glass · Marks burst into ricochets |
+| Service | **Redshift** | Move fast to spin up a minigun. | Overclock · Heat spins the rotor faster | Sawtooth · Spit saws at high speed |
+| Service | **Relay** | Jump plants a gun. Kick moves it. | Afterlife · Keep two turrets in play | Lamplight · Old turrets explode when moved |
+| Buckshot | **Supernova** | Pellets implode into a vortex. | Black Hole Heart · Trap shots and fire them back | Saturn · Vortices fling homing moons |
+| Buckshot | **Dragon's Breath** | Hold fire to sweep a flame jet. | Overclock · Venting fires a ring of sparks | Hot wick · Flames jump between targets |
+| Buckshot | **Aftershock** | Recoil hits behind. Land to slam. | Scrap King · Blast nails out of the back | Keel · Landing sends out two more waves |
+| Rail spike | **Corner Pocket** | Bank off walls to hunt targets. | Mirror Twin · Your twin shoots across the bank | Sun glass · Banks splinter into extra shots |
+| Rail spike | **Storm Loom** | Tag foes. Release to cut the line. | Black Hole Heart · Link your vortex to the circuit | Tuning fork · Arc to unmarked targets |
+| Rail spike | **Rail Rain** | Air shots call piercing rain. | Living Arsenal · Pods crossfire through the rain | Paper kite · Widen the barrage |
+| Buzz saw | **Tetherwheel** | Hold to steer. Release to hurl. | Mirror Twin · Your twin swings a second saw | Sawtooth · Shed blades on charged throws |
+| Buzz saw | **Hitchhiker** | Lodge saws. Kick to free the pack. | Afterlife · Saws jump to a new host on kill | Wolf tooth · Lodged saws bite harder |
+| Buzz saw | **Scissor Lift** | Jump opens blades. Land to snap. | Overclock · Burn targets between the blades | Keel · Snap shut in a spray of teeth |
+| Hornet | **Hornet Halo** | Fire to orbit bees. Kick to hunt. | Living Arsenal · Orbit six bees with tail guns | Carapace · Bees intercept incoming shots |
+| Hornet | **Ripcord** | Reverse your run to rip out barbs. | Mirror Twin · Your twin tears a second path | Red thread · Extend the cut past each barb |
+| Hornet | **Air Raid** | Fire in air. Land to carpet bomb. | Afterlife · Ghost bombs follow the drop | Skyfall · Bombs split on impact |
+| Furnace | **Sun Skipper** | Aim low to skip blazing shells. | Overclock · Skips throw jets of flame | Keel · Shake the ground on each skip |
+| Furnace | **Glasshouse** | Shoot your crystals to split rays. | Black Hole Heart · Collapse to aim every crystal | Sun glass · Split rays fire ricochets |
+| Furnace | **Demolition** | Wire impacts. Kick to detonate. | Scrap King · Turn armor into shrapnel | Hot wick · Light the entire wire on fire |
+| Flywheel | **Chainbreaker** | Pin a hit. Drag the chain. Let go. | Black Hole Heart · Pin your gravity field in place | Red thread · Fork the snap to a second target |
+| Flywheel | **Stampede** | Wind up on swings. Kick to ram. | Scrap King · Spray nails as you charge | Razor spur · Ram with a pair of flanking saws |
+| Flywheel | **Sky Forge** | Bank hammers. Jump to rain them. | Afterlife · Falling hammers rebound | Silk wing · Hammers hatch seeking moths |
+| Sidewinder | **Pincer** | Rear fire folds behind your prey. | Mirror Twin · Your twin cuts across the trap | Bullseye · Fire sideways from the target |
+| Sidewinder | **Silver Dollar** | Jump tosses coins. Fire to bank. | Scrap King · Toss two coins per jump | Lucky penny · Bank through extra targets |
+| Sidewinder | **Hot Streak** | Hold to spin. Release a nova. | Overclock · Vent to ignite the nova | Bass drum · Add spokes every fourth shot |
+
+Try **Glasshouse** with Black Hole Heart and Sun glass. Leave crystals along the deck, pull a pack into your vortex and release. Every crystal fires through the pack and the splinters bounce back. Or take **Chainbreaker** with the same mutation and a Red thread. Pin the vortex where the hammer lands, run across the deck and let go to snap the chain through a second target.
 
 ## Skins
 

@@ -110,6 +110,7 @@ function ride({ i, crew, legs, tier }) {
     if (outcome !== 'draft') break
     retry = 0
     while (a.screen === 'splice' || a.screen === 'heirloom') pick(0)
+    while (a.screen === 'evolve') pick((seed + g.players.findIndex(p => !p.evolution)) % 3)
     if (a.screen === 'signal') pick(choices(a).length - 1)
     if (a.screen === 'prize') pick((seed + g.level) % 2)
     assert.equal(a.screen, 'draft')

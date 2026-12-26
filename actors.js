@@ -1,6 +1,8 @@
 import { resolveLook } from './looks.js'
 import { trophyFaces, ornaments } from './pilot-regalia.js'
 import { drawMythic } from './mythic-arms.js'
+import { pathFor } from './gun-paths.js'
+import { drawFittings } from './path-art.js'
 import { mythicFaces, mythicInk, pilotTrim } from './mythic-pilots.js'
 import { hasMutation } from './mutations.js'
 import { canStamp, canvas } from './ink.js'
@@ -628,8 +630,12 @@ const flywheel = plate(`
 
 // The grip is (0,0), facing right. The armory can show the same moving parts
 // as the in-game weapons without needing a player or a target.
-export function drawWeapon(c, gun, t, kick = 0, flash = false, hat = 0) {
-  if (hat >= 13 && hat <= 16) return drawMythic(c, gun, t, kick, flash, hat)
+export function drawWeapon(c, gun, t, kick = 0, flash = false, hat = 0, path = null) {
+  if (hat >= 13 && hat <= 16) drawMythic(c, gun, t, kick, flash, hat)
+  else drawStock(c, gun, t, kick, flash)
+  if (path && path.gun === gun) drawFittings(c, path, t, kick, flash)
+}
+function drawStock(c, gun, t, kick, flash) {
   const y = gun === 'forge' ? -5 : gun === 'scatter' || gun === 'swarm' ? -4 : -3
   c.save()
   c.imageSmoothingEnabled = false
@@ -780,7 +786,9 @@ export function drawHero(c, p, t, lit = false, shoulder = 0, helmets = null, pre
   }
   // In a crossing, both visors must read above both weapons. Resolve
   // the helmets together, still below the foreground projectile pass.
+  const path = pathFor(p)
   const high =
+    !!path ||
     up > 0.36 ||
     (p.gun === 'twin' && sin(aim) > 0.28) ||
     (lit && (p.gun === 'saw' || p.gun === 'maul' || p.gun === 'forge'))
@@ -796,7 +804,7 @@ export function drawHero(c, p, t, lit = false, shoulder = 0, helmets = null, pre
   c.save()
   c.translate(grip, 2 + bob)
   c.rotate(barrel)
-  if (!hasMutation(p, 'arsenal')) drawWeapon(c, p.gun, t, shooting, flash, skin.weapon)
+  if (!hasMutation(p, 'arsenal')) drawWeapon(c, p.gun, t, shooting, flash, skin.weapon, path)
   c.restore()
   if (!helmets && high) head()
   skin.hand(c, hand - 3, 1 + bob, flash)

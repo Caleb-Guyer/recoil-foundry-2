@@ -48,6 +48,7 @@ function launch(duo, id, secret, tier = 0) {
   if (secret) a.g.sidingPass = secret
   if (id === 'boss' || id === 'ghost') a.g.level = 23
   clear(a)
+  while (a.screen === 'evolve') click(a, choices(a)[0])
   if (a.screen === 'signal') click(a, 'Pass')
   assert.equal(a.screen, 'draft')
   if (secret) a.g.boardSiding = true

@@ -62,7 +62,7 @@ export const coreParts = {
   cr_halo: part(well, 'Event horizon', 'Caught rounds become orbiting saws.'),
   cr_tide: part(well, 'Tidal drag', 'The vortex follows your movement.'),
   cr_frost: part(well, 'Cold front', 'Chill enemies in the outer ring.'),
-  cr_nova: part(well, 'Supernova', 'Fire captured rounds on collapse.', 'cr_halo'),
+  cr_nova: part(well, 'Stellar Flare', 'Fire captured rounds on collapse.', 'cr_halo'),
   cr_disk: part(well, 'Accretion', 'Hits near the well add saws up to six.', 'cr_halo'),
   cr_boost: part(well, 'Slingshot', 'Jump near the vortex to launch ahead.', 'cr_tide'),
   cr_comet: part(well, 'Comet trail', 'Cold enemies shed shards on death.', 'cr_frost'),
