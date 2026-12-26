@@ -1,7 +1,8 @@
 // Paired weapon trials. Run from the repo with Node. No browser or save access.
 // node tests/path-bench.mjs --out path-results.json --workers 4
-// --suite range | fights | both | pairs    --n 3    --offset 0    --source ..
+// --suite range | fights | both | pairs | twins    --n 3    --offset 0    --source ..
 // pairs runs all 24 P2 builds against every P1 choice and base gun.
+// twins replays the stacked half of pairs with the same 110-second limit.
 // A source directory relative to tests/ permits replaying an earlier build.
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
@@ -22,13 +23,14 @@ const { gunPaths } = await load('gun-paths')
 const { loadCargo } = await load('freight')
 const { mutationIds } = await load('mutations')
 const names = Object.keys(guns)
-const sections = ['range', 'fights', 'pairs']
+const sections = ['range', 'fights', 'pairs', 'twins']
+const pairs = o.suite === 'pairs' || o.suite === 'twins'
 const avg = (rows, fn) => rows.reduce((sum, row) => sum + fn(row), 0) / rows.length
 const sum = (rows, fn) => rows.reduce((n, r) => n + fn(r), 0)
 const round = x => +x.toFixed(2)
 const paths = gun => [null, ...gunPaths[gun]]
 const play = createLegPilot({ teamwork: true, 'read-tells': true, counter: true, split: true,
-  pilot: 'human', adapt: true, react: true, limit: o.suite === 'pairs' ? 110 : 55 })
+  pilot: 'human', adapt: true, react: true, limit: pairs ? 110 : 55 })
 
 // Each block is replayed four times. Even a kit built around one branch is
 // tested with its two siblings and its unmodified gun. A co-op range uses
@@ -125,11 +127,13 @@ function blocks() {
     const seed = 100000 + (296542 + i * 104729) % 900000
     for (const crew of [1, 2]) for (const gun of names) {
       const common = { seed, crew, gun }
-      if (o.suite === 'pairs') {
+      if (pairs) {
         if (crew === 2)
           for (const partner of names) for (const { id: partnerPath } of gunPaths[partner])
-            for (const [level, job, kit] of [[6, 'baron', 'plain'], [18, 'twins', 'stack']])
+            for (const [level, job, kit] of [[6, 'baron', 'plain'], [18, 'twins', 'stack']]) {
+              if (o.suite === 'twins' && job !== 'twins') continue
               rows.push({ ...common, suite: 'pairs', level, job, kit, partner, partnerPath })
+            }
         continue
       }
       if (o.suite !== 'fights')

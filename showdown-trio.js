@@ -138,8 +138,8 @@ function open(g, s, e, a) {
       }
     }
   } else if (s.kind === 'twins') {
-    // The surviving wheel can perform every cut on its own. When
-    // both are in play they alternate, never sandwiching a jump.
+    // Alternate the stompable wheel. Only a later co-op pass can
+    // uncouple the other saw from its rack above the jump.
     const wheels = g.foes.filter((w) => w.kind === 'twins' && w.hp > 0)
     const active = wheels[(s.index + t.turn) % wheels.length]
     t.uid = active.uid
@@ -164,6 +164,7 @@ function open(g, s, e, a) {
       .map((w) => ({ uid: w.uid, x: w.x, y: w.y }))
     t.aux = null
     t.rim = null
+    t.tandem = null
     t.curve = 0
     // Teach the axle first. Higher gears lower cutters from the gantry,
     // even after the second wheel is disabled. Their guides do not track.
@@ -180,8 +181,9 @@ function open(g, s, e, a) {
         const bend = decide(g, s, 'rail bend')
         t.hop = bend < 0.42 ? 0 : high ? -55 : 57
         t.curve = bend > 0.69 ? 1 : 0
-        // The far bumper can crack a wheel's rim. Red spokes show the
-        // exact return angles in advance. Buckling the hub cancels them.
+        if (s.team && !s.early && s.index) couple(g, s, t, pilots, active, bend)
+        // Red spokes show the exact return angles in advance.
+        // Buckling the low hub cancels both bumpers.
         t.rim = {
           x: 512 - t.origin,
           y: t.rail,
@@ -434,6 +436,29 @@ function wheelY(t, x) {
   return t.rail - t.hop * (t.curve ? sin(2 * u) ** 2 : sin(u))
 }
 
+// The upper rack unlocks in response to height or sustained flight. Commit both
+// rails before the windup. A lost brother leaves a spare cutter in his
+// rack, never a second health bar. No steering or loadout checks.
+function couple(g, s, t, pilots, active, bend) {
+  const height = pilots.length > 1 ? min(pilots[0].y, pilots[1].y) : pilots[0].y
+  if (height >= 98 && !pilots.some((p) => intel(g, p)?.air > 0.46)) return
+  const other = g.foes.find((w) => w !== active && w.boss && w.kind === 'twins' && w.hp > 0)
+  // Leave the center open even where both curves turn inward. Clear
+  // the vertical cutters before either horizontal collision goes live.
+  t.rail = 216
+  t.hop = bend < 0.42 ? 0 : 32
+  t.wind = max(t.wind, t.aux.start + 0.54)
+  const x = 512 - t.origin
+  const y = height <= 74 ? 57 : 79
+  const bank = s.index >= 2 && (t.turn === 1 || bend > 0.59 || s.index >= 4)
+  t.tandem = { uid: other?.uid, x, y, rail: y, bend: y === 57 ? 6 : -21, bank }
+}
+
+function upperY(t, x) {
+  const b = t.tandem
+  return b.rail + b.bend * sin(PI * unit((x - 30) / 452))
+}
+
 function pressCut(pilots, rising, start) {
   const blades = []
   for (const p of pilots) {
@@ -468,16 +493,27 @@ function rimStep(g, t, at, a) {
   if (!r.rays.length && at >= r.at - 1.01) {
     // A broken rim sheds one tooth down the length of the rail. The
     // others leave along the sight lines to the pilots and their ledges.
-    const register = (theta) => {
+    const register = (theta, x = r.x, y = r.y) => {
       const dx = cos(theta),
         dy = sin(theta)
-      if (r.rays.some((v) => v.dx * dx + v.dy * dy > 0.994)) return
-      r.rays.push({ dx, dy, x: r.x, y: r.y })
+      if (r.rays.some((v) => v.ox === x && v.dx * dx + v.dy * dy > 0.994)) return
+      r.rays.push({ dx, dy, x, y, ox: x, oy: y })
     }
     register(t.dir > 0 ? PI : 0)
+    // A split trades the fan for one ceiling return. Both bumpers
+    // light up a second early. All teeth share one hit per seat.
+    const split = t.tandem?.bank
+    if (split) register(t.dir > 0 ? 0 : PI, t.origin, 46)
     for (const p of crew(g)) {
+      // Cross the two marked trajectories. Give a cornered pilot
+      // the longer approach from the opposite bumper.
+      if (split && (p.x - 256) * t.dir > 0) {
+        register(atan2(p.y - 46, p.x - t.origin), t.origin, 46)
+        continue
+      }
       const theta = atan2(p.y - r.y, p.x - r.x)
       register(theta)
+      if (split) continue
       register(atan2((p.stand ? p.y : 232) - r.y, p.x - r.x))
       register(theta + t.dir * 0.21)
       if (g.players.length === 1) register(theta - t.dir * 0.21)
@@ -490,10 +526,11 @@ function rimStep(g, t, at, a) {
     r.hit = 0
     a.sound(g, 'slam', r.x)
     a.burst(g, r.x, r.y, gold, 10)
+    if (t.tandem?.bank) a.burst(g, t.origin, 46, red, 6)
   }
   for (const v of r.rays) {
-    v.x = r.x + v.dx * (at - r.at) * r.speed
-    v.y = r.y + v.dy * (at - r.at) * r.speed
+    v.x = v.ox + v.dx * (at - r.at) * r.speed
+    v.y = v.oy + v.dy * (at - r.at) * r.speed
     if (v.x < 0 || v.x > 512 || v.y < 31 || v.y > 244) continue
     for (const p of crew(g)) {
       if (r.hit & (1 << p.id) || dist(p, v) > 20) continue
@@ -510,15 +547,22 @@ function cut(g, s, e, a) {
     at = clock(s)
   const wheel = g.foes.find((w) => w.uid === t.uid)
   const lead = ease(unit(at / (t.wind * 0.75)))
+  const u = unit((at - t.wind) / t.run)
+  const twin = t.tandem
+  if (twin && !twin.jammed) {
+    twin.x = 512 - t.origin - t.dir * 452 * u
+    twin.y = upperY(t, twin.x)
+  }
   for (const b of t.park) {
     const q = g.foes.find((w) => w.uid === b.uid)
     // Hoist the disabled wheel once. Its wreck should neither cover
     // the live saw nor cross the arena on each change of direction.
     const rack = q.hp > 0 ? 512 - t.origin : b.x < 256 ? 32 : 480
-    fly(q, mix(b.x, rack, lead), mix(b.y, 69, lead), a.dt)
+    if (twin && twin.uid === q.uid)
+      fly(q, mix(b.x, twin.x, lead), mix(b.y, twin.y, lead), a.dt)
+    else fly(q, mix(b.x, rack, lead), mix(b.y, 69, lead), a.dt)
     q.wind = 0
   }
-  const u = unit((at - t.wind) / t.run)
   if (t.aux) pressStep(g, t, at, a)
   if (t.rim) rimStep(g, t, at, a)
   if (t.crash) {
@@ -553,6 +597,11 @@ function cut(g, s, e, a) {
   if (jumper) {
     win(s, jumper)
     crushHub(g, t, wheel, jumper, a)
+    if (twin) {
+      a.burst(g, twin.x, twin.y, mint, 9)
+      a.ring(g, twin.x, twin.y, 33, mint)
+      twin.jammed = true
+    }
     t.rim = null
     if (t.aux) {
       for (const b of t.aux.blades) a.burst(g, b.x, b.y, mint, 6)
@@ -571,6 +620,9 @@ function cut(g, s, e, a) {
     if (hypot(p.x - wheel.x, p.y - wheel.y) < (s.last ? 38 : 33)) {
       t.touched |= 1 << p.id
       a.hurt(g, p, wheel.x, t.force)
+    } else if (twin && dist(p, twin) < 34) {
+      t.touched |= 1 << p.id
+      a.hurt(g, p, twin.x, t.force)
     }
   }
 }
@@ -827,12 +879,19 @@ function sawCue(g, s) {
       calls[p.id] = dir < 0 ? 'GO LEFT' : 'GO RIGHT'
       continue
     }
+    const upper = t.wind - at + ((512 - t.origin - p.x) * t.dir * t.run) / 452
+    const back = t.tandem?.bank && t.rim?.rays.length
+      ? t.rim.at - at + ((p.x - t.origin) * t.dir) / t.rim.speed : -1
     if (t.crash) calls[p.id] = 'FIRE'
+    else if (back >= 0 && back <= 0.85 && p.y < 70) calls[p.id] = 'DROP'
+    else if (t.tandem && upper >= 0 && p.y < upperY(t, p.x) + 40)
+      calls[p.id] = upper <= 0.98 ? 'DROP' : 'WAIT'
     else if (t.rim?.rays.length && (eta < 0 || t.rim.shattered)) {
       // Movement and recoil both let the pilot slip between the spokes.
       // Leave their local marker free so the flight path stays visible.
       calls[p.id] = ''
-    } else if (eta < 0 || abs(wheelY(t, p.x) - p.y) > 40) calls[p.id] = 'CLEAR'
+    } else if (eta < 0 || abs(wheelY(t, p.x) - p.y) > 40)
+      calls[p.id] = t.tandem && t.rim?.rays.length ? '' : 'CLEAR'
     else if (eta > 0.85) calls[p.id] = 'WAIT'
     else if (p.ground) calls[p.id] = 'JUMP'
   }
@@ -846,7 +905,7 @@ function sawCue(g, s) {
         ? 'DODGE THE SHARDS'
         : t.aux
           ? 'DODGE THE CUTTERS'
-          : 'STOMP THE SAW',
+          : t.tandem ? 'STOMP THE LOW SAW' : 'STOMP THE SAW',
     calls,
     progress: shatter ? unit(1 - (t.rim.at - at) / 1.01) : unit(at / (t.aux?.start || t.wind)),
     tone: t.crash ? mint : shatter && t.rim.heavy ? red : cream,
@@ -1019,14 +1078,59 @@ function canister(c, b, at, fuse) {
   rect(c, x - 5, y - 6, 5, 2, cream)
   rect(c, x + 6, y - 2, 2, 4, cream)
 }
+// The red rail has no landing pad. Use separate chevrons for the
+// moving blade and dots for the return, even when both are armed.
+function upperMarks(c, t, at) {
+  const w = t.tandem
+  const moving = at >= t.wind
+  if (!t.crash && !t.rim?.shattered) {
+    for (let i = 0; i < 25; i++) {
+      const x = 6 + ((i * 21 - round(at * 42) * t.dir + 525) % 525)
+      if ((w.x - x) * t.dir < 25) continue
+      const y = upperY(t, x)
+      for (const d of [-1, 1]) {
+        line(c, x - t.dir * 3, y, x + t.dir * 2, y + 4 * d, dark, 4)
+        line(c, x - t.dir * 2, y + 1, x + t.dir * 3, y + 1 + 4 * d, moving ? cream : red, 2)
+      }
+    }
+    if (w.bank && t.rim?.rays.length) {
+      const size = round((t.rim.at - at) * 10)
+      ring(c, t.origin, 46, 9 + size, red, 2)
+      ring(c, t.origin, 46, 5 + size, gold, 2)
+    }
+  }
+  if (w.jammed) {
+    if (w.uid != null) {
+      const j = unit((at - t.crash.at) / 0.6)
+      for (const d of [-1, 1])
+        line(c, w.x + d * 24, w.y - 19, w.x + d * 24, w.y + 19 - j * 36, mint, 3)
+    }
+    return
+  }
+  if (w.uid != null) return
+  // Only one brother left. The empty rack feeds a smaller red cutter.
+  for (let j = 0; j < 10; j++) {
+    const theta = (j * PI) / 5 - at * 12 * t.dir
+    const x = w.x + 21 * cos(theta),
+      y = w.y + 21 * sin(theta)
+    rect(c, x - 4, y - 4, 9, 9, dark)
+    rect(c, x - 3, y - 3, 6, 6, cream)
+  }
+  disk(c, w.x, w.y, 21, dark)
+  ring(c, w.x, w.y, 17, red, 3)
+  ring(c, w.x, w.y, 12, orange, 2)
+  disk(c, w.x, w.y, 6, cream)
+  disk(c, w.x, w.y, 3, shadow)
+}
 function sawMarks(c, t, at, e) {
   const rim = t.rim
+  if (t.tandem) upperMarks(c, t, at)
   if (rim?.rays.length) {
     for (const v of rim.rays) {
       if (!rim.shattered) {
         for (let d = 24; d < 534; d += rim.speed === 391 ? 17 : 13) {
-          const x = rim.x + v.dx * d,
-            y = rim.y + v.dy * d
+          const x = v.ox + v.dx * d,
+            y = v.oy + v.dy * d
           if (x < 2 || x > 510 || y < 33 || y > 240) break
           rect(c, x - 2, y - 2, 5, 5, dark)
           rect(c, x - 1, y - 1, 3, 3, red)
@@ -1252,6 +1356,7 @@ export function trioDraw(c, g, s, e) {
       }
   } else if (s.kind === 'twins') {
     for (const b of t.park) {
+      if (t.tandem && t.tandem.uid === b.uid && at >= t.wind && !t.crash) continue
       const w = g.foes.find((q) => q.uid === b.uid)
       for (let y = 32; y < w.y - 20; y += 6) {
         rect(c, w.x - 3, y, 7, 6, dark)

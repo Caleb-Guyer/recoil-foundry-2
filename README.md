@@ -4,11 +4,11 @@
 
 A solo and local co-op action roguelite aboard a runaway train. Fire down to launch yourself, kick wrecks through a crowd, and stack weapons, mutations and freight as you pick your route.
 
-**Desktop playtest v0.68.0** · Work in progress
+**Desktop playtest v0.69.0** · Work in progress
 
 **Weapon evolutions** arrive after leg 3. Each pilot gets three ways to rebuild their gun. Preview all three in motion, then keep one for the ride and every loop. Pause and press **Q** to check which mutations and freight power it up. [See all 24 paths and their combos](GUIDE.md#weapon-evolutions).
 
-**Balance update** · More ways to win with each gun, from timed bursts to aerial attacks. Charged shots now get priority when both pilots fill the screen. [See the solo and co-op tests for all 24 paths](BALANCE.md).
+**Buzz Brothers** · Fly high in late Hard or Overtime co-op and the second saw can come off its rack. Take the middle or stomp the low hub to jam both rails. [See the Twins test results](TWINS.md) · [Weapon evolution tests](BALANCE.md)
 
 ## First ride
 

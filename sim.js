@@ -756,6 +756,12 @@ export function move(g, p, u) {
     } else if (!p.ground && m.dive) {
       p.vy = 490
       p.slam = true
+    } else if (!p.ground && !u.fire && p.y <= 84 && g.show?.trio?.tandem && !g.show.trio.crash) {
+      // A DROP called just off the roof still has to clear the upper
+      // platform. Keep faster dives and let the lower ledges catch us.
+      p.drop = 0.18
+      p.vy = max(p.vy, 255)
+      p.cut = true
     } else if (!p.ground && p.y < 35 && !u.fire) {
       p.vy = 196
       p.cut = true

@@ -22,7 +22,7 @@ Highlight **Pair** on an early ticket to see how it works with a part you alread
 
 On Easy, press X for **Choose gear** if you want to pick your own loadout, try Express or find all the optional pickups from the beginning. Once you clear three legs, reach 90 XP or win a run, Enter goes straight to gear selection. Use **Q** on Easy for **Ride now** on an established career, including when introducing a friend. On a controller, use A to confirm, X for Choose gear and Y for the returning player's Ride now shortcut.
 
-This 54th desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 24 weapon evolutions, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
+This 55th desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 24 weapon evolutions, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
 
 ## Weapon evolutions
 
@@ -691,7 +691,7 @@ Easy keeps the original introductions and patterns. Normal introduces a smaller 
 | Queen Vesper | Nests swing, and a second brood can dive from the ones you leave intact. Follow the bend in the queen's flight path before jumping. |
 | Star Reader | Your color marks your own threat. Move away from the footprint that starts to glow or cross the beam before it flashes. The third star traps the copy on Hard and Overtime. |
 | The Baron | Jump toward the chain mines or get below the high arc. A gold rim means the weight can return. Get out of the circle before the chain snaps. |
-| Buzz Brothers | Cutters can come from either direction. A stomp before the rim breaks saves both pilots from flying teeth. |
+| Buzz Brothers | Cutters can come from either direction. Late in Hard and Overtime co-op, flying high can bring a second saw across the upper rail. Drop under the red arrows. Stomp the low mint hub to jam both saws and cancel the flying teeth. |
 | The Marshal | Leave the red landing spot while you line up the mint draw. A white rim warns of a second bounce. The arrows show which way the coin rolls. Each draw can cost you at most one hit. |
 
 ### Secret sidings
