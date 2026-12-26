@@ -1,5 +1,6 @@
 import { rect as box, clamp, disk, line, label, dark, red, gold, cream, mint } from './ink.js'
 import { choose } from './read.js'
+import { kickStamp } from './combat-ui.js'
 const { abs, sin, cos, PI, max, min, round, floor } = Math
 const unit = (x) => clamp(x, 0, 1)
 const ease = (t) => t * t * (3 - 2 * t)
@@ -358,7 +359,7 @@ export function drawRunaway(c, g, e, b, prompts) {
   } else if (s.pass >= 0) {
     route(c, s)
     if (s.cart) handcar(c, s)
-    plow(c, e, s, prompts)
+    plow(c, e, s, prompts, s.coupler && g.players.some(p => canKickPin(g, e, p)))
   }
   if (s.pressure) drawFront(c, s)
   if (s.vents) for (const v of s.vents) drawVent(c, v, s, prompts)
@@ -450,7 +451,7 @@ function route(c, s) {
     }
   }
 }
-function plow(c, e, s, prompts) {
+function plow(c, e, s, prompts, ready) {
   const d = s.dir,
     x = round(e.x),
     y = round(e.y)
@@ -528,10 +529,7 @@ function plow(c, e, s, prompts) {
     disk(c, fore, cy, 10, dark)
     disk(c, fore, cy, 8, mint)
     disk(c, fore, cy, 5, '#216963')
-    box(c, fore - 2, cy - 2, 5, 5, cream)
-    const aa = X(86 + round(sin(s.t * 15) * 2))
-    for (const sign of [-1, 1])
-      line(c, aa, cy, aa + d * 6, cy + sign * 6, mint, 3)
+    kickStamp(c, fore, cy, s.t, ready)
     return
   }
   hazardPlate(c, s, warn, wy, prompts)

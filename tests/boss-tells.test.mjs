@@ -3,7 +3,8 @@ import test from 'node:test'
 import { fresh, home } from '../catalog.js'
 import { stage, start } from '../run.js'
 import { step } from '../sim.js'
-import { dark, cream, red, mint } from '../ink.js'
+import { dark, cream, red, mint, gold } from '../ink.js'
+import { seat } from '../combat-ui.js'
 import { pilotTags } from '../pilot-hud.js'
 import { showField } from '../show-view.js'
 
@@ -84,4 +85,59 @@ test('The Marshal’s sights contract over the mint window, without following th
   assert.notEqual(end(x + 22, y), mint)
   assert.equal(end(x + 13, y), mint)
   assert.deepEqual(pilotTags(g, 0, 10, true), [])
+})
+
+test('Only a pilot who can return a bomb or valve owns its corner lights', () => {
+  for (const job of ['baron', 'kraken']) {
+    const g = encounter(job, 2)
+    const { tide, trio } = g.show
+    if (tide) Object.assign(tide, { open: true, x: 175, y: 178 })
+    else Object.assign(trio.bombs[0], { px: 175, py: 178 })
+    const size = tide ? 19 : 14
+    const color = () => field(g)(176 + size, 179 + size)
+    const [a, b] = g.players
+    for (const p of g.players)
+      Object.assign(p, { x: 160, y: 177, springs: 1, dashCD: 0, kickHeld: false })
+    assert.equal(color(), mint)
+    a.kickHeld = true
+    assert.equal(color(), seat(b))
+    a.kickHeld = false
+    b.springs = 0
+    assert.equal(color(), seat(a))
+    if (tide) tide.open = false
+    else trio.spike = trio.bombs[0].spike = true
+    assert.notEqual(color(), seat(a))
+    assert.notEqual(field(g)(171, 173), mint)
+  }
+})
+
+test('The spring tread lights only on a moving, unbroken saw', () => {
+  const g = encounter('twins', 2), s = g.show, t = s.trio
+  const e = g.foes.find(q => q.uid === t.uid)
+  e.x = t.origin
+  e.y = t.rail
+  const pad = at => {
+    s.age = t.start + at
+    return field(g)(e.x, e.y - 35)
+  }
+  assert.equal(pad(t.wind - 0.001), gold)
+  assert.equal(pad(t.wind + 0.001), mint)
+  assert.notEqual(pad(t.wind + t.run + 0.001), mint)
+  t.crash = { at: t.wind }
+  assert.notEqual(pad(t.wind + 0.001), mint)
+})
+
+test('A partner with a severed sight cannot arm the other pilot’s bullseye', () => {
+  const g = encounter('marshal', 2), s = g.show, t = s.trio
+  const { x, y } = t.coin
+  t.lines = [{ seats: 1, cut: true, shot: { at: -1 } }, { seats: 2, u: 0, v: 1, d: 100 }]
+  s.age = t.start + t.toss
+  t.online = true
+  g.players[0].fireHeld = false
+  g.players[1].fireHeld = true
+  assert.equal(field(g)(x, y), dark)
+  g.players[1].fireHeld = false
+  assert.equal(field(g)(x, y), red)
+  t.fired = true
+  assert.notEqual(field(g)(x + 5, y), cream)
 })

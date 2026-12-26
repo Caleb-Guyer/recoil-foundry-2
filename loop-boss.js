@@ -262,12 +262,16 @@ function send(g, s, q, p, a, kick) {
   a.ring(g, q.x, q.y, 26, mint)
   a.burst(g, q.x, q.y, mint, 8)
 }
-export function kickLoopBoss(g, p, a) {
-  const s = g.loopBoss
-  if (!s || s.finished || !s.locked || !p.hp || !p.springs || p.dashCD > 0) return false
+function closestProp(s, p) {
   let best
   for (const q of s.targets)
     if (canSend(s, q, p) && (!best || distance(q, p) < distance(best, p))) best = q
+  return best
+}
+export function kickLoopBoss(g, p, a) {
+  const s = g.loopBoss
+  if (!s || s.finished || !s.locked || !p.hp || !p.springs || p.dashCD > 0) return false
+  const best = closestProp(s, p)
   if (best) {
     send(g, s, best, p, a, true)
     return true
@@ -602,10 +606,11 @@ export function stepLoopBoss(g, e, a) {
   begin(g, e, s)
 }
 
-export function kickReady(g, q) {
+export function kickReady(g, q, pilot) {
   const s = g.loopBoss
-  return !!(s.locked && !s.finished &&
-    g.players?.some(p => p.springs > 0 && p.dashCD <= 0 && canSend(s, q, p)))
+  if (!s.locked || s.finished) return false
+  const ready = (p) => !p.kickHeld && p.springs > 0 && p.dashCD <= 0 && closestProp(s, p) === q
+  return pilot ? ready(pilot) : !!g.players?.some(ready)
 }
 
 export function loopCue(g, shared = false) {

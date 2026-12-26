@@ -13,6 +13,7 @@ import {
   canStamp,
   canvas,
 } from './ink.js'
+import { kickCorners, kickStamp, kickTint } from './combat-ui.js'
 import { wingPoint, ingotPoint, kickReady } from './loop-boss.js'
 
 const { min, max, sin, cos, PI, abs, hypot } = Math
@@ -228,13 +229,15 @@ function pen(c, x, y, col, size = 3) {
   r(c, x - size, y - size, size * 2 + 1, size * 2 + 1, dark)
   r(c, x - size + 1, y - size + 1, size * 2 - 1, size * 2 - 1, col)
 }
-// The thin ring previews a return. It locks into a bright mint rim
-// on the exact target in reach, without flashing a new sentence overhead.
-function glow(c, x, y, radius, ready) {
-  const w = ready ? 2 : 1
-  ring(c, x - w, y - w, radius, dark, 2 * w + 1)
-  ring(c, x - w + 1, y - w + 1, radius, mint, 2 * w - 1)
-  if (ready) ring(c, x, y, radius, cream)
+// Show the catch on the moving part. Only the nearest usable one locks on.
+function catchPlate(c, g, q, y, radius) {
+  const [a, b] = g.players
+  const ready = kickTint(g.players, kickReady(g, q, a), b && kickReady(g, q, b))
+  if (ready) kickCorners(c, q.x, q.y, radius, ready)
+  kickStamp(c, q.x, y, g.loopBoss.t, ready)
+}
+function wingCatch(q, t) {
+  return !q.finished && q.sent == null && t >= q.start - 0.15 && t < q.start + q.duration
 }
 function feather(c, x, y, t, color) {
   const dx = sin(t * 16),
@@ -301,8 +304,7 @@ function hawkField(c, g, s) {
       if (q.type === 'claw') claw(c, x, y, t, color)
       else feather(c, x, y, t, color)
     }
-    if (!spent && t >= q.start - 0.15 && t <= q.start + q.duration)
-      glow(c, q.x, q.y, q.r + 3, kickReady(g, q))
+    if (q.type !== 'dive' && wingCatch(q, t)) catchPlate(c, g, q, q.y, q.r + 3)
   }
 }
 
@@ -381,7 +383,17 @@ function kilnField(c, g, s) {
     if (t >= s.launch || (s.move === 'wheel' && s.locked)) {
       const cool = t >= s.cool
       ingot(c, q.x, q.y, cool, t, s.move === 'wheel' && !land)
-      if (cool && q.sent == null) glow(c, q.x, q.y, 23, kickReady(g, q))
+      if (cool && t < s.end && q.sent == null) catchPlate(c, g, q, q.y, 21)
+      // Steam vents before the mould unlocks. The ingot stays orange
+      // and keeps the full lava boundary until the actual cooling tick.
+      if (hot && s.cool - t < 0.38) {
+        const rise = (0.38 - s.cool + t) * 64
+        for (const d of sides) {
+          const x = q.x + d * 8 + R(2 * sin(t * 27))
+          r(c, x, q.y - 15 - rise, 3, 5, cream)
+          r(c, x - d * 2, q.y - 10 - rise, 2, 4, yellow)
+        }
+      }
     }
   }
 }
@@ -478,6 +490,9 @@ export function loopField(c, g) {
 export function drawLoopBoss(c, g, e) {
   const s = g.loopBoss
   if (!s || s.finished || e.hp <= 0) return
-  if (s.kind === 'kestrel') kestrel(c, s, e)
-  else king(c, s, e)
+  if (s.kind === 'kestrel') {
+    kestrel(c, s, e)
+    if (s.locked) for (const q of s.targets)
+      if (q.type === 'dive' && wingCatch(q, s.t)) catchPlate(c, g, q, q.y + 12, q.r + 3)
+  } else king(c, s, e)
 }

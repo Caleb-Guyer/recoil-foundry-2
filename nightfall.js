@@ -168,14 +168,20 @@ function curse(c, [a, b], s) {
   const inkColor = hot > 0.72 ? cream : gold
   const x = (a.x + b.x) / 2,
     y = (a.y + b.y) / 2
+  // Point away from the partner, including when stacked on two decks.
+  const vertical = abs(a.y - b.y) > abs(a.x - b.x)
+  const first = vertical ? a.y <= b.y : a.x <= b.x
   for (const p of [a, b]) {
     ring(c, p.x - 1, p.y - 1, 19, dark, 4)
     ring(c, p.x, p.y, 19, red, 2)
-    for (const d of [-1, 1]) {
-      const u = p.x + 23 * d
+    const d = p === (first ? a : b) ? -1 : 1
+    for (const k of [0, 7]) {
+      const u = (25 + k + floor((s.t * 35) % 6)) * d
+      const X = p.x + (vertical ? 0 : u), Y = p.y + (vertical ? u : 0)
       for (const j of [-1, 1]) {
-        line(c, u, p.y - 1 + j * 5, u + d * 6, p.y - 1, dark, 4)
-        line(c, u + 1, p.y + j * 5, u + 1 + d * 6, p.y, inkColor, 2)
+        const U = X + (vertical ? j : -d) * 5, V = Y + (vertical ? -d : j) * 5
+        line(c, U - 2, V - 2, X - 2, Y - 2, dark, 5)
+        line(c, U - 1, V - 1, X - 1, Y - 1, inkColor, 3)
       }
     }
   }
@@ -198,13 +204,13 @@ function flare(c, x, y, n, col = cream) {
   rect(c, x - n, y, n * 2 + 1, 1, col)
   rect(c, x - 1, y - 1, 3, 3, cream)
 }
-function beads(c, x, y, r, n, t, col) {
+function beads(c, x, y, r, n, t, col, progress = 0) {
   for (let j = 0; j < n; j++) {
     const a = t + (j * turn) / n,
       u = x + cos(a) * r,
       v = y + sin(a) * r
     rect(c, u - 2, v - 2, 5, 4, dark)
-    rect(c, u - 1, v - 1, 3, 2, col)
+    rect(c, u - 1, v - 1, 3, 2, j < n * progress ? gold : col)
   }
 }
 const hood = [
@@ -236,7 +242,13 @@ function echo(c, m, t, k) {
       const a = (i * PI) / 4 + 0.29
       line(c, x, y, x + r * cos(a), y + r * sin(a), gold, 2)
     }
-  } else beads(c, x, y, r, 13, 0, k > 0.74 ? cream : red)
+  } else {
+    // The afterimage stays fixed. Flood its footprint as the replay
+    // approaches so its reach is visible behind a pilot or another echo.
+    disk(c, x, y, r, '#c3184040')
+    ring(c, x, y, r, ink)
+    beads(c, x, y, r, 24, -PI / 2, red, k)
+  }
   // A ghost in a pilot's helmet. The trail stays behind even when the
   // player crosses over it, so neither the mark nor the cut can turn.
   const yc = y + 2 * sin(t * 8 + m.x * 0.03)

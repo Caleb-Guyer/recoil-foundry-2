@@ -1,7 +1,7 @@
 // The three original rivals use different player actions. The moving prop
 // is also the collision source, from the Baron's fuse to the Marshal's coin.
 import { clamp, rect, disk, ring, line, dark, gold, cream, red, mint } from './ink.js'
-import { kickCorners } from './combat-ui.js'
+import { kickCorners, kickStamp, kickTint, bullseye, seat } from './combat-ui.js'
 import { decide, intel } from './instinct.js'
 import { chainBlast, crushHub, stealCoin } from './boss-build.js'
 
@@ -1034,7 +1034,7 @@ function radius(c, b, charged, r = b.r) {
     if (y > 35 && y < 243) rect(c, x - 1, y - 1, 3, 3, charged ? gold : orange)
   }
 }
-function canister(c, b, at, fuse) {
+function canister(c, b, at, fuse, ready = false) {
   const x = round(b.px),
     y = round(b.py)
   if (b.back) {
@@ -1073,8 +1073,13 @@ function canister(c, b, at, fuse) {
   disk(c, x, y, 11, dark)
   disk(c, x, y, 9, b.back ? mint : gold)
   disk(c, x, y, 7, b.back ? '#14738c' : shadow)
+  if (!b.back) {
+    kickStamp(c, x, y, at, ready)
+    if (ready) kickCorners(c, x, y, 14 + round(1.5 * sin(at * 8)), ready)
+    return
+  }
   for (let i = -1; i <= 1; i++)
-    for (let j = 0; j < 4; j++) rect(c, x - 6 + i * 5 + j, y + 2 - j, 3, 2, b.back ? cream : orange)
+    for (let j = 0; j < 4; j++) rect(c, x - 6 + i * 5 + j, y + 2 - j, 3, 2, cream)
   rect(c, x - 5, y - 6, 5, 2, cream)
   rect(c, x + 6, y - 2, 2, 4, cream)
 }
@@ -1197,16 +1202,33 @@ function sawMarks(c, t, at, e) {
     for (let d = -4; d <= 4; d++)
       rect(c, x + 2 + t.dir * (2 - abs(d)), track + d, 3, 1, at >= t.wind ? cream : orange)
   }
+  if (at >= t.wind + t.run) return
   const x = at < t.wind ? t.origin : e.x
-  rect(c, x - 18, y - 37, 37, 6, dark)
-  rect(c, x - 16, y - 35, 33, 2, mint)
+  // The downward arrows land on the tread. It compresses and springs
+  // back, distinct from the boot on parts that want a kick.
+  const phase = ((at - t.wind) * 1.6 + 10) % 1
+  const bounce = abs(sin(phase * PI))
+  const top = y - 41 + round(6 * (1 - bounce) ** 2)
+  const tread = at < t.wind ? gold : mint
   for (const sign of [-1, 1]) {
-    for (const z of [0, 1]) {
-      const col = z ? mint : dark,
-        w = z ? 2 : 4
-      line(c, x + sign * 6 - 1 + z, y - 49 + z, x - 1 + z, y - 43 + z, col, w)
+    const spring = x + sign * 10
+    rect(c, spring - 3, top + 3, 7, y - 28 - top, dark)
+    for (let d = 4; top + d < y - 28; d += 3)
+      rect(c, spring - 2, top + d, 5, 1, cream)
+    if (bounce < 0.36)
+      line(c, x + sign * 9, top - 3, x + sign * 13, top - 8, cream, 2)
+  }
+  for (const outline of [2, 1]) {
+    for (const j of [0, 1]) {
+      const tip = top - 3 - round((1 - phase) * 10) - j * 8
+      for (const sign of [-1, 1])
+        line(c, x + sign * 6 - outline, tip - 6 - outline, x - outline, tip - outline,
+          outline === 2 ? dark : j ? cream : tread, 2 * outline + 1)
     }
   }
+  rect(c, x - 19, top - 1, 39, 7, dark)
+  rect(c, x - 17, top, 35, 2, tread)
+  for (let d = -15; d < 17; d += 6) rect(c, x + d, top + 2, 3, 2, tread)
 }
 function ray(c, x, y, X, Y, col) {
   const d = hypot(X - x, Y - y)
@@ -1217,7 +1239,7 @@ function ray(c, x, y, X, Y, col) {
     rect(c, u - 1, v - 1, 3, 3, col)
   }
 }
-function coinMarks(c, t, at, e) {
+function coinMarks(c, t, at, e, players) {
   const { x, y } = t.coin
   for (const b of t.banks)
     if (!b.done) {
@@ -1297,7 +1319,23 @@ function coinMarks(c, t, at, e) {
     rect(c, cx - d - 2, cy + i, d * 2 + 5, 2, dark)
     rect(c, cx - d, cy + i, d * 2 + 1, 1, i > 5 ? orange : col)
   }
-  if (w >= 6) {
+  if (t.online) {
+    // Uncut traces flow toward the target. Its shutter opens on release.
+    let cocked = false
+    for (const p of players) {
+      const ray = t.lines.find(l => !l.cut && (l.seats & (1 << p.id)))
+      if (!ray || !p.hp) continue
+      const ready = !p.fireHeld
+      cocked ||= ready
+      const d = 47 - round((((at - t.toss) * 3) % 1) * 20)
+      const offset = ray.seats === 3 ? (p.id ? 3 : -3) : 0
+      const px = x + ray.u * d + ray.v * offset, py = y + ray.v * d - ray.u * offset
+      line(c, px - 2, py - 2, px + ray.u * 7 - 2, py + ray.v * 7 - 2, dark, 5)
+      line(c, px - 1, py - 1, px + ray.u * 7 - 1, py + ray.v * 7 - 1, seat(p), 3)
+      if (ready) rect(c, px - 1, py - 1, 3, 3, cream)
+    }
+    bullseye(c, cx, cy, cocked)
+  } else if (w >= 6) {
     for (let j = -5; j <= 5; j++) rect(c, cx - 3 + abs(j) * 0.6, cy + j, 7 - abs(j) * 1.2, 1, dark)
     rect(c, cx - 1, cy - 3, 3, 6, cream)
   }
@@ -1324,15 +1362,11 @@ export function trioDraw(c, g, s, e) {
     at = clock(s)
   if (s.kind === 'baron') {
     for (const b of t.bombs) if (!b.spent && !b.back) radius(c, b, t.fuse - at < 0.42)
-    for (const b of t.bombs) if (!b.spent) canister(c, b, at, t.fuse)
-    // Mark only the canister that this kick would actually return.
-    let marked
-    for (const p of g.players) {
-      const b = !p.kickHeld && nearBomb(t, p)
-      if (!b || b === marked) continue
-      kickCorners(c, b.px, b.py, 14 + round(1.5 * sin(at * 8)))
-      marked = b
-    }
+    const [a, b] = g.players
+    const first = !a.kickHeld && nearBomb(t, a)
+    const second = b && !b.kickHeld && nearBomb(t, b)
+    for (const bomb of t.bombs)
+      if (!bomb.spent) canister(c, bomb, at, t.fuse, kickTint(g.players, bomb === first, bomb === second))
     for (const m of t.mines)
       if (!m.gone) {
         const x = m.x + m.dir * 35 * ease(unit((m.start - at) / 0.21))
@@ -1390,5 +1424,5 @@ export function trioDraw(c, g, s, e) {
       at,
       g.foes.find((q) => q.uid === t.uid),
     )
-  } else coinMarks(c, t, at, e)
+  } else coinMarks(c, t, at, e, g.players)
 }

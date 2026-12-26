@@ -1,0 +1,83 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { fresh, blank, home } from '../catalog.js'
+import { start, stage } from '../run.js'
+import { step } from '../sim.js'
+import { showField } from '../show-view.js'
+import { gold, mint, cream } from '../ink.js'
+
+function room(job, x) {
+  const g = start(612694, ['rivet'], fresh(), false, true, { difficulty: 0, totalLegs: 24 })
+  g.level = 5
+  stage(g, { job, scene: home[job], mod: 'normal' })
+  g.clock = 2
+  g.players[0].x = x
+  const boss = g.foes.find((e) => e.boss)
+  boss.hp = Math.ceil(boss.max * 0.45)
+  step(g, [blank()])
+  return g
+}
+
+// Count the top coat only. A dark stroke over a colored arrowhead
+// used to leave the expected draw calls but erase the direction.
+function field(g) {
+  const rows = Array.from({ length: 244 }, () => Array(512))
+  showField(
+    {
+      fillRect(x, y, w, h) {
+        for (let j = y; j < y + h; j++)
+          rows[j]?.fill(this.fillStyle, Math.max(0, x), Math.max(0, x + w))
+      },
+    },
+    g,
+  )
+  return (x, y, w, h, color) => {
+    let count = 0
+    for (let j = y; j < y + h; j++)
+      for (let i = x; i < x + w; i++)
+        if (color ? rows[j][i] === color : rows[j][i]) count++
+    return count
+  }
+}
+
+test('Motherlode lights only a reachable seam and clears the lane behind the drill', () => {
+  for (const d of [-1, 1]) {
+    const g = room('digger', 256 + d * 16)
+    const b = g.show.bore
+    const edge = d < 0 ? 0 : 487
+    const cap = 244 - 44 * g.show.piers[b.side]
+    const count = field(g)
+    assert.equal(b.dir, d)
+    assert.ok(!b.baited && !count(edge, cap, 25, 44, mint))
+    assert.ok(count(206, 219, 100, 15, gold) > 80, 'bright chevrons in either direction')
+    for (let i = 0; i < 150 && !b.locked; i++) step(g, [{ ...blank(), move: d }])
+    assert.ok(b.locked && b.baited)
+    const locked = field(g)
+    assert.ok(locked(edge, cap, 25, 44, mint))
+    assert.equal(locked(edge, cap + 44, 25, 44, mint), 0)
+    assert.ok(locked(206, 219, 100, 15, cream) > 80)
+    for (let i = 0; i < 150 && g.show.age < b.launch + 0.64; i++) step(g, [blank()])
+    assert.ok(b.go && !b.stopped)
+    const moving = field(g)
+    assert.equal(moving(b.from - 10, 178, 20, 60), 0)
+    assert.ok(moving(b.end - 10, 178, 20, 60))
+  }
+})
+
+test('Star Reader switches from an approach arrow to the echo visor and stops the trail at contact', () => {
+  const g = room('oracle', 75)
+  const m = g.show.sky,
+    q = m.tracks[0]
+  const x = Math.round(q.x)
+  assert.ok(field(g)(x - 45, q.y - 7, 30, 15, mint))
+  for (let i = 0; i < m.length && q.tag == null; i++) step(g, [{ ...blank(), move: 1 }])
+  assert.ok(q.tag != null)
+  for (let i = 0; i < 40; i++) step(g, [{ ...blank(), move: 1 }])
+  const tagged = field(g)
+  assert.ok(g.players[0].x > x + 55)
+  assert.ok(tagged(x - 9, q.y - 7, 18, 14, '#ff75a4'), 'matching pink visor')
+  assert.equal(tagged(x + 30, q.y - 15, 55, 31), 0, 'no replay beyond the catch')
+  for (let i = 0; i < m.delay && !q.caught; i++) step(g, [blank()])
+  assert.ok(q.caught)
+  assert.equal(field(g)(x - 20, q.y - 15, 40, 31, '#ff75a4'), 0)
+})

@@ -12,6 +12,7 @@ import {
   chordTick,
 } from './reprisals.js'
 import { quarry, ocean, colony, constellation } from './foundry-art.js'
+import { kickTint } from './combat-ui.js'
 
 const { abs, min, max, sign, sin, cos, hypot, PI, atan2 } = Math
 const ease = (t) => ((t = clamp(t, 0, 1)), t * t * (3 - 2 * t))
@@ -507,8 +508,8 @@ export const flood = {
   },
   draw(c, g, s, e) {
     const v = s.tide
-    const ready = v.open && g.players.some((p) => p.hp && !p.kickHeld && byValve(v, p))
-    ocean(c, g, s, e, ready)
+    const ready = (p) => v.open && p?.hp && !p.kickHeld && byValve(v, p)
+    ocean(c, g, s, e, kickTint(g.players, ready(g.players[0]), ready(g.players[1])))
   },
 }
 

@@ -1,5 +1,5 @@
 import { rect as r, line as l, disk, ring, mint, cream, gold, red, dark, clamp, R } from './ink.js'
-import { kickCorners } from './combat-ui.js'
+import { kickCorners, kickStamp } from './combat-ui.js'
 import { mineArt, tideArt, novaArt, chordArt, plungeArt, diveY } from './reprisals.js'
 const { abs, min, max, sin, cos, PI, round } = Math
 const steel = '#7768a1',
@@ -22,10 +22,10 @@ function ray(c, q, angle, long = 475, col = gold) {
   }
 }
 function dart(c, x, y, d, col) {
-  for (let j = 0; j < 5; j++) {
-    r(c, x + j * d - 1, y - 5 + j, 4, 12 - 2 * j, dark)
-    r(c, x + j * d, y - 4 + j, 2, 9 - 2 * j, col)
-  }
+  // Lay down both edges before the fill so adjacent steps don't ink
+  // over the arrowhead, especially on a dark cavern backdrop.
+  for (const side of [-1, 1]) l(c, x - 2, y + side * 5 - 2, x + d * 5 - 2, y - 2, dark, 5)
+  for (const side of [-1, 1]) l(c, x - 1, y + side * 5 - 1, x + d * 5 - 1, y - 1, col, 3)
 }
 function glint(c, x, y, k, col) {
   r(c, x - 1, y - k, 3, 2 * k + 1, col)
@@ -41,15 +41,39 @@ function gem(c, x, y, col) {
   }
 }
 
-// Anchored ironwork on the end-stops. Ore fractures along the same
-// seam that is lost on impact, then arcs down to its new platform.
+// The jaws close around the uppermost block while the drill is in
+// range. A missed lock leaves the wall dark for the rest of the pass.
+function seam(c, b, x, y, t) {
+  const d = b.dir,
+    col = b.baited ? mint : gold
+  if (!b.baited) {
+    for (let j = 0; j < 3; j++)
+      dart(c, x - d * (32 + j * 12 - R(5 * sin(t * 8))), y, d, col)
+  } else {
+    for (const side of [-1, 1]) {
+      const h = min(240, y + side * (b.locked ? 21 : 25 + R(3 * sin(t * 8))))
+      r(c, x - 12, h - 3, 25, 7, dark)
+      r(c, x - 12, h - 1, 25, 3, col)
+      r(c, x - d * 13 - 2, min(h, h - side * 9), 5, 10, dark)
+      r(c, x - d * 13 - 1, min(h, h - side * 8), 3, 9, cream)
+      // The glowing fracture stays on the layer that will fly away.
+      l(c, x, y, x + side * 5, y + side * 10, dark, 4)
+      l(c, x + side * 5, y + side * 10, x - side * 2, y + side * 18, dark, 4)
+      l(c, x + 1, y, x + 1 + side * 5, y + side * 10, col, 2)
+      l(c, x + 1 + side * 5, y + side * 10, x + 1 - side * 2, y + side * 18, col, 2)
+    }
+  }
+  disk(c, x, y, 12, dark)
+  ring(c, x, y, 10, col, 2)
+  gem(c, x, y, b.locked ? cream : col)
+}
+
 export function quarry(c, g, s, e) {
   const b = s.bore,
     t = s.age
   for (const d of [-1, 1]) {
     const layers = s.piers[+(d > 0)]
-    const x = d < 0 ? 0 : 487,
-      active = b.dir === d && !b.stopped
+    const x = d < 0 ? 0 : 487
     const cap = 244 - 44 * layers
     r(c, x, cap, 25, 244 - cap, dark)
     for (let j = 0; j < layers; j++) {
@@ -63,16 +87,8 @@ export function quarry(c, g, s, e) {
       r(c, x + 20, y + 2, 3, 36, steel)
       r(c, x, y, 25, 3, cream)
       for (const h of [5, 17]) r(c, x + h, y + 35, 3, 3, gold)
-      gem(c, x + 12, y + 18, active ? mint : gold)
+      gem(c, x + 12, y + 18, steel)
     }
-    if (!active || !layers) continue
-    const edge = d > 0 ? 482 : 29
-    const col = b.baited ? mint : gold
-    r(c, edge - 2, cap, 5, 244 - cap, dark)
-    r(c, edge - 1, cap + 1, 3, 242 - cap, col)
-    if (!b.locked)
-      for (let j = 0; j < 3; j++)
-        dart(c, edge - d * (35 - 6 * sin(t * 8) + j * 10), cap - 9, d, col)
   }
   if (b.plume && !b.fired) {
     for (const n of s.hot || b.plume.wide ? [-0.45, -0.23, 0, 0.23, 0.45] : [-0.28, 0, 0.28])
@@ -82,18 +98,36 @@ export function quarry(c, g, s, e) {
   if (!b.stopped) {
     const y = 226,
       d = b.dir
-    const a = clamp(b.from + d * 35, 24, 488),
-      end = clamp(b.end + d * 36, 24, 488)
-    const lo = min(a, end),
-      hi = max(a, end)
+    // Charge tests a 46px radius about a point 26px ahead of the cab.
+    // Keep the remaining sweep lit only in front of the passing drill.
+    const a = (b.go ? e.x : b.from) + d * 26,
+      end = b.end + d * 26
+    const lo = max(0, min(a, end) - 46),
+      hi = min(512, max(a, end) + 46)
     const frozen = t < b.thaw
-    r(c, lo, 218, hi - lo, 25, frozen ? '#54bdfe67' : b.locked ? '#f8424b70' : '#eba63442')
-    r(c, lo, 241, hi - lo, 3, frozen ? blue : b.locked ? red : gold)
-    const shift = frozen ? 0 : ((R(t * 54 * d) % 25) + 25) % 25
-    for (let x = lo + shift; x < hi - 4; x += 25)
-      dart(c, x, y, d, b.locked ? cream : gold)
-    r(c, end - 2, 184, 5, 59, dark)
-    r(c, end - 1, 185, 3, 58, b.baited ? mint : gold)
+    const tone = frozen ? blue : b.locked ? red : gold
+    r(c, lo, 173, hi - lo, 71, frozen ? '#54bdfe45' : b.locked ? '#f8424b52' : '#eba63426')
+    r(c, lo, 241, hi - lo, 3, tone)
+    const shift = frozen ? 0 : R(t * (b.locked ? 95 : 54)) % 25
+    for (let i = 9 + shift; i < hi - lo - 9; i += 25) {
+      const x = d > 0 ? lo + i : hi - i
+      if (x > 35 && x < 477) dart(c, x, y, d, frozen ? ice : b.locked ? cream : gold)
+      r(c, x - 5, 172, 11, 3, dark)
+      r(c, x - 4, 173, 9, 1, b.locked && !frozen ? cream : tone)
+    }
+    const layers = s.piers[b.side]
+    if (layers && (!b.locked || b.baited)) {
+      const edge = d > 0 ? 482 : 29,
+        cap = 244 - 44 * layers
+      r(c, edge - 2, cap, 5, 244 - cap, dark)
+      r(c, edge - 1, cap + 1, 3, 242 - cap, b.baited ? mint : gold)
+      seam(c, b, d > 0 ? 499 : 12, cap + 20, t)
+    }
+    const stop = clamp(d > 0 ? hi : lo, 3, 508)
+    if (!b.baited) {
+      r(c, stop - 2, 172, 5, 72, dark)
+      r(c, stop - 1, 173, 3, 70, tone)
+    }
     if (frozen) {
       for (let j = 0; j < 5; j++) {
         const x = a + d * (j * 6 + 3)
@@ -106,15 +140,17 @@ export function quarry(c, g, s, e) {
         }
       }
       glint(c, a + 15 * d, 187, R(5 + 2 * sin(21 * t)), ice)
-    } else if (b.locked) glint(c, end, 186, 8, red)
+    } else if (b.locked && !b.baited) glint(c, stop, 178, 7, red)
   } else {
     const since = t - b.impact
     plungeArt(c, s)
     if (b.crash && since < 0.65) {
-      const u = since / 0.65
+      // Start at the seam just removed, even on the final layer.
+      const u = since / 0.65,
+        origin = 220 - 44 * s.piers[b.side]
       for (let i = 0; i < 5; i++) {
-        const x = (256 + 238 * b.dir) * (1 - u) + (b.crash.x + (i - 2) * 9) * u
-        const y = 203 + (b.crash.y - 203) * u - (88 + i * 6) * sin(PI * u)
+        const x = mix(b.dir > 0 ? 499 : 12, b.crash.x + (i - 2) * 9, u)
+        const y = mix(origin, b.crash.y, u) - (48 + i * 5) * sin(PI * u)
         r(c, x - 5, y - 5, 12, 11, dark)
         r(c, x - 3, y - 4, 8, 8, steel)
         r(c, x - 3, y - 4, 8, 2, gold)
@@ -122,7 +158,8 @@ export function quarry(c, g, s, e) {
     }
     if (b.baited && (s.index > 0 || !s.early) && since < 1.27) {
       const x = b.dir > 0 ? 471 : 41
-      for (let j = 0; j < 3; j++) dart(c, x - b.dir * (j * 11 + R(since * 24)), 219, -b.dir, mint)
+      for (let j = 0; j < 3; j++)
+        dart(c, x - b.dir * (j * 11 + R(since * 24)), 219, -b.dir, since < 0.9 ? gold : red)
     }
     if (b.crack != null)
       for (let j = 0; j < 7; j++) {
@@ -225,19 +262,29 @@ export function ocean(c, g, s, e, ready) {
       disk(c, xx, yy, 5, dark)
       disk(c, xx, yy, 3, j % 2 ? blue : steel)
     }
-    const col = v.open ? mint : gold
     disk(c, x, h, 23, dark)
-    ring(c, x, h, 20, col, 2)
-    for (let j = 0; j < 6; j++) {
-      const w = t * 0.83 + (j * PI) / 3,
-        xx = x + cos(w) * 17,
-        yy = h + sin(w) * 17
-      l(c, x - 1, h - 1, xx - 1, yy - 1, steel, 4)
-      disk(c, xx, yy, 4, col)
+    if (v.open) {
+      // The spokes fold away to reveal the plug between two jaws.
+      const gap = 17 + R(2 * cos(t * 9))
+      for (const d of [-1, 1]) {
+        r(c, x + d * gap - 2, h - 10, 5, 21, mint)
+        r(c, x + d * gap - 1, h - 8, 2, 6, cream)
+        for (const side of [-1, 1]) r(c, x + d * (gap - 3) - 3, h + side * 11 - 1, 7, 3, mint)
+      }
+      kickStamp(c, x, h, t, ready, 2)
+      if (ready) kickCorners(c, x, h, 19 + R(1.5 * sin(t * 8)), ready)
+    } else {
+      ring(c, x, h, 20, gold, 2)
+      for (let j = 0; j < 6; j++) {
+        const w = t * 0.83 + (j * PI) / 3,
+          xx = x + cos(w) * 17,
+          yy = h + sin(w) * 17
+        l(c, x - 1, h - 1, xx - 1, yy - 1, steel, 4)
+        disk(c, xx, yy, 4, gold)
+      }
+      disk(c, x, h, 9, dark)
+      gem(c, x, h, gold)
     }
-    disk(c, x, h, 9, dark)
-    gem(c, x, h, col)
-    if (ready) kickCorners(c, x, h, 19 + R(1.5 * sin(t * 8)))
   }
   for (const p of g.players)
     if (p.hp && v.air[p.id] > 0.02) {
@@ -409,8 +456,68 @@ export function colony(c, g, s, e) {
   }
 }
 
-// A delayed, mirrored visor distinguishes the copy from both real
-// players. The trail ends precisely at the last recorded footprint.
+// The same visor marks the echo and the star waiting to catch it.
+function visor(c, x, y, face, id) {
+  r(c, x - 9, y - 6, 18, 13, dark)
+  r(c, x - 6, y - 7, 12, 3, id ? gold : mint)
+  r(c, x - 8, y - 4, 16, 4, purple)
+  r(c, x + face * 3 - 6, y, 12, 4, pink)
+  r(c, x + face * 5 - 2, y, 3, 3, cream)
+}
+
+// Half-spans of a five-point star, with a split between the lower tips.
+const starRows = [0, 1, 1, 2, 2, 2, 3, 3, 4, 12, 11, 10, 9, 8, 7, 6, 6, 6, 7, 7, 7, 8, 8]
+function traceStar(c, p, q, m, t, col) {
+  const { x, y } = q
+  if (q.tag != null) {
+    // The jaws close on the exact recorded frame, even if the pilot
+    // only clipped the star on their way past it.
+    const left = clamp(1 - (m.frame - q.tag) / m.delay, 0, 1)
+    disk(c, x, y, 15, dark)
+    ring(c, x, y, 14, col, 2)
+    visor(c, x, y, q.frames[q.tag].face, q.id)
+    for (const d of [-1, 1]) {
+      const edge = x + d * (11 + R(14 * left))
+      r(c, edge - 2, y - 10, 5, 21, dark)
+      r(c, edge - 1, y - 9, 3, 19, pink)
+      for (const side of [-1, 1]) {
+        const h = y + side * 9
+        r(c, min(edge, edge - d * 6) - 2, h - 2, 11, 5, dark)
+        r(c, min(edge, edge - d * 6) - 1, h - 1, 9, 3, cream)
+      }
+    }
+    return
+  }
+  // Leave room for a partner approaching the other star head-on.
+  const d = p.x < x ? 1 : -1
+  const close = m.tracks.some((k) => {
+    const gap = (x - k.x) * d
+    return !k.out && !k.caught && abs(y - k.y) < 30 && gap > 0 && gap < 102
+  })
+  if (close || x - 45 * d < 0 || x - 45 * d > 511)
+    dart(c, x - d * (24 + R(2 * sin(t * 10))), y, d, col)
+  else
+    for (let j = 0; j < 2; j++)
+      dart(c, x - d * (30 + 11 * j - R(t * 33) % 11), y, d, j ? col : cream)
+  for (const pad of [2, 0])
+    for (let j = 0; j < starRows.length; j++) {
+      const w = starRows[j],
+        split = max(0, 2 * (j - 18)),
+        len = 1 + w - split + 2 * pad
+      const color = pad ? dark : j <= 9 ? cream : col
+      r(c, x - w - pad, y + j - 12 - pad, len, 1 + 2 * pad, !pad && j < 9 ? col : color)
+      r(c, x + split - pad, y + j - 12 - pad, len, 1 + 2 * pad, color)
+    }
+  r(c, x - 3, y - 3, 3, 5, cream)
+  r(c, x, y - 3, 3, 2, cream)
+  for (const side of [-1, 1]) {
+    const h = y + side * 13
+    const w = d * (15 + R(2 * sin(t * 8)))
+    r(c, x + w - 2, h - 2, 5, 5, dark)
+    r(c, x + w - 1, h - 1, 3, 3, col)
+  }
+}
+
 function shade(c, v, t, id) {
   const x = v.x,
     y = v.y
@@ -421,16 +528,12 @@ function shade(c, v, t, id) {
   }
   r(c, x - 8, y - 4, 16, 11, dark)
   r(c, x - 6, y - 3, 12, 8, '#6f355e')
-  r(c, x - 9, y - 10, 18, 11, dark)
-  r(c, x - 6, y - 13, 12, 3, id ? gold : mint)
-  r(c, x - 8, y - 10, 16, 4, purple)
-  r(c, x + v.face * 3 - 6, y - 6, 12, 4, pink)
-  r(c, x + v.face * 5 - 2, y - 6, 3, 3, cream)
   const dx = cos(v.angle),
     dy = sin(v.angle)
   l(c, x - 1, y - 1, x + dx * 15 - 1, y + dy * 15 - 1, dark, 5)
   l(c, x, y, x + dx * 15, y + dy * 15, pink, 2)
   l(c, x - 5 * v.face, y, x - 18 * v.face, y + R(3 * sin(t * 19)) - 3, purple, 2)
+  visor(c, x, y - 6, v.face, id)
 }
 export function constellation(c, g, s, e) {
   const m = s.sky,
@@ -475,28 +578,17 @@ export function constellation(c, g, s, e) {
       if (u < 1) glint(c, mix(x, e.x, u), mix(y, e.y, u) - 45 * sin(PI * u), 6, col)
       continue
     }
-    if (m.frame == null || m.frame < m.length || q.tag != null) {
-      ring(c, x, y, 17 + R(1.5 * sin(t * 7)), dark, 3)
-      ring(c, x, y, 17 + R(1.5 * sin(t * 7)), col)
-      for (let d = 0; d < 4; d++) {
-        const a = (PI * d) / 2 + t * 2
-        disk(c, x + cos(a) * 17, y + sin(a) * 17, 2, cream)
-      }
-      if (q.tag != null) {
-        ring(c, x, y, 12, col, 2)
-        r(c, x - 4, y - 5, 3, 11, col)
-        r(c, x + 2, y - 5, 3, 11, col)
-      } else {
-        disk(c, x, y, 10, dark)
-        glint(c, x, y, 10, col)
-      }
-    }
     const j = max(0, (m.frame || 0) - m.delay)
-    for (let i = j; i < q.frames.length; i += 5) {
+    // A tagged echo disappears at the catch. Don't draw footsteps
+    // ahead of it that the copy can never reach.
+    const last = q.tag ?? q.frames.length - 1
+    for (let i = j; i <= last; i += 5) {
       const f = q.frames[i]
       r(c, f.x - 2, f.y - 2, 5, 5, dark)
       r(c, f.x - 1, f.y - 1, 3, 3, i % 3 === 0 ? col : pink)
     }
+    if (m.frame == null || m.frame < m.length || q.tag != null)
+      traceStar(c, g.players[q.id], q, m, t, col)
     if (q.shade) shade(c, q.shade, t, q.id)
     else if (q.frames.length) {
       const v = q.frames[0]

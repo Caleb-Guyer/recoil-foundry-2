@@ -22,7 +22,7 @@ Highlight **Pair** on an early ticket to see how it works with a part you alread
 
 On Easy, press X for **Choose gear** if you want to pick your own loadout, try Express or find all the optional pickups from the beginning. Once you clear three legs, reach 90 XP or win a run, Enter goes straight to gear selection. Use **Q** on Easy for **Ride now** on an established career, including when introducing a friend. On a controller, use A to confirm, X for Choose gear and Y for the returning player's Ride now shortcut.
 
-This 57th desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 24 weapon evolutions, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
+This 58th desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 24 weapon evolutions, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
 
 ## Weapon evolutions
 
@@ -130,7 +130,7 @@ Change **Scenery** separately to pair any earned background with any outfit. **T
 
 On the return loop, leave the Kestrel’s filled red circle before the barbs close. The open mint circles mark kick targets. Jump above the bright crest of the Kiln King's wave. The Conductor's warning changes as the train clears the last pilot in its path.
 
-P1 keeps a cyan outline and P2 keeps an orange outline and twin exhausts, even in matching outfits. After the opening lessons, the pilot numbers return when a move calls for them. Watch the machinery for moving parts and the edges of the arena for incoming attacks. Two slashes show kick charges and the segmented bar beside the core icon shows its cooldown. Press Esc to check your gear, scrap and clock during a boss fight.
+P1 keeps a cyan outline and P2 keeps an orange outline and twin exhausts, even in matching outfits. After the opening lessons, the pilot numbers return when a move calls for them. Watch the machinery for moving parts and the edges of the arena for incoming attacks. The brass boot on loose wrecks also appears on returnable boss parts. It lights up in reach. Cyan or orange corners show which pilot can reach the part, and mint corners mean either pilot can. Two slashes show kick charges and the segmented bar beside the core icon shows its cooldown. Press Esc to check your gear, scrap and clock during a boss fight.
 
 Crowded volleys automatically shorten their trails around both pilots. Primary fire stays bright while secondary rounds shrink and distant effects settle into the background. Red danger markers and mint counter windows keep their full strength. The renderer combines sparks from simultaneous impacts without changing the hits.
 
@@ -634,6 +634,8 @@ Follow the path marked by the boss. The timing line above the boss health bar ha
 In Backfire, follow the lights on the engine. During the escape from Old Ironsides, match your pilot number to the opening. After a knockout, either gap works. A cross marks a fallen partner and the line beneath it fills during rescue. The corner panel shows the cost.
 
 Run `node --test tests/hud.test.mjs` to check the counters and pilot markers with in-memory input.
+
+Run `node tests/first-look.mjs` for three seeds of all 15 encounters in solo and co-op with stock equipment. Fixed inputs run for up to 90 seconds per fight. These traces check for gameplay changes. They cannot tell you what a human player understood. With `@napi-rs/canvas` installed, pass a folder name to also export 30 anonymous contact sheets. The first seven sheets in each mode start at the takeover so early deaths cannot hide the cues.
 
 ## Menus in 0.18.2
 

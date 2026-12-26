@@ -35,6 +35,7 @@ import {
   seat,
   attackTimer,
   kickCorners,
+  kickStamp,
   fuseX,
   bossMeter,
   ink as hudInk,
@@ -331,7 +332,7 @@ export function machine(c, g, e, t, pads, prompts) {
   if (e.hp <= 0 && !e.boss) {
     if (!e.hot) return
     y += sin(t * 8) * 2
-    cog(c, x, y, mint, true)
+    kickStamp(c, x, y, t, target && target.springs && target.dashCD < 0.075 && !target.kickHeld)
     ring(c, x, y, 10, mint)
   } else {
     if (e.night) drawNightCrew(c, g, e, t)

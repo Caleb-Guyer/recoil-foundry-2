@@ -1,5 +1,5 @@
 import { bosses } from './catalog.js'
-import { rect, text, line, clamp, cream, dark, gold, mint, red, R, canvas, canStamp } from './ink.js'
+import { rect, text, line, disk, clamp, cream, dark, gold, mint, red, R, canvas, canStamp } from './ink.js'
 
 export const ink = '#121327',
   panel = '#1d2039',
@@ -15,7 +15,62 @@ export function fieldOffset(g) {
 }
 export const seat = (p) => (p.id ? '#ff9c3c' : '#53e3fc')
 
+// The same concentric inlay marks the coin and the shootable thread knot.
+export function bullseye(c, x, y, armed) {
+  disk(c, x, y, 8, dark)
+  disk(c, x, y, 6, cream)
+  disk(c, x, y, 4, dark)
+  if (armed) disk(c, x, y, 2, red)
+  else rect(c, x - 5, y - 1, 11, 3, dark)
+}
+
+export function pistol(c, x, y, color) {
+  rect(c, x - 6, y - 4, 13, 4, color)
+  rect(c, x - 5, y - 1, 5, 4, color)
+  rect(c, x - 6, y + 2, 4, 3, color)
+  rect(c, x, y, 3, 1, color)
+  rect(c, x + 2, y + 1, 1, 2, color)
+  rect(c, x - 1, y + 2, 3, 1, color)
+  rect(c, x + 4, y - 5, 2, 1, color)
+}
+
+// Emboss the same spring boot into loose wrecks and returnable hardware.
+// The heel draws back, then the toe snaps out when a kick can connect.
+export function kickStamp(c, x, y, time, ready, scale = 1) {
+  const beat = (time * 1.8) % 1
+  const snap = ready && beat >= 0.28 && beat < 0.68
+  const color = ready ? mint : gold
+  x = R(x) + (snap ? 1 : -1)
+  y = R(y)
+  function block(dx, dy, w, h, ink) {
+    rect(c, x + scale * dx, y + scale * dy, w * scale, h * scale, ink)
+  }
+  // Cuff, high heel, stepped toe and a divided rubber sole.
+  block(-6, -6, 9, 10, dark)
+  block(-5, -2, 11, 8, dark)
+  block(-6, 0, 14, 5, dark)
+  block(-5, -5, 7, 2, color)
+  block(-4, -2, 5, 5, color)
+  block(-2, -1, 6, 4, color)
+  block(0, 0, 6, 3, color)
+  block(5, 1, 2, 2, color)
+  block(-1, -2, 3, 1, cream)
+  block(1, 0, 2, 1, dark)
+  block(-5, 4, 4, 1, cream)
+  block(1, 4, 6, 1, cream)
+  if (snap) {
+    block(-10, -1, 4, 1, cream)
+    block(-8, 2, 2, 1, mint)
+  }
+}
+
 // Wrecks and boss props share the same four corners at kick range.
+export function kickTint(players, first, second) {
+  if (!first && !second) return null
+  if (players.length === 1 || (first && second)) return mint
+  return seat(players[first ? 0 : 1])
+}
+
 export function kickCorners(c, x, y, size, color = mint) {
   for (const d of [-1, 1])
     for (const j of [-1, 1]) {

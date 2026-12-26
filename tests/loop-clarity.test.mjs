@@ -48,6 +48,22 @@ test('A white-hot ingot never signals kick readiness. Each cooled target lights 
   assert.equal(loopCue(g, true), 'JUMP THE WAVE')
 })
 
+test('Overlapping hooks only light the one the next kick will actually return', () => {
+  const p = { hp: 7, x: 240, y: 178, springs: 1, dashCD: 0 }
+  const targets = [223, 239].map(x => ({ x, y: 178, type: 'claw', start: 1, duration: 2 }))
+  const s = { locked: true, t: 0.85, targets }
+  const g = { players: [p], loopBoss: s }
+  const lights = () => targets.map(q => kickReady(g, q))
+  assert.deepEqual(lights(), [false, true])
+  p.kickHeld = true
+  assert.deepEqual(lights(), [false, false])
+  p.kickHeld = false
+  targets[1].sent = 1
+  assert.deepEqual(lights(), [true, false])
+  s.t = 3
+  assert.deepEqual(lights(), [false, false])
+})
+
 test('A fast Kestrel parry does not flash FIRE just before the ring appears', () => {
   const s = { kind: 'kestrel', turn: 1, difficulty: 2, answered: 1, move: 'feather',
     targets: [{ sent: 1.25 }], hazards: [] }

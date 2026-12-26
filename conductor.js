@@ -3,7 +3,7 @@
 // on the same timing even if a gun deals enough to fill all six stamps.
 import { markBacklash } from './backlash.js'
 import { clamp, rect as r, line, disk, ring, mint, cream, gold, red, at } from './ink.js'
-import { kickCorners } from './combat-ui.js'
+import { kickCorners, kickStamp, kickTint, pistol } from './combat-ui.js'
 const { hypot, min, max, ceil, round, sin, cos, PI } = Math
 const ink = '#101126',
   shade = '#333354',
@@ -323,7 +323,7 @@ export function conductorCue(g, shared = false) {
   return 'FIRE ON GREEN   /   STOP ON RED'
 }
 
-function ticket(c, q, t) {
+function ticket(c, q, t, ready) {
   const x = round(q.x),
     y = round(q.y),
     col = q.sent ? gold : mint
@@ -333,8 +333,10 @@ function ticket(c, q, t) {
   r(c, x - 13, y - 7, 27, 15, seaBlue)
   r(c, x - 12, y - 6, 25, 13, col)
   for (let j = -6; j <= 6; j += 4) r(c, x + 6, y + j, 1, 2, ink)
-  disk(c, x - 4, y, 5, ink)
-  disk(c, x - 4, y, 3, cream)
+  if (q.sent) {
+    disk(c, x - 4, y, 5, ink)
+    disk(c, x - 4, y, 3, cream)
+  } else kickStamp(c, x - 4, y, t, ready)
   for (const side of [-1, 1]) disk(c, x + side * 16, y, 3, ink)
   for (let j = 0; j < 3; j++)
     r(
@@ -429,6 +431,9 @@ export function conductorField(c, g) {
     }
   }
   for (const tr of s.trains) express(c, tr, t)
+  const target = (p) =>
+    p && !s.finished && !p.kickHeld && p.hp && p.springs && p.dashCD <= 0 && ticketTarget(s, p)
+  const first = target(g.players[0]), second = target(g.players[1])
   for (const q of s.tickets)
     if (!q.done) {
       if (!q.sent && !q.live) {
@@ -437,16 +442,10 @@ export function conductorField(c, g) {
           line(c, x + j * q.side * 6, q.y - 6, x + (j * 6 + 5) * q.side, q.y, mint, 3)
         continue
       }
-      ticket(c, q, t)
+      const ready = kickTint(g.players, q === first, q === second)
+      ticket(c, q, t, ready)
+      if (ready) kickCorners(c, q.x, q.y, 18 + round(1.5 * sin(t * 8)), ready)
     }
-  let marked
-  for (const p of g.players) {
-    if (s.finished || p.kickHeld || !p.hp || !p.springs || p.dashCD > 0) continue
-    const q = ticketTarget(s, p)
-    if (!q || q === marked) continue
-    kickCorners(c, q.x, q.y, 17 + round(1.5 * sin(t * 8)))
-    marked = q
-  }
 }
 export function drawConductor(c, g, e, t) {
   const s = g.conductor
@@ -501,10 +500,10 @@ export function drawConductor(c, g, e, t) {
     disk(c, u - 4, v - 25, 15, ink)
     disk(c, u - 4, v - 25, 12, glow)
     disk(c, u - 4, v - 25, 9, ink)
-    if (s.lit) r(c, u - 10, v - 27, 13, 5, red)
-    else {
-      line(c, u - 9, v - 26, u - 6, v - 23, mint, 3)
-      line(c, u - 6, v - 23, u, v - 30, mint, 3)
+    pistol(c, u - 4, v - 25, s.lit ? cream : mint)
+    if (s.lit) {
+      line(c, u - 13, v - 34, u + 2, v - 19, ink, 5)
+      line(c, u - 12, v - 33, u + 3, v - 18, red, 3)
     }
   })
 }

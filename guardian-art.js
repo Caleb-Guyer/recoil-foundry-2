@@ -2,6 +2,7 @@ import { slideProgress } from './guardian-habits.js'
 import { canRing, threadEdge } from './guardian-specials.js'
 import { direction, opening as assignedOpening } from './guardian-steps.js'
 import { insertCut } from './scanline.js'
+import { bullseye, kickStamp } from './combat-ui.js'
 // Secret siding machinery. Each figure articulates around its own hit centre.
 import { rect as r, line as l, disk, ring, R, clamp, dark, gold, cream, red, mint } from './ink.js'
 
@@ -557,14 +558,20 @@ export function drawGuardian(c, g, e, t) {
   if (e.guardian === 'loom') moth(c, e, t, h)
   if (e.guardian === 'bells') bell(c, e, t, h)
   if (e.guardian === 'mint') king(c, e, t, h)
-  if (e.hp > 0 && h.counter) {
-    const r = 25 + R(2 * sin(10 * t))
-    ring(c, -1, -1, r, dark, 4)
-    ring(c, 0, 0, r, mint, 2)
-    for (let i = 0; i < 4; i++) {
-      const u = (i * PI) / 2 + t * 2
-      star(c, r * cos(u), r * sin(u), 5, white)
+  const winding = e.mode === 'wind' && !h.phrase && !h.braced && !e.kickHeat && h.wind > 0.28
+  if (e.hp > 0 && (winding || h.counter)) {
+    // Retract the two brass shutters to expose the catch below the face.
+    const ready = g.players?.some((p) =>
+      p.hp && p.target === e.uid && p.springs && p.dashCD < 0.075 && !p.kickHeld)
+    const open = clamp(min(h.wind - 0.28, 1 - h.wind) / 0.21, 0, 1)
+    for (const side of sides) {
+      const x = side * R(h.counter ? 11 + 7 * open : 4 + 14 * open)
+      r(c, x - 3, 8, 7, 16, dark)
+      r(c, x - 2, 10, 5, 12, brass)
+      r(c, x - 2 - side, 11, 4, 10, h.counter ? mint : rust)
+      r(c, x - 2 - side, 12, 4, 2, white)
     }
+    if (h.counter) kickStamp(c, 0, 16, t, ready)
   } else if (e.hp > 0 && h.live && h.zones?.some((z) => z.type === 'rail')) {
     ring(c, -1, -1, 23, dark, 4)
     ring(c, 0, 0, 23, red, 2)
@@ -1123,7 +1130,12 @@ function knot(c, q, h, t) {
     cut(c, x + d * 6, y, 2, 3, wine)
     l(c, x - d * 7, y - 5, x + d * 6, y + 5, rose, 2)
   }
-  star(c, x, y, 3 + R(2 * sin(t * 9)), white)
+  bullseye(c, x, y, true)
+  const gap = 13 + R(2 * sin(t * 9))
+  for (const side of sides) {
+    r(c, x + side * gap - 2, y - 1, 5, 3, mint)
+    r(c, x - 1, y + side * gap - 2, 3, 5, mint)
+  }
 }
 
 function peal(c, q, h, crew, secondary = false) {
@@ -1131,7 +1143,7 @@ function peal(c, q, h, crew, secondary = false) {
   const top = low ? edge : 30
   const bottom = low ? 244 : edge
   const y = R((top + bottom) / 2)
-  const canKick = crew.some(p => p.hp && p.springs && !p.dashCD && canRing(q, p))
+  const canKick = crew.some(p => p.hp && !p.kickHeld && p.springs && !p.dashCD && canRing(q, p))
   const color = canKick ? mint : h.live ? cream : gold
   if (!h.live && !secondary) {
     r(c, 0, top, 512, bottom - top, '#ea442b2c')
@@ -1155,13 +1167,14 @@ function peal(c, q, h, crew, secondary = false) {
       r(c, x + d * q.r, top, 1, bottom - top, color)
     }
   }
-  for (let i = 0; i < 3; i++) {
-    const cx = x + (10 - i * 10) * dir
+  for (const i of [0, 2]) {
+    const cx = x + (13 - i * 13) * dir
     for (const d of sides) {
       l(c, cx - 2, y - 1, cx - dir * 6 - 2, y + 11 * d - 1, dark, 5)
       l(c, cx - 1, y, cx - dir * 6 - 1, y + 11 * d, i ? gold : color, 3)
     }
   }
+  kickStamp(c, x, y, h.age, canKick)
 }
 
 function bullion(c, q, h, t) {
@@ -1170,15 +1183,29 @@ function bullion(c, q, h, t) {
   // Keep the jagged red blast rim separate from the spinning gold
   // pickup. A mint halo always means the coin can still be stolen.
   const cx = q.landing ?? x, cy = q.lift ? 223 : y
-  disk(c, cx, cy, q.r, '#ff423033')
+  disk(c, cx, cy, q.r, h.wind > 0.72 ? '#ff423033' : '#ffbc4719')
   for (let i = 0; i < 40; i++) {
     const a = (i / 40) * 2 * PI - PI / 2
     const left = cx + cos(a) * q.r, top = cy + sin(a) * q.r
     const right = cx + cos(a + 0.12) * q.r, bottom = cy + sin(a + 0.12) * q.r
     l(c, left - 1, top - 1, right - 1, bottom - 1, dark, 4)
-    l(c, left, top, right, bottom, h.wind > 0.72 ? flame : red, 2)
+    l(c, left, top, right, bottom, h.wind > 0.72 ? flame : gold, 2)
   }
+  disk(c, x, y, q.grab, '#177e7bce')
   ring(c, x, y, q.grab, mint)
+  if (!q.roll) for (const side of sides) {
+    const edge = x + side * (27 + R(8 * (1 - (t * 2) % 1)))
+    for (const pad of [2, 1]) for (const dy of sides)
+      l(c, edge - pad, y - pad, edge + side * 5 - pad, y + dy * 5 - pad,
+        pad === 2 ? dark : mint, 2 * pad + 1)
+  }
+  // The gap between the two streams of sparks closes as the fuse burns.
+  for (const side of sides) {
+    const a = PI * (1 - h.wind) * side
+    const dx = x + sin(a) * q.grab, dy = y - cos(a) * q.grab
+    disk(c, dx, dy, 4, dark)
+    star(c, dx, dy, 4, cream)
+  }
   if (q.lift) {
     for (let i = h.wind + 0.09; i < 1; i += 0.065)
       disk(c, q.start + q.roll * i, 223 - q.lift * sin(PI * i), 2, mint)

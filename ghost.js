@@ -160,18 +160,41 @@ export function drawGhost(c, g, e, t) {
         }
       }
     }
-  if (e.mode === 'aim') {
+  if (e.mode === 'aim' || e.mode === 'dash') {
     const y = e.lane
-    rect(c, 0, y - trackRadius, 512, 2 * trackRadius, '#fc393638')
-    for (let d of [-trackRadius, trackRadius])
-      for (let x = 0; x < 512; x += 18) rect(c, x, y + d, 12, 2, red)
-    // Move whole chevrons through the lane. Fade each pair before the
-    // camera edge instead of slicing the last arrow in half.
+    const moving = e.mode === 'dash'
+    // The collision disk sweeps from here to the last stop. Round off
+    // the warning at both ends to leave the two corner refuges visible.
+    const left = Math.round(min(e.x, e.to)), right = Math.round(max(e.x, e.to))
+    const edge = moving ? gold : e.cd < 0.28 ? cream : red
+    const tint = '#cb183751'
+    rect(c, left, y - trackRadius, right - left + 1, 2 * trackRadius + 1, tint)
+    for (let i = 1; i <= trackRadius; i++) {
+      const h = Math.round(Math.sqrt(trackRadius ** 2 - i ** 2))
+      rect(c, left - i, y - h, 1, 2 * h + 1, tint)
+      rect(c, right + i, y - h, 1, 2 * h + 1, tint)
+    }
+    for (let i = -8; i <= 8; i++) {
+      const dx = Math.cos(i * PI / 16) * trackRadius
+      const v = y + Math.sin(i * PI / 16) * trackRadius
+      for (const x of [left - dx, right + dx]) {
+        rect(c, x - 2, v - 2, 5, 5, dark)
+        rect(c, x - 1, v - 1, 3, 3, edge)
+      }
+    }
+    for (const d of [-trackRadius, trackRadius]) {
+      for (let x = left; x < right; x += 18) {
+        const w = min(13, right - x)
+        rect(c, x, y + d - 2, w, 5, dark)
+        rect(c, x + 1, y + d - 1, w - 2, 3, edge)
+      }
+    }
+    // Fade each pair at the edge of the remaining route.
     c.save()
     const opacity = c.globalAlpha
-    for (let x = e.face * ((t * 84) % 44); x < 506; x += 44) {
-      if (x <= 6) continue
-      c.globalAlpha = opacity * min(1, (x - 6) / 14, (506 - x) / 14)
+    for (let x = e.face * ((t * 84) % 44); x < right - 6; x += 44) {
+      if (x <= left + 6) continue
+      c.globalAlpha = opacity * min(1, (x - left - 6) / 14, (right - 6 - x) / 14)
       for (const off of [-3, 3])
         for (let j = -3; j <= 3; j++) {
           const u = x + off + e.face * (1 - abs(j))
@@ -185,7 +208,10 @@ export function drawGhost(c, g, e, t) {
     for (let f of e.trace || []) {
       ring(c, f.x, f.y, 10, gold)
       disk(c, f.x, f.y, 6, red)
-      if (e.mode === 'embers') for (let i = 39; i < 240; i += 8) rect(c, f.x, i, 2, 4, gold)
+      if (e.mode === 'embers') {
+        const bottom = e.phase && g.difficulty !== 0 ? 244 : f.y
+        for (let i = 39; i < bottom - 4; i += 8) rect(c, f.x, i, 2, 4, gold)
+      }
     }
   if (e.shroud && !e.duel)
     for (let f of g.foes)
@@ -212,5 +238,15 @@ export function drawLamp(c, t) {
   disk(c, 0, 0, 4 + Math.round(sin(t * 9)), cream)
   for (let y of [-14, -10, 10, 14]) rect(c, -13, y, 27, 3, dark)
   for (let j of [-1, 0, 1]) rect(c, j * 4 - 1, 17, 2, 6, gold)
-  ring(c, 0, 0, 24, mint)
+  // Inward gunsight ticks distinguish destructible lamps from the
+  // round mint shelters and stars in the same encounter.
+  const r = 20 + Math.round(sin(t * 8) * 2)
+  for (const d of [-1, 1]) {
+    rect(c, d * r - 5, -2, 11, 5, dark)
+    rect(c, d * r - 4, -1, 9, 3, gold)
+    rect(c, d * (r - 3) - 1, -1, 3, 3, cream)
+    rect(c, -2, d * (r + 6) - 4, 5, 9, dark)
+    rect(c, -1, d * (r + 6) - 3, 3, 7, gold)
+    rect(c, -1, d * (r + 4) - 1, 3, 3, cream)
+  }
 }

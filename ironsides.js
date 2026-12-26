@@ -30,6 +30,7 @@ function cycle(s, period, warning, g) {
 function strike(g, a, p, x) {
   if (p.hp > 0) a.hurt(g, p, x)
 }
+const pressing = (t) => t >= 0.78 && t < 1.13
 function press(g, s, a) {
   const period = (s.duo ? 1.64 : 1.94) + (g.totalLegs === 10 ? 0.28 : 0)
   if (cycle(s, period, 0.78, g)) {
@@ -68,7 +69,7 @@ function press(g, s, a) {
     a.sound(g, 'slam', 256)
     for (const x of s.xs) a.burst(g, x, 236, gold, 6)
   }
-  if (t >= 0.78 && t < 1.13)
+  if (pressing(t))
     for (const p of g.players) {
       const x = s.xs.find((v) => abs(p.x - v) < 29)
       if (x != null && p.y < s.tip + 6) strike(g, a, p, x)
@@ -235,7 +236,7 @@ function band(c, x, y, w) {
     line(c, x + j + 3, y + 6, x + j + 9, y, gold, 2)
   }
 }
-function piston(c, x, y, t) {
+function piston(c, x, y, light) {
   if (y > 63) {
     // Two polished rails, a hydraulic cylinder and the red return spring.
     for (const d of [-1, 1]) {
@@ -264,12 +265,20 @@ function piston(c, x, y, t) {
   }
   band(c, x - 23, y - 12, 47)
   box(c, x - 26, y - 5, 53, 5, dark)
-  box(c, x - 24, y - 4, 49, 2, flash(t))
+  box(c, x - 24, y - 4, 49, 2, light)
 }
 function drawPress(c, s) {
+  const live = pressing(s.local)
+  const light = live || s.local < 0.96 ? flash(s.t) : steel
   for (const x of s.xs) {
     if (s.local < 0.96) {
       box(c, x - 28, top, 57, deck - top, '#ff341d3d')
+      // The two shoes meet on the deck on impact, even on the longer
+      // difficulty lead-ins. Airborne pilots see the descending face.
+      const gap = round(27 * (1 - s.progress))
+      box(c, x - 28, deck - 4, 57, 4, dark)
+      box(c, x - 27, deck - 3, 28 - gap, 2, light)
+      box(c, x + gap, deck - 3, 28 - gap, 2, light)
       for (const d of [-1, 1])
         for (let y = top; y < deck; y += 13) {
           box(c, x + d * 28 - 1, y, 3, 7, dark)
@@ -284,7 +293,18 @@ function drawPress(c, s) {
         }
       }
     }
-    piston(c, x, s.tip, s.t)
+    piston(c, x, s.tip, light)
+    // Solid rails cover only the live part of the stroke. They stay lit
+    // while the piston rests on the deck and go dark on the return.
+    if (live) {
+      const end = min(deck, s.tip + 6)
+      for (const d of [-1, 1]) {
+        box(c, x + d * 28 - 1, top, 3, end - top, dark)
+        box(c, x + d * 28, top, 1, end - top, red)
+      }
+      box(c, x - 28, end - 3, 57, 3, red)
+      box(c, x - 27, end - 2, 55, 1, cream)
+    }
     if (s.local >= 0.96 && s.local < 1.28) {
       const q = s.local - 0.96
       for (let i = 0; i < 8; i++) {
