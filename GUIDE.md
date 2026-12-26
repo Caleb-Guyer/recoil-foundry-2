@@ -549,6 +549,7 @@ node tests/loadout-views.mjs
 node tests/reward-views.mjs
 node tests/submenu-views.mjs
 node tests/hud-views.mjs
+node tests/hud-views.mjs --loop
 node tests/pilot-views.mjs
 ```
 

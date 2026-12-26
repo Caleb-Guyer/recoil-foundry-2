@@ -991,7 +991,16 @@ function glint(c, x, y, w, col = cream) {
 function diamond(c, x, y, w, h, col) {
   plate(c, col, x - w, y, x, y - h, x + w, y, x, y + h)
 }
-function warning(c, x, y, t, msg) {
+function warning(c, x, y, t, msg, prompts) {
+  if (prompts) {
+    // Friendly trails, orbitals and even the Star Reader's own paths
+    // cross the field after it is painted. Reserve the full plate.
+    prompts.unshift({
+      word: msg, x, y, other: x, row: y + (y < 90 ? 16 : -16),
+      draw: (u, v) => warning(c, u, v, t, msg),
+    })
+    return
+  }
   block(c, x - msg.length * 3 - 4, y - 2, 8 + msg.length * 6, 12, dark)
   label(c, msg, x, y, alertCol(t))
 }
@@ -1027,7 +1036,7 @@ function harpoon(c, x, y, t) {
   block(c, x - 8, y + 18, 17, 3, copper)
   glint(c, x, y + 12, 3, alertCol(t))
 }
-function sea(c, e, t) {
+function sea(c, e, t, prompts) {
   if (e.mode === 'bubbles') {
     for (const x of e.lanes) {
       lane(c, x, 42, 16, t)
@@ -1050,7 +1059,7 @@ function sea(c, e, t) {
   } else if (e.mode === 'valve') {
     const y = e.highTide ? 158 : 186
     for (let x = 0; x < 512; x += 16) block(c, x, y, 9, 2, alertCol(t))
-    warning(c, 256, y - 17, t, e.field?.kind === 'spray' ? 'DROP THEN JUMP' : 'FLOOD')
+    warning(c, 256, y - 17, t, e.field?.kind === 'spray' ? 'DROP THEN JUMP' : 'FLOOD', prompts)
   } else if (e.mode === 'flood') {
     const y = tideLevel(e)
     block(c, 0, y, 512, 246 - y, '#2d2a71bb')
@@ -1093,8 +1102,8 @@ export function drawValve(c, t) {
   disk(c, 0, 2, 4, mint)
   ring(c, -1, 1, 20, mint, 3)
 }
-function bell(c, e, t, who) {
-  sea(c, e, t)
+function bell(c, e, t, who, prompts) {
+  sea(c, e, t, prompts)
   const x = e.x,
     y = e.y,
     flash = e.flash > 0.69
@@ -1404,7 +1413,7 @@ function star(c, x, y, r, col) {
   diamond(c, x, y, R(r * 0.4), r, col)
   glint(c, x, y, R(r * 0.3))
 }
-export function clockFace(c, e, t, showHint = true) {
+export function clockFace(c, e, t, showHint = true, prompts) {
   if (e.hp <= 0) return
   if (e.mode === 'read' || e.mode === 'seal' || e.mode === 'retrace') {
     for (const { route, at, forward, cut, tail } of e.charts || []) {
@@ -1431,6 +1440,7 @@ export function clockFace(c, e, t, showHint = true) {
           clamp(y - 33, 38, 215),
           t,
           cut ? 'CUT' : forward ? 'CHASE' : 'MOVE',
+          prompts,
         )
       }
       if (e.mode === 'retrace') {
@@ -1483,8 +1493,8 @@ function drawRim(c, x, y) {
   disk(c, x, y, 29, dark)
   disk(c, x, y, 27, '#3a2a79')
 }
-function astral(c, e, t, who) {
-  clockFace(c, e, t)
+function astral(c, e, t, who, prompts) {
+  clockFace(c, e, t, true, prompts)
   const gl = e.flash > 0.68 ? cream : e.phase ? pink : '#80ecff'
   const f = e.flash > 0.68 ? foam : violet
   mirror(c, e.x, e.y, 1, () => {
@@ -1575,7 +1585,7 @@ function quartz(c, x, y, lean, w, col) {
   plate(c, cream, m, y + 5, x - w + 3, 245 - body * 0.47, x - 2, 245 - body * 0.32)
   plate(c, wine, x - 2, 245 - body * 0.32, x + w - 3, 245 - body * 0.52, x + w - 2, 244)
 }
-function boreWarnings(c, e, t) {
+function boreWarnings(c, e, t, prompts) {
   if (e.hp <= 0) return
   if (e.mode === 'rev') {
     const y = 168
@@ -1589,7 +1599,7 @@ function boreWarnings(c, e, t) {
     }
   } else if (e.mode === 'tunnel') {
     lane(c, e.dest, 39, 38, t)
-    warning(c, e.dest, 82, t, 'MOVE')
+    warning(c, e.dest, 82, t, 'MOVE', prompts)
   }
 }
 function drillBit(c, t, col) {
@@ -1621,8 +1631,8 @@ export function drawRadiator(c, x, y, hot) {
     block(c, x - 5, y + j * 4 - 9, 9, 1, hot ? mint : gold)
   }
 }
-function excavator(c, e, t) {
-  boreWarnings(c, e, t)
+function excavator(c, e, t, who, prompts) {
+  boreWarnings(c, e, t, prompts)
   const lamp = e.flash > 0.68 ? cream : e.phase ? tomato : honey
   const hot = e.mode === 'jam'
   const fast = e.mode === 'charge' || e.mode === 'rev' || e.mode === 'erupt'
@@ -1763,7 +1773,7 @@ function excavator(c, e, t) {
   c.restore()
 }
 const art = { kraken: bell, queen: empress, oracle: astral, digger: excavator }
-function fieldArt(c, f, t) {
+function fieldArt(c, f, t, prompts) {
   const q = min(1, f.age / f.lead),
     color = f.live ? cream : q > 0.72 ? red : gold
   const wash = f.live ? '#ff244987' : '#ff294835'
@@ -1787,7 +1797,7 @@ function fieldArt(c, f, t) {
       const x = 256 + d * (f.r - 14)
       for (const m of [-1, 1]) line(c, x, f.y, x + 6 * d, f.y + m * 5, mint, 2)
     }
-    if (!f.live) warning(c, 256, 47, t, 'MOVE IN')
+    if (!f.live) warning(c, 256, 47, t, 'MOVE IN', prompts)
   } else if (f.kind === 'honey') {
     for (const h of f.cells) {
       const { x, y } = h
@@ -1808,7 +1818,7 @@ function fieldArt(c, f, t) {
           const rad = (PI / 3) * j
           line(c, x, y, x + cos(rad) * f.r, y + sin(rad) * f.r, cream, 2)
         }
-      } else warning(c, x, y - 4, t, f.stack ? 'SHIFT' : 'MOVE')
+      } else warning(c, x, y - 4, t, f.stack ? 'SHIFT' : 'MOVE', prompts)
     }
   } else if (f.kind === 'spray') {
     block(c, 0, 32, 512, f.y - 32, f.live ? '#0759cfba' : wash)
@@ -1835,7 +1845,7 @@ function fieldArt(c, f, t) {
       block(c, x, y, 10, 2, foam)
       ring(c, x + 5, y + 8, 2, foam)
     }
-    if (!f.live) warning(c, 256, f.y + 7, t, 'JUMP')
+    if (!f.live) warning(c, 256, f.y + 7, t, 'JUMP', prompts)
   } else if (f.kind === 'quartz') {
     for (const x of f.lanes) {
       const half = f.width
@@ -1869,11 +1879,12 @@ function fieldArt(c, f, t) {
     }
   }
 }
-export function drawOutside(c, g, e, t) {
+export function drawOutside(c, g, e, t, prompts) {
   const who = g.players.find((p) => p.hp > 0) || g.players[0]
   c.save()
   if (e.hp <= 0) c.globalAlpha = clamp(g.finish, 0, 0.6)
-  if (e.hp > 0 && e.field && !g.show && !['idle', 'show'].includes(e.mode)) fieldArt(c, e.field, t)
-  art[e.kind](c, e, t, who)
+  if (e.hp > 0 && e.field && !g.show && !['idle', 'show'].includes(e.mode))
+    fieldArt(c, e.field, t, prompts)
+  art[e.kind](c, e, t, who, prompts)
   c.restore()
 }

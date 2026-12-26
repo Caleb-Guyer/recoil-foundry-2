@@ -487,11 +487,11 @@ export function pauseMenu(c, a) {
     intro = simpleRide(g),
     t = titleTime(a)
   r(c, 0, 0, 512, 288, ink)
-  heading(
-    c,
-    g.practice ? (a.practiceSlow ? 'Practice / Half speed' : 'Practice') : 'Paused',
-    rulesFor(g).name + '  /  ' + (g.guardian?.name || g.siding?.name || jobs[g.job][0]),
-  )
+  const title = g.practice ? (a.practiceSlow ? 'Practice / Half speed' : 'Practice') : 'Paused'
+  const stop = g.guardian?.name || g.siding?.name || jobs[g.job][0]
+  const difficulty = rulesFor(g).name
+  if (g.loop && !g.practice) heading(c, title, difficulty + '  /  Loop ' + g.loop, stop)
+  else heading(c, title, difficulty + '  /  ' + stop)
   if (!g.practice) trip(c, g, 101, 15)
   menu(c, a, 9, 43, 151, 25)
   r(c, 19, 174, 130, 1, rule)

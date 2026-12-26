@@ -399,7 +399,7 @@ export function drawCoil(c, x, y, color, center) {
   disk(c, x, y, 6, center)
 }
 
-export function drawHeart(c, g, e) {
+export function drawHeart(c, g, e, prompts) {
   const h = e.heart
   const night = axis(e)
   if (h.flare && h.age < h.lead + 10) {
@@ -450,22 +450,21 @@ export function drawHeart(c, g, e) {
         }
       }
     }
-    const w = 74
-    rect(c, labelX - w / 2 - 2, labelY - 4, w + 4, 19, dark)
-    label(
-      c,
-      vent
-        ? 'VENT ' + labels[night][j]
-        : h.hp[j]
-          ? (h.ready[j] ? 'FIRE ' : next ? 'NEXT ' : 'LOCK ') + labels[night][j]
-          : 'BROKEN',
-      labelX,
-      labelY - 1,
-      h.ready[j] && h.hp[j] && on ? cream : color,
-    )
-    rect(c, labelX - w / 2, labelY + 9, w, 4, '#493650')
-    rect(c, labelX - w / 2, labelY + 9, (w * h.hp[j]) / h.max[j], 4, h.flash[j] ? cream : color)
-    if (h.overdrive && !h.unlatched[j]) rect(c, labelX - 1, labelY + 8, 2, 6, dark)
+    const word = vent
+      ? 'VENT ' + labels[night][j]
+      : h.hp[j]
+        ? (h.ready[j] ? 'FIRE ' : next ? 'NEXT ' : 'LOCK ') + labels[night][j]
+        : 'BROKEN'
+    const draw = (u, v) => {
+      const w = 74
+      rect(c, u - w / 2 - 2, v - 3, w + 4, 19, dark)
+      label(c, word, u, v, h.ready[j] && h.hp[j] && on ? cream : color)
+      rect(c, u - w / 2, v + 10, w, 4, '#493650')
+      rect(c, u - w / 2, v + 10, (w * h.hp[j]) / h.max[j], 4, h.flash[j] ? cream : color)
+      if (h.overdrive && !h.unlatched[j]) rect(c, u - 1, v + 9, 2, 6, dark)
+    }
+    if (prompts) prompts.unshift({ word, x: labelX, y: labelY - 1, coil: j, draw })
+    else draw(labelX, labelY - 1)
     const x = e.x + (night ? d * 39 : 0),
       y = e.y + (night ? 0 : d * 36)
     drawCoil(c, x, y, color, h.flash[j] ? cream : h.hp[j] ? gold : steel)

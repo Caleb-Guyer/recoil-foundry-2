@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { pilotTags, finalOrder, rescueCall } from '../pilot-hud.js'
+import { pilotTags, drawTags, finalOrder, rescueCall } from '../pilot-hud.js'
 import { pilotOrder, rivalCue } from '../show-view.js'
 import { fieldOffset } from '../combat-ui.js'
 import { waveX } from '../rush.js'
@@ -239,4 +239,55 @@ test('A passing shot clears the tag, which eases back across worker snapshots', 
   assert.ok(back.left > moved.left && back.left < home.left)
   g.clock += 0.3
   assert.equal(tag().left, home.left)
+})
+
+test('A fan of shots leaves the empty warning and its pointer clear beside a pilot at the ceiling', () => {
+  // Bridge out, stop 20. Play the same fan from both sides of the train.
+  for (const direction of [1, -1]) {
+    const g = scene()
+    g.show = null
+    const x = (v) => (direction === 1 ? v : 512 - v)
+    Object.assign(g.players[0], { x: x(29), y: 80 })
+    let side
+    for (let i = 0; i < 3; i++) {
+      g.clock = (396 + i) / 60
+      Object.assign(g.players[1], { x: x(244 + 3 * i), y: 42, dry: (4 - i) / 60 })
+      g.enemy = [
+        { x: x(202 - 2 * i), y: 77 - 2 * i, r: 4 },
+        { x: x(235), y: 63 - 3 * i, r: 4 },
+        { x: x(268 + 2 * i), y: 77 - 2 * i, r: 4 },
+      ]
+      const [tag] = pilotTags(g, null, null, 0, 0, true)
+      assert.equal(tag.label, 'EMPTY')
+      assert.ok(tag.side)
+      side ??= tag.side
+      assert.equal(tag.side, side)
+      let pointer = false
+      drawTags({
+        fillRect(x, y, w, h) {
+          if (x < tag.left || x >= tag.left + tag.width) pointer = true
+          assert.ok(y >= 35 && y + h <= 261)
+          for (const b of g.enemy)
+            assert.ok(x + w <= b.x - 6 || x > b.x + 6 || y + h <= b.y - 6 || y > b.y + 6)
+        },
+      }, g, [tag])
+      assert.ok(pointer)
+    }
+  }
+})
+
+test('Twin FIRE prompts stay separate when a shot traps both pilots at the upper wall', () => {
+  const g = scene()
+  g.job = 'queen'
+  const [p, q] = g.players
+  Object.assign(p, { x: 504, y: 47 })
+  Object.assign(q, { x: 499, y: 50 })
+  const tags = () => pilotTags(g, { calls: ['FIRE', 'FIRE'] }, null, 0, 0, true)
+  tags()
+  q.x = p.x
+  g.enemy = [{ x: 444, y: 80, r: 5 }]
+  const [a, b] = tags()
+  assert.equal(b.side, -1)
+  assert.ok(b.top >= 35 && b.top + 20 <= a.top)
+  assert.ok(a.left > g.enemy[0].x + g.enemy[0].r + 2)
 })

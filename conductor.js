@@ -378,7 +378,7 @@ function express(c, tr, t) {
     r(c, 32, -4, 13, 2, cream)
   })
 }
-export function conductorField(c, g) {
+export function conductorField(c, g, prompts) {
   const s = g.conductor,
     t = s.t
   if (s.finished) return
@@ -431,7 +431,9 @@ export function conductorField(c, g) {
         g.players.some((p) => readyFor(p, q)) &&
         (!hint || Math.abs(q.y - hint.y) > 14 || Math.abs(q.x - hint.x) > 35)
       ) {
-        label(c, 'KICK', clamp(q.x, 24, 488), q.y - 29, mint)
+        const x = clamp(q.x, 24, 488)
+        if (prompts) prompts.unshift({ word: 'KICK', x, y: q.y - 29, other: x, row: q.y + 19, color: mint })
+        else label(c, 'KICK', x, q.y - 29, mint)
         hint = q
       }
     }

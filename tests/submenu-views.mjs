@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { drawHero } from '../actors.js'
 import { guns } from '../catalog.js'
-import { cargoPages, model } from '../session.js'
+import { act, cargoPages, model } from '../session.js'
+import { text, cream } from '../ink.js'
 import { render } from '../ui.js'
 import { start, addFoe } from '../run.js'
 import { practiceBosses } from '../practice.js'
@@ -230,4 +231,34 @@ for (const padHints of [false, true]) {
   }
 }
 
-console.log('Pause, practice, career notices, calm previews and results passed.')
+a.screen = 'pause'
+render(c, a)
+const trackOnLoop = region(0, 0, 290, 38)
+const loopLabel = region(340, 0, 154, 38)
+a.g.loop = 1
+render(c, a)
+assert.ok(trackOnLoop.equals(region(0, 0, 290, 38)), 'Pause loop number touches the leg track')
+assert.ok(!loopLabel.equals(region(340, 0, 154, 38)), 'Pause hides the loop number')
+
+// The journal returns to its source screen, even after the train stops.
+Object.assign(a.g, { cargo: {}, choices: [{ id: 'bounce' }] })
+for (const [source, label] of [['pause', 'To pause menu'], ['draft', 'To tickets'], ['over', 'To results']]) {
+  const width = label.length * 6 - 1
+  sprite.fillStyle = '#0c0e20'
+  sprite.fillRect(0, 0, width, 7)
+  text(sprite, label, 0, 0, cream)
+  const match = Buffer.from(sprite.getImageData(0, 0, width, 7).data)
+  for (const padHints of [false, true]) {
+    for (const freightPreview of [false, true]) {
+      Object.assign(a, { screen: 'journal', cursor: 0, padHints, fromJournal: [source, 0], freightPreview })
+      render(c, a)
+      const b = a.bounds.find((q) => q.key === 'KeyR')
+      assert.ok(b, 'No journal return target')
+      const x = b.x + b.w - 10 - width
+      assert.ok(match.equals(region(x, 270, width, 7)), 'Wrong journal destination for ' + source)
+      act(a, 'KeyR')
+      assert.equal(a.screen, source)
+    }
+  }
+}
+console.log('Pause, practice, career notices, calm previews, journal returns and results passed.')

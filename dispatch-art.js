@@ -1,5 +1,5 @@
 import { at, rect as r, line, disk, text, cream, mint } from './ink.js'
-import { ink, fog, panel, sun, blade, type, heading, footer, bound } from './panels.js'
+import { ink, fog, panel, sun, blade, type, stopHeading, footer, bound } from './panels.js'
 import { world } from './world.js'
 import { specialCalls } from './dispatches.js'
 import { contraband, contrabandIcon } from './contraband.js'
@@ -241,7 +241,7 @@ export function dispatchScreen(c, a) {
   r(c, 0, 0, 512, 288, '#10143080')
   r(c, 148, 38, 364, 222, ink)
   const [title, prompt] = specialCalls[s.id]
-  heading(c, title, 'Leg ' + g.level + ' clear   /   ' + prompt)
+  stopHeading(c, g, title, prompt)
   const mixed = s.choices[0].kind !== s.choices[1].kind
   for (const [i, b] of s.choices.entries()) {
     const y = 48 + i * 86,

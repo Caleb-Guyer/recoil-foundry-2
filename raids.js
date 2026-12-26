@@ -258,10 +258,39 @@ function saw(c, x, y, t) {
   disk(c, x + 1, y + 1, 5, dark)
   disk(c, x + 1, y + 1, 2, gold)
 }
-export function drawRaid(c, g) {
+// Callouts can interrupt a dashed guide, but must never hide the moving
+// parts of an attack. Match the reflected ceiling drills as well.
+export function raidBlocks(f, x, y, half) {
+  switch (f.kind) {
+    case 'digger':
+      return f.drills.some((d) => {
+        const v = d.from == null ? y : d.from + 244 - y
+        return f.t >= d.delay && abs(x - d.x) < half + 14 && v >= d.top - 6 && v <= 250
+      })
+    case 'baron':
+      return f.bombs.some((b) =>
+        !b.burst && f.t >= b.wait && abs(x - b.x) < half + 6 && abs(y - b.y + 4) < 16)
+    case 'twins':
+      return f.saws.some((b) => abs(x - b.x) < half + 20 && abs(y - b.y) < 24)
+    case 'oracle':
+      return f.echoes.some((q) => !q.fired && abs(x - q.x) < half + 10 && abs(y - q.y) < 16)
+    case 'marshal':
+      return f.fired && abs(y - sight(f, x)) < 20 + abs(f.slope || 0) * half
+    default:
+      return false
+  }
+}
+
+export function drawRaid(c, g, prompts) {
   const f = g.raidEvent
   if (!f || g.finish) return
   const flash = Math.floor(f.t * 9) % 2 ? gold : red
+  // Telegraph geometry stays at the collision site. Queue the associated
+  // lettering with the other warnings, including when the camera overtakes it.
+  function warn(word, x, y, color) {
+    if (!prompts) return label(c, word, x, y, color)
+    prompts.unshift({ word, x, y, color, other: x, row: y + (y < 100 ? 14 : -14), raid: true })
+  }
   if (f.kind === 'marshal') {
     if (f.slope) {
       for (let i = 0; i < 512; i += 3) {
@@ -276,14 +305,14 @@ export function drawRaid(c, g) {
           rect(c, x, y - w * 0.4, 3, 0.8 * w, cream)
         }
       }
-      if (!f.fired) label(c, f.tactic, g.cam + 256, sight(f, g.cam + 256) - 14, cream)
+      if (!f.fired) warn(f.tactic, g.cam + 256, sight(f, g.cam + 256) - 14, cream)
       return
     }
     const y = f.y
     if (!f.fired) {
       rect(c, g.cam, y - 7, 512, 15, '#ff2c4538')
       for (let x = 0; x < 512; x += 14) rect(c, g.cam + x, y, 8, 2, flash)
-      label(c, 'FIRING LINE', g.cam + 256, y - 14, cream)
+      warn('FIRING LINE', g.cam + 256, y - 14, cream)
     } else {
       const s = 12 * (1 - (f.t - 1.1) / 0.27)
       rect(c, g.cam, y - s, 512, 2 * s, red)
@@ -296,7 +325,7 @@ export function drawRaid(c, g) {
       if (f.t < b.wait) {
         for (let v = y + 7; v < 242; v += 13) rect(c, b.x, v, 2, 7, flash)
         disk(c, b.x, y, 7, dark)
-        label(c, '!', b.x, y - 4, flash)
+        warn('!', b.x, y - 4, flash)
       } else {
         rect(c, b.x - 5, b.y - 13, 11, 16, dark)
         rect(c, b.x - 4, b.y - 11, 9, 14, red)
@@ -380,7 +409,7 @@ export function drawRaid(c, g) {
           rect(c, d.x - (f.tactic ? 16 : 13), row(y, 6), 2, 6, flash)
           rect(c, d.x + (f.tactic ? 15 : 12), row(y, 6), 2, 6, flash)
         }
-        label(c, '!', d.x, row(211, 7), cream)
+        warn('!', d.x, row(211, 7), cream)
         rect(c, d.x - 12, row(239, 4), 24, 4, flash)
         continue
       }
@@ -399,7 +428,7 @@ export function drawRaid(c, g) {
     for (const [i, b] of f.saws.entries()) {
       if (f.t < 0.95) {
         for (let x = 0; x < 512; x += 15) rect(c, g.cam + x, b.y, 7, 1, flash)
-        label(c, i ? '>>>' : '<<<', b.x + (i ? 30 : -30), b.y - 13, flash)
+        warn(i ? '>>>' : '<<<', b.x + (i ? 30 : -30), b.y - 13, flash)
       }
       saw(c, b.x, b.y, f.t)
     }

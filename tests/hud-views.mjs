@@ -227,3 +227,58 @@ for (let i = 0; i <= 585; i++) {
   empty('#ff7665', 53, 85, 140, 300)
 }
 console.log('HUD checks passed. Pickups, pilot tags, impact shake, boss objectives and spawn markers.')
+
+// Regression frames from one uninterrupted co-op ride. A missing prompt
+// should fail just as a clipped one would, even with both builds maxed.
+if (process.argv.includes('--loop')) {
+  const { recordTour } = await import('./tour-record.mjs')
+  const { model, tick, act } = await import('../session.js')
+  const tape = recordTour({ max: true, loop: true })
+  const a = model()
+  const g = startReplay(tape.seed, tape.guns, tape.options, true)
+  Object.assign(a, { g, prof: g.profile, two: true, screen: 'play' })
+  const samples = [
+    [7, 97, 'HOLD', mint, 65, 110],
+    [12, 1, 'MOVE IN', '#ff5337', 35, 86],
+    [16, 568, 'STOP', mint, 30, 88],
+    [19, 526, 'OVERDRIVE', gold, 44, 95],
+    [20, 396, 'EMPTY', '#ff7665', 30, 90],
+    [24, 1746, 'LOCK LOW', '#6481aa', 190, 226],
+    [24, 1840, 'NEXT HIGH', gold, 64, 107],
+    [24, 1863, 'VENT LOW', '#ff5337', 190, 226],
+    [24, 2078, 'FIRE HIGH', cream, 64, 107],
+    [24, 2166, 'FIRE LOW', cream, 190, 226],
+    [25, 135, 'DODGE THE FOUR VIOLET CIRCLES.', gold, 262, 285],
+    [26, 124, 'MIRROR GATE / SHOOT THROUGH THE GLASS', mint, 262, 285],
+    [29, 4, 'LOOT', gold, 56, 196],
+    [34, 13, 'LOOT', gold, 56, 196],
+    [36, 3, 'SHIFT', '#ff5337', 156, 224],
+    [36, 247, 'FIRE', '#121327', 129, 232, 0, 140],
+    [48, 684, 'KICK', mint, 92, 210],
+  ]
+  let n = 0, leg = 0, frame = 0
+  for (const u of tape.actions) {
+    if (!Array.isArray(u)) {
+      for (let i = 0; i < tape.menuTicks; i++) tick(a)
+      act(a, u.key, u.index)
+      continue
+    }
+    const stop = (g.loop || 0) * 24 + g.level
+    if (leg !== stop) {
+      leg = stop
+      frame = 0
+    }
+    tick(a, u)
+    g.sounds.length = a.sounds.length = 0
+    frame++
+    if (samples[n]?.[0] !== leg || samples[n][1] !== frame) continue
+    const [, , word, ...bounds] = samples[n++]
+    playfield(c, g)
+    caption(word)(...bounds)
+  }
+  assert.equal(n, samples.length)
+  assert.equal(g.mode, 'win')
+  assert.equal(g.profile.miles, 48)
+  assert.equal(g.score, tape.score)
+  console.log(n + ' replay captions passed through the Conductor.')
+}

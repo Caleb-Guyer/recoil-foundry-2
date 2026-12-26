@@ -53,11 +53,11 @@ import { drawLoopBoss, loopField } from './loop-boss-art.js'
 import { loopCue } from './loop-boss.js'
 import { drawBacklash, backlashCue } from './backlash.js'
 import { drawConductor, conductorField, conductorCue } from './conductor.js'
-import { nightSky, drawNightShift } from './night-shift.js'
+import { nightSky, drawNightShift, nightEvents } from './night-shift.js'
 import { drawArea, drawObjective, tips } from './areas.js'
 import { outside, drawOutside } from './outsiders.js'
 import { beasts, drawBeast, drawBeastField } from './bestiary.js'
-import { drawRaid, raids } from './raids.js'
+import { drawRaid, raids, raidBlocks } from './raids.js'
 import { trophyHooks } from './trophies.js'
 import { recovery, validMark, mortarRadius } from './sim.js'
 import { cores, coreHooks } from './cores.js'
@@ -326,7 +326,7 @@ export function machine(c, g, e, t, pads, prompts) {
     else if (e.boss && g.loopBoss) drawLoopBoss(c, g, e, t)
     else if (e.guardian) drawGuardian(c, g, e, t)
     else if (e.kind === 'ghost') drawGhost(c, g, e, t, prompts)
-    else if (outside[e.kind]) drawOutside(c, g, e, t)
+    else if (outside[e.kind]) drawOutside(c, g, e, t, prompts)
     else {
       // Scale ground machines about their feet rather than burying their tracks.
       const rise = e.elite && !e.fly && e.ground ? (244 - e.ground) * 0.25 : 0
@@ -463,9 +463,20 @@ export function machine(c, g, e, t, pads, prompts) {
         text(c, hint, left + 5, row - 3, seat(target), 1, 'center')
         left += 11
       }
-      if (e.vault && !hint && (!simpleRide(g) || marked)) label(c, 'KICK', left + 13, row - 3, mint)
-      else if (e.hunter || e.cart)
-        label(c, e.hunter ? '+18' : 'LOOT', left + (e.hunter ? 10 : 13), row - 3, gold)
+      const kick = e.vault && !hint && (!simpleRide(g) || marked)
+      if (kick || e.hunter || e.cart) {
+        const word = kick ? 'KICK' : e.hunter ? '+18' : 'LOOT'
+        const color = kick ? mint : gold
+        const u = left + (!kick && e.hunter ? 10 : 13)
+        if (prompts)
+          prompts.push({
+            word, color, x: u, y: row - 3, other: u,
+            // A pilot flying above a loot cart can occupy both nearby
+            // rows. The opposite edge of the cart stays in view.
+            row: e.cart ? R(y) - side * (R(e.r) + 19) - 3 : row - 3 + 13 * side,
+          })
+        else label(c, word, u, row - 3, color)
+      }
     } else if (e.burn > 0)
       for (let j = -1; j < 2; j++) r(c, x + j * 5, y - e.r - 3 - sin(t * 29 + j) * 3, 2, 5, gold)
   }
@@ -546,12 +557,41 @@ function inWarning(f, players, x, y, half) {
   return false
 }
 
+// Keep each coil's status and meter together. Follow the last open space
+// in its lane when a pilot passes, then settle back at the original anchor.
+const coilOffsets = new WeakMap()
+function coilPosition(g, sign, x, y, blocked) {
+  let pair = coilOffsets.get(g.players)
+  if (!pair) coilOffsets.set(g.players, (pair = []))
+  const last = pair[sign.coil]
+  const age = last ? g.clock - last.time : 0
+  const shift = last && age >= 0 && age < 0.1 ? last.shift : 0
+  const travel = R(Math.max(0, age) * 240)
+  const home = x + shift - clamp(shift, -travel, travel)
+  const safe = (u) =>
+    (g.job !== 'ghost' || (sign.coil ? u >= 300 : u <= 212)) &&
+    !blocked(u, y - 2, 41) &&
+    !blocked(u, y + 8, 41)
+  for (let d = 0; d <= 468; d += 4) {
+    let u = home - d
+    if (!safe(u)) {
+      if (!d || !safe(home + d)) continue
+      u = home + d
+    }
+    pair[sign.coil] = { shift: u - x, time: g.clock }
+    return u
+  }
+  return x
+}
+
 // Place pop-ups in screen space, including during a recoil climb. Reserve
 // the pilot silhouettes and their overhead instructions before placing text.
 function feedback(c, g, tags, left, top, load, boss, prompts) {
   const messages = []
   function occupied(x, y, half) {
     return (
+      // The leading flames extend up to 26 pixels past the damage plane.
+      (g.job === 'escape' && x + left - half <= g.fire + 26) ||
       tags.some(
         (t) =>
           y + 14 >= t.top &&
@@ -566,11 +606,12 @@ function feedback(c, g, tags, left, top, load, boss, prompts) {
           abs(y + 3 + top - e.y) < e.r + 26,
       ) ||
       g.players.some((p) => abs(x + left - p.x) < half + 16 && abs(y + 4 + top - p.y) < 20) ||
-      messages.some((m) => abs(x - m.x) < half + m.half && abs(y - m.y) < 12) ||
+      messages.some((m) => abs(x - m.x) < half + m.half && abs(y - m.y) < m.height) ||
       (g.pressure?.fuse &&
         abs(x + left - g.pressure.fuse.x) < half + 37 &&
         abs(y + 3 + top - g.pressure.fuse.y) < 42) ||
       inWarning(g.pressure?.event, g.players, x + left, y + top + 3, half) ||
+      (!g.finish && g.raidEvent && raidBlocks(g.raidEvent, x + left, y + top + 3, half)) ||
       g.enemy.some((b) => {
         const pad = shotPadding(b)
         return abs(x + left - b.x) < half + pad && abs(y + 3 + top - b.y) < 5 + pad
@@ -585,16 +626,22 @@ function feedback(c, g, tags, left, top, load, boss, prompts) {
   if (!g.finish) {
     for (const sign of prompts) {
       const { word, color } = sign
-      const half = word.length * 3 + (sign.draw ? 7 : 2)
+      const coil = sign.coil != null
+      const half = coil ? 41 : word.length * 3 + (sign.draw ? 7 : 2)
       let x = sign.x - left
       let y = R(sign.y - top)
-      if (blocked(x, y, half)) {
+      if (sign.raid && word === '!') {
+        if (x < 0 || x >= 512) continue
+        x = clamp(x, half, 512 - half)
+      }
+      if (coil) x = coilPosition(g, sign, x, y, blocked)
+      else if (blocked(x, y, half)) {
         if (sign.other == null) continue
-        x = sign.other - left
+        if (sign.other !== sign.x) x = sign.other - left
         y = R(sign.row - top)
         if (blocked(x, y, half)) continue
       }
-      messages.push({ x, y, half, word })
+      messages.push({ x, y, half, word, height: coil ? 19 : 12 })
       if (sign.draw) sign.draw(x + left, y + top)
       else caption(c, word, x + left, y + top, color)
     }
@@ -620,8 +667,22 @@ function feedback(c, g, tags, left, top, load, boss, prompts) {
     const anchor = R(f.x - left)
     if (anchor < -6 || anchor > 518) continue
     const half = String(f.n).length * 3 + 2
-    const x = clamp(anchor, half + 1, 511 - half)
+    let x = clamp(anchor, half + 1, 511 - half)
     let y = clamp(R(f.y - top - (loss ? 20 : 0) - 19 * (1 - f.life / f.dur)), ceiling, 240)
+    // The victory ticket slides left across this band. Clear the whole
+    // path before it arrives, including lingering mutation instructions.
+    if (g.finish && (!boss || g.finale?.escaped || g.finish <= 0.48) && y >= 102 && y <= 152)
+      y = 99
+    // A raid can pass directly through a perk notification. Search the
+    // two nearby rows before dropping it or covering the live attack.
+    if (g.raidEvent && !g.finish && raidBlocks(g.raidEvent, x + left, y + top + 3, half)) {
+      if (y - 24 >= ceiling && !occupied(x, y - 24, half)) y -= 24
+      else if (y + 24 <= 240 && !occupied(x, y + 24, half)) y += 24
+      else {
+        const side = x < 256 ? 1 : -1
+        x += side * (half + 22)
+      }
+    }
     if (occupied(x, y, half)) {
       if (!loss || y - 12 < ceiling || occupied(x, y - 12, half)) continue
       y -= 12
@@ -634,7 +695,7 @@ function feedback(c, g, tags, left, top, load, boss, prompts) {
       )
     )
       continue
-    messages.push({ x, y, half, word: f.n })
+    messages.push({ x, y, half, word: f.n, height: 12 })
     caption(c, f.n, x + left, y + top, loss ? '#ff957b' : f.col)
   }
 }
@@ -944,12 +1005,12 @@ export function playfield(
   drawOddities(c, g)
   if (g.loop) {
     drawContraband(c, g)
-    drawNightShift(c, g)
+    drawNightShift(c, g, prompts)
     drawNightField(c, g)
   }
   if (!g.finish) {
     if (g.loopBoss) loopField(c, g)
-    if (g.conductor) conductorField(c, g)
+    if (g.conductor) conductorField(c, g, prompts)
     if (g.conductor || g.loopBoss) drawBacklash(c, g)
     if (g.show) showField(c, g)
   }
@@ -1028,8 +1089,8 @@ export function playfield(
     c.globalAlpha = 1
   }
   if (helmets) for (const paint of helmets) paint()
+  drawRaid(c, g, prompts)
   feedback(c, g, tags, cam - sx, -sy, load, boss, prompts)
-  drawRaid(c, g)
   drawPressure(c, g)
   // Tags track the rounded camera, but cannot be buried by a burst.
   // Enemy ammunition still owns the foreground.
@@ -1185,7 +1246,7 @@ function routePanel(c, g, pads) {
   text(c, scene, mid + 9, 7, cream)
 }
 
-function jobPanel(c, g, help) {
+export function jobPanel(c, g, help) {
   const msg =
     g.done === g.total && !g.arena
       ? 'REACH THE FRONT >'
@@ -1201,7 +1262,15 @@ function jobPanel(c, g, help) {
   r(c, 132, 263, 1, 19, hudRule)
   r(c, 379, 263, 1, 19, hudRule)
   if (!lockerStrip(c, g)) {
-    text(c, help, 256, g.contract ? 263 : 269, g.toastT > 0 ? mint : cream, 1, 'center')
+    // A pickup can replace the shared toast on the very next tick. Keep
+    // the dodge visible, then the live night event for its opening window.
+    const raid = !g.finish && g.raidEvent
+    const shift = !g.finish && g.shift
+    const event = shift?.t > 0 && shift.t < 2.35 && nightEvents[shift.id]
+    const toast = g.toastT > 0 && g.toast !== nightEvents[g.lastShift] && g.toast
+    const notice = raid ? raid.hint || raids[raid.kind][1] : event || toast
+    const color = raid ? sun : notice ? mint : cream
+    text(c, notice || help, 256, g.contract ? 263 : 269, color, 1, 'center')
     if (g.contract) {
       const bonus = 'BONUS   ' + contracts[g.contract][0]
       text(c, bonus, 256, 275, success(g) ? mint : hudFog, 1, 'center')
@@ -1547,12 +1616,7 @@ function hud(c, g, bossesNow, order, pads, calm) {
     bossMeter(c, jobs[g.job][0], bossesNow)
     if (order) return showBar(c, g, order)
   }
-  let help =
-    g.toastT > 0
-      ? g.toast
-      : g.job === 'heist'
-        ? 'JUMP + FIRE DOWN FOR HEIGHT'
-        : sidingHint(g) || jobs[g.job][1]
+  let help = g.job === 'heist' ? 'JUMP + FIRE DOWN FOR HEIGHT' : sidingHint(g) || jobs[g.job][1]
   if (!g.loop && g.level === 1 && g.clock < 16) {
     help =
       !g.kills && !g.players[0].shots
@@ -1569,9 +1633,7 @@ function hud(c, g, bossesNow, order, pads, calm) {
               : 'JUMP + S + F TO RIDE RECOIL'
             : sidingHint(g) || jobs[g.job][1]
   }
-  if (g.toastT > 0) help = g.toast
-  else if (g.raidEvent) help = g.raidEvent.hint || raids[g.raidEvent.kind][1]
-  else if (g.lift > 48) help = 'RELEASE FIRE + TAP DOWN TO DIVE'
+  if (g.lift > 48) help = 'RELEASE FIRE + TAP DOWN TO DIVE'
   else if (!g.arena && g.scene >= 8 && g.clock > 3.7 && g.clock < 6.5) help = tips[g.scene]
   else if (mailNear(g)) help = 'JUMP + FIRE DOWN FOR AIR MAIL'
   if (!bossesNow.length) {

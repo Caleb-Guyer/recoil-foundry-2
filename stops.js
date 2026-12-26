@@ -16,6 +16,7 @@ import {
   measure,
   blade,
   heading,
+  stopHeading,
   keycap,
   footer,
   badge,
@@ -477,7 +478,8 @@ function ticketHeader(c, a, offer, route) {
   const g = a.g
   heading(c, learning(g) ? (offer ? 'Pick a part' : 'Choose an upgrade') : 'Pick a ticket', g.scrap + ' scrap')
   cog(c, 486 - (String(g.scrap).length + 6) * 6, 18)
-  text(c, 'Leg ' + (g.level + 1) + '/' + total(g), 397, 15, cream, 1, 'right')
+  if (g.loop) text(c, 'Loop ' + g.loop, 397, 8, sun, 1, 'right')
+  text(c, 'Leg ' + (g.level + 1) + '/' + total(g), 397, g.loop ? 22 : 15, cream, 1, 'right')
   if (offer) {
     const col = a.hoverKey === 'ArrowUp' ? cream : route ? mint : sun
     const label = route ? 'Back to main route' : 'Secret / ' + offer.name
@@ -549,7 +551,7 @@ export function draft(c, a) {
   for (let i = 0; i < 3; i++) ticket(c, a, i, t, shared, !fullRack && bonuses[i], hints[i])
   if (shared) commonStop(c, b, route)
   const reward = g.raid
-    ? 'Raid +15   +' + g.earned + ' XP'
+    ? 'Earned +15 scrap   +' + g.earned + ' XP'
     : g.bonus
       ? 'Next extra  ' + extraCost(g)
       : (g.lastJob ? 'Bonus +9   ' : '') + '+' + g.earned + ' XP'
@@ -619,7 +621,7 @@ export function draft(c, a) {
     ? (total(g) === 24 ? 'Break both coils' : '3 phases + escape') +
       (g.difficulty === 0 ? '   /   Escape hits cost 1 HP' : '   /   Escape hits cost 2 HP')
     : risk
-      ? 'Raid  +15 scrap   +10 XP'
+      ? 'Next raid  +15 scrap   +10 XP'
       : counter && (!g.awards?.length || a.age % 5 >= 2.5) ? counter : news
   text(c, note, 494, infoY, finale || risk ? sun : note === counter ? mint : fog, 1, 'right')
   footer(c, a, [
@@ -653,7 +655,8 @@ export function salvage(c, a) {
   const g = a.g,
     t = a.opts.calm ? 0 : a.t
   backdrop(c, g.scene, 173)
-  heading(c, 'Boss salvage', jobs[g.job][0] + '   /   Cleared')
+  if (g.loop) stopHeading(c, g, 'Boss salvage', jobs[g.job][0])
+  else heading(c, 'Boss salvage', jobs[g.job][0] + '   /   Cleared')
   text(c, 'Keep one trophy for the crew this ride', 181, 51, fog)
   for (const [i, k] of g.prize.entries()) {
     const hot = i === a.cursor,
@@ -741,7 +744,7 @@ export function radio(c, a) {
   if (s.id === 'cache' || s.id === 'current' || s.id === 'outlaw') return dispatchScreen(c, a)
   const [name, prompt, scene] = stories[s.id]
   backdrop(c, scene, 146)
-  heading(c, name, 'Leg ' + g.level + ' clear   /   ' + g.scrap + ' scrap')
+  stopHeading(c, g, name, g.scrap + ' scrap')
   const junction = g.loop && s.id === 'night'
   if (junction && a.cursor === 1) {
     at(c, 64, 141 + Math.sin(t * 2.3) * 5, 1.12, () =>

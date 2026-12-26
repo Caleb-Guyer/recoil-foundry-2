@@ -785,6 +785,8 @@ export function journal(c, a) {
   const listed = hasFreightEntry(a)
   const cargo = listed && a.cursor === list.length
   const patrol = !sel && !cargo && g.scout
+  const source = a.fromJournal?.[0]
+  const exit = ['KeyR', source === 'over' ? 'To results' : source === 'draft' ? 'To tickets' : 'To pause menu']
   if (!patrol && !cargo) {
     const t = clock(a)
     c.save()
@@ -859,7 +861,7 @@ export function journal(c, a) {
     text(c, 'Evolutions   ' + n + ' / ' + freightPairs.length, 18, 215, sun)
     text(c, 'Link a pair. Reach four', 18, 231, cream)
     text(c, 'copies total to evolve.', 18, 243, cream)
-    footer(c, a, [['vertical', 'Entry'], page, ['KeyR', 'Return to ride'], back])
+    footer(c, a, [['vertical', 'Entry'], page, exit, back])
     return
   }
   if (patrol) patrolReport(c, g)
@@ -875,5 +877,5 @@ export function journal(c, a) {
     text(c, 'Leg ' + leg, x, 221, leg <= g.level ? mint : fog)
     text(c, jobs[boss][0], x, 236, cream)
   }
-  footer(c, a, [['vertical', 'Entry'], ['KeyX', 'Freight'], ['KeyR', 'Return to ride'], back])
+  footer(c, a, [['vertical', 'Entry'], ['KeyX', 'Freight'], exit, back])
 }

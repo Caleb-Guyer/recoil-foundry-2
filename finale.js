@@ -161,6 +161,7 @@ export function drawFinale(c, g, prompts) {
       c,
       g,
       g.foes.find((f) => f.kind === g.job),
+      prompts,
     )
   if (s.duel) {
     const e = g.foes.find((f) => f.kind === g.job)

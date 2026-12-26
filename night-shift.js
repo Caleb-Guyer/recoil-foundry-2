@@ -171,7 +171,7 @@ function star(c, x, y, col, d) {
   rect(c, x, y - d, 1, 2 * d + 1, col)
   rect(c, x - 1, y - 1, 3, 3, cream)
 }
-export function drawNightShift(c, g) {
+export function drawNightShift(c, g, prompts) {
   const s = g.shift
   if (!s?.t || g.finish || g.guardian) return
   const { t, x, y } = s
@@ -232,8 +232,12 @@ export function drawNightShift(c, g) {
     disk(c, x, y + 1, 3, dark)
     rect(c, x - 1, y + 2, 3, 6, dark)
     if (hot) {
-      rect(c, x - 14, y - 32, 29, 11, dark)
-      label(c, 'KICK', x, y - 30, mint)
+      const draw = (u, v) => {
+        rect(c, u - 14, v - 2, 29, 11, dark)
+        label(c, 'KICK', u, v, mint)
+      }
+      if (prompts) prompts.push({ word: 'KICK', x, y: y - 30, other: x, row: y + 21, draw })
+      else draw(x, y - 30)
     }
   } else {
     const next = s.count

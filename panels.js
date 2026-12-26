@@ -114,6 +114,13 @@ export function heading(c, title, note = '', detail = '') {
   if (note) text(c, note, 494, detail ? 8 : 15, sun, 1, 'right')
   if (detail) text(c, detail, 494, 22, fog, 1, 'right')
 }
+// Keep the leg and its loop together when a long event description
+// or gear notice occupies the rest of the header.
+export function stopHeading(c, g, title, note) {
+  const leg = 'Leg ' + g.level + ' clear'
+  if (g.loop) heading(c, title, 'Loop ' + g.loop + '  /  ' + leg, note)
+  else heading(c, title, leg + '   /   ' + note)
+}
 const keys = {
   Enter: 'Enter',
   Escape: 'Esc',

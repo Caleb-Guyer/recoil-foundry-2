@@ -150,21 +150,20 @@ function clearShots(t, tags, g, dx, dy, offsets) {
   }
   const last = offsets?.[id]
   if (left === right && !last) return
-  const fits = (x) =>
+  const fits = (x, y = t.top, side = 0) =>
     x >= 2 &&
     x + t.width <= 510 &&
-    x <= t.x + 10 &&
-    x + t.width >= t.x - 10 &&
+    (side || (x <= t.x + 10 && x + t.width >= t.x - 10)) &&
     !tags.some(
       (o) =>
         o !== t &&
-        ((abs(t.top - o.top) < 20 && x < o.left + o.width + 4 && x + t.width + 4 > o.left) ||
-          (abs(t.top + 7 - o.y) < 23 && x < o.x + 15 && x + t.width > o.x - 15)),
+        ((abs(y - o.top) < 20 && x < o.left + o.width + 4 && x + t.width + 4 > o.left) ||
+          (abs(y + 7 - o.y) < 23 && x < o.x + 15 && x + t.width > o.x - 15)),
     ) &&
     !g.enemy.some((b) => {
       const pad = shotPadding(b)
       return (
-        abs(R(b.y) + dy - t.top - 7) <= pad + 7 &&
+        abs(R(b.y) + dy - y - 7) <= pad + 7 &&
         R(b.x) + dx + pad >= x &&
         R(b.x) + dx - pad < x + t.width
       )
@@ -180,10 +179,28 @@ function clearShots(t, tags, g, dx, dy, offsets) {
     const [near, far] = home + bias - left <= right - home - bias ? [left, right] : [right, left]
     if (fits(near)) t.left = near
     else if (fits(far)) t.left = far
+    else {
+      // A fan of shots can close both ends of the same row. Keep the
+      // warning level with the helmet and turn its pointer toward it.
+      const minY = g.pressure?.event || g.pressure?.fuse ? 43 : 35
+      const y = clamp(t.y - 7, minY, 239)
+      const first = last?.side || (near === right ? 1 : -1)
+      for (const side of [first, -first]) {
+        const x = side > 0 ? t.x + 20 : t.x - 20 - t.width
+        // Stacked pilots may be a few pixels apart. Keep the pointer
+        // within the helmet while leaving room for the other badge.
+        const row = [y, y - 4, y + 4].find((v) => v >= minY && v <= 239 && fits(x, v, side))
+        if (row == null) continue
+        t.left = x
+        t.top = row
+        t.side = side
+        break
+      }
+    }
   }
   if (t.left !== home) {
     if (!offsets) sidestep.set(g.players, (offsets = []))
-    offsets[id] = { offset: t.left - home, time: g.clock, width: t.width }
+    offsets[id] = { offset: t.side ? 0 : t.left - home, side: t.side, time: g.clock, width: t.width }
   } else if (offsets) offsets[id] = null
 }
 
@@ -359,6 +376,15 @@ export function drawTags(c, g, tags) {
           s.chimed ? mint : gold,
         )
       }
+    }
+    if (t.side) {
+      const edge = t.side > 0 ? x - 1 : x + w
+      for (let i = 0; i < 4; i++) {
+        const col = edge - t.side * i
+        r(c, col, y + 3 + i, 1, 9 - i * 2, ink)
+        if (i < 3) r(c, col, y + 5 + i, 1, 5 - i * 2, tone)
+      }
+      continue
     }
     const cx = clamp(t.x, x + 4, x + w - 5)
     for (let i = 0; i < 4; i++) {

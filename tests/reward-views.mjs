@@ -4,8 +4,8 @@ import { createRequire } from 'node:module'
 import { act, model, tick } from '../session.js'
 import { render } from '../ui.js'
 import { mods, coreKeys } from '../catalog.js'
-import { text } from '../ink.js'
-import { type, measure, ink, sun } from '../panels.js'
+import { text, cream } from '../ink.js'
+import { type, measure, ink, sun, fog } from '../panels.js'
 import { mutationIds, mutations } from '../mutations.js'
 import { signal } from '../signals.js'
 import { guardianNames } from '../guardians.js'
@@ -147,6 +147,43 @@ for (let slot = 0; slot < 3; slot++) {
     intact(text, 'Rank 1 > 2', 93, 83 + 71 * slot)
   }
 }
+// A ticket is for the next leg. Calls, Contraband and trophies still
+// belong to the leg just cleared. Keep both rows clear of other controls.
+function headerWord(word, right, y, color) {
+  const w = word.length * 6 - 1
+  const ref = createCanvas(w, 7).getContext('2d')
+  ref.fillStyle = ink
+  ref.fillRect(0, 0, w, 7)
+  text(ref, word, 0, 0, color)
+  assert.deepEqual(
+    c.getImageData(right - w, y, w, 7).data,
+    ref.getImageData(0, 0, w, 7).data,
+    'Loop header in ' + a.screen + ' / ' + word,
+  )
+}
+Object.assign(g, {
+  loop: 12, level: 1, totalLegs: 24, scrap: 99999,
+  splices: [], siding: null, guardian: null, chest: null,
+})
+Object.assign(a, { cursor: 0, screen: 'draft' })
+frame(0)
+headerWord('Loop 12', 397, 8, sun)
+headerWord('Leg 2/24', 397, 22, cream)
+a.screen = 'signal'
+g.signal = signal(g)
+assert.equal(g.signal.id, 'outlaw')
+frame(0)
+headerWord('Loop 12  /  Leg 1 clear', 494, 8, sun)
+headerWord('Loop exclusive   /   Crew gear', 494, 22, fog)
+g.level = 21
+g.signal = signal(g, 'night')
+frame(0)
+headerWord('Loop 12  /  Leg 21 clear', 494, 8, sun)
+headerWord('99999 scrap', 494, 22, fog)
+a.screen = 'prize'
+Object.assign(g, { job: 'kraken', level: 12, prize: ['tr_pearl', 'tr_tide'] })
+frame(0)
+headerWord('Loop 12  /  Leg 12 clear', 494, 8, sun)
 console.log(
   'Checked previews, award rims, event art and co-op reward text in ' + frames + ' frames.',
 )
