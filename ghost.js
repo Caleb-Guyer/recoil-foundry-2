@@ -146,7 +146,7 @@ export function ghostStep(g, e, p, dt, a) {
     if (e.cd <= 0) enter(e, 'idle', 0.94)
   }
 }
-export function drawGhost(c, g, e, t) {
+export function drawGhost(c, g, e, t, prompts) {
   if (e.shroud)
     for (const y of e.reflections || []) {
       for (const side of [1, -1]) {
@@ -165,9 +165,23 @@ export function drawGhost(c, g, e, t) {
     rect(c, 0, y - trackRadius, 512, 2 * trackRadius, '#fc393638')
     for (let d of [-trackRadius, trackRadius])
       for (let x = 0; x < 512; x += 18) rect(c, x, y + d, 12, 2, red)
-    for (let x = 0; x < 534; x += 44)
-      label(c, e.face < 0 ? '<<' : '>>', x + e.face * ((t * 84) % 44), y - 4, gold)
-    label(c, 'CLEAR THE TRACK', 256, y - 23, cream)
+    // Move whole chevrons through the lane. Fade each pair before the
+    // camera edge instead of slicing the last arrow in half.
+    c.save()
+    const opacity = c.globalAlpha
+    for (let x = e.face * ((t * 84) % 44); x < 506; x += 44) {
+      if (x <= 6) continue
+      c.globalAlpha = opacity * min(1, (x - 6) / 14, (506 - x) / 14)
+      for (const off of [-3, 3])
+        for (let j = -3; j <= 3; j++) {
+          const u = x + off + e.face * (1 - abs(j))
+          rect(c, u - 1, y + j + 1, 3, 1, dark)
+          rect(c, u - 1, y + j, 2, 1, gold)
+        }
+    }
+    c.restore()
+    if (prompts) prompts.push({ word: 'CLEAR THE TRACK', x: 256, y: y - 23, other: 256, row: y + 16 })
+    else label(c, 'CLEAR THE TRACK', 256, y - 23, cream)
   }
   if (e.mode === 'embers' || e.mode === 'dash')
     for (let f of e.trace || []) {
@@ -187,7 +201,8 @@ export function drawGhost(c, g, e, t) {
   c.restore()
   if (e.shroud) {
     ring(c, e.x, e.y, 48, pale, 2)
-    label(c, 'BREAK LAMPS', e.x, e.y - 63, cream)
+    if (prompts) prompts.push({ word: 'BREAK LAMPS', x: e.x, y: e.y - 63, other: e.x, row: e.y + 54 })
+    else label(c, 'BREAK LAMPS', e.x, e.y - 63, cream)
   }
 }
 export function drawLamp(c, t) {

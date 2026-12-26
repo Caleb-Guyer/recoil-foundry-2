@@ -4,6 +4,9 @@ import { createRequire } from 'node:module'
 import { act, model, tick } from '../session.js'
 import { render } from '../ui.js'
 import { mods, coreKeys } from '../catalog.js'
+import { text } from '../ink.js'
+import { type, measure, ink, sun } from '../panels.js'
+import { mutationIds, mutations } from '../mutations.js'
 import { signal } from '../signals.js'
 import { guardianNames } from '../guardians.js'
 import { sidingOffer } from '../sidings.js'
@@ -24,6 +27,21 @@ function pixels(x, y, w, h) {
     const i = 4 * (v * w + u)
     return (data[i] << 16) + (data[i + 1] << 8) + data[i + 2]
   }
+}
+// Compare foreground and background. A stripe cutting through a letter's
+// counter can make it unreadable even when every stroke is still present.
+function intact(draw, word, x, y) {
+  const w = draw === type ? measure(word) : 6 * word.length - 1
+  const h = draw === type ? 11 : 7
+  const ref = createCanvas(w, h).getContext('2d')
+  ref.fillStyle = sun
+  ref.fillRect(0, 0, w, h)
+  draw(ref, word, 0, 0, ink)
+  assert.deepEqual(
+    c.getImageData(x, y, w, h).data,
+    ref.getImageData(0, 0, w, h).data,
+    'Clipped or obscured on ' + a.screen + ' / ' + word,
+  )
 }
 act(a, 'Enter', 1)
 assert.equal(a.screen, 'difficulty')
@@ -86,6 +104,9 @@ for (const [id, mod] of Object.entries(mods)) {
   g.choices[0].id = id
   frame(frames / 30)
   checkRim(id, 90, 64, 21, 23)
+  const width = measure(mod[0])
+  const shift = Math.max(0, Math.ceil((width - 116) / 2))
+  intact(type, mod[0], Math.round(90 - shift - width / 2), 97)
 }
 a.screen = 'heirloom'
 for (const [id, chest] of [
@@ -109,6 +130,23 @@ a.screen = 'signal'
 g.signal = signal(g, 'duel')
 frame(0)
 assert.notEqual(pixels(20, 259, 1, 1)(0, 0), 0x121327, 'Landscape stopped above footer')
+// P2's longest mutation name sits just inside the sloping selection
+// stripe. Check all three positions as the icon and the details change.
+a.screen = 'splice'
+g.players[1].genes = Object.fromEntries(mutationIds.map((id) => [id, 1]))
+for (let slot = 0; slot < 3; slot++) {
+  const options = ['arsenal', 'echo']
+  options.splice(slot, 0, 'heart')
+  g.splices = [{ pilot: 1, options }]
+  a.cursor = slot
+  for (let n = 0; n < 12; n++) {
+    a.mixPage = n >= 6
+    frame(n / 6)
+    intact(text, 'P2', 23, 16)
+    intact(type, mutations.heart[0], 51, 62 + 71 * slot)
+    intact(text, 'Rank 1 > 2', 93, 83 + 71 * slot)
+  }
+}
 console.log(
-  'Checked preview edges, ticket and heirloom rims, and event landscape in ' + frames + ' frames.',
+  'Checked previews, award rims, event art and co-op reward text in ' + frames + ' frames.',
 )

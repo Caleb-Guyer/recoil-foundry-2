@@ -344,7 +344,7 @@ export function runaway(g, e, b, a) {
     s.hint = 'BRAKES READY'
   }
 }
-export function drawRunaway(c, g, e, b) {
+export function drawRunaway(c, g, e, b, prompts) {
   const s = b?.wave
   if (!s || s.done) return
   if (s.recoil) {
@@ -358,10 +358,10 @@ export function drawRunaway(c, g, e, b) {
   } else if (s.pass >= 0) {
     route(c, s)
     if (s.cart) handcar(c, s)
-    plow(c, e, s)
+    plow(c, e, s, prompts)
   }
   if (s.pressure) drawFront(c, s)
-  if (s.vents) for (const v of s.vents) drawVent(c, v, s)
+  if (s.vents) for (const v of s.vents) drawVent(c, v, s, prompts)
 }
 function handcar(c, s) {
   const x = round(s.cart.x), y = s.cart.y
@@ -450,7 +450,7 @@ function route(c, s) {
     }
   }
 }
-function plow(c, e, s) {
+function plow(c, e, s, prompts) {
   const d = s.dir,
     x = round(e.x),
     y = round(e.y)
@@ -534,11 +534,20 @@ function plow(c, e, s) {
       line(c, aa, cy, aa + d * 6, cy + sign * 6, mint, 3)
     return
   }
-  box(c, warn - 12, wy, 24, 17, dark)
-  box(c, warn - 10, wy + 2, 20, 13, red)
-  label(c, s.assisted ? '!1' : '!2', warn, wy + 5, cream)
+  hazardPlate(c, s, warn, wy, prompts)
 }
-function drawVent(c, v, s) {
+function hazardPlate(c, s, x, y, prompts) {
+  const word = s.assisted ? '!1' : '!2'
+  const draw = (u, v) => {
+    box(c, u - 12, v - 5, 24, 17, dark)
+    box(c, u - 10, v - 3, 20, 13, red)
+    label(c, word, u, v, cream)
+  }
+  if (prompts)
+    prompts.unshift({ word, x, y: y + 5, other: x, row: y + (y > 132 ? -19 : 29), draw })
+  else draw(x, y + 5)
+}
+function drawVent(c, v, s, prompts) {
   const t = s.ventTime,
     x = v.x
   const down = s.ventDown
@@ -585,8 +594,6 @@ function drawVent(c, v, s) {
   for (let j = -15; j <= 15; j += 6) box(c, x + j - 1, y + 2, 3, 5, t > -0.24 ? cream : gold)
   if (s.heavy) {
     const sign = down ? 43 : 218
-    box(c, x - 12, sign, 24, 17, dark)
-    box(c, x - 10, sign + 2, 20, 13, red)
-    label(c, s.assisted ? '!1' : '!2', x, sign + 5, cream)
+    hazardPlate(c, s, x, sign, prompts)
   }
 }

@@ -55,19 +55,20 @@ test('A moving page accepts clicks only where incoming controls have actually re
   const buffer = draw(7)
   assert.notEqual(buffer, c)
   assert.ok(Number.isNaN(m.pointerX(95, 70)))
-  assert.equal(m.pointerX(400, 70), 366)
+  assert.equal(m.pointerX(400, 70), 395)
   assert.equal(draw(8), c)
   assert.equal(m.pointerX(95, 70), 95)
   send('KeyX')
   assert.equal(a.screen, 'arm')
   assert.equal(draw(7), buffer)
   assert.ok(m.pointerX(30, 70) > 30)
-  assert.ok(Number.isNaN(m.pointerX(150, 70)))
+  assert.ok(Number.isNaN(m.pointerX(194, 70)))
+  assert.equal(m.pointerX(150, 272), 150)
   assert.ok(m.pointerX(460, 70) < 460)
   send('Escape')
   assert.equal(a.screen, 'difficulty')
   draw(7)
-  assert.equal(m.pointerX(60, 70), 94)
+  assert.equal(m.pointerX(60, 70), 65)
   assert.ok(Number.isNaN(m.pointerX(400, 70)))
   assert.equal(draw(10), c)
 })
@@ -101,6 +102,34 @@ test('Back-to-back co-op gear picks animate each seat without eating the first c
   assert.equal(m.changing, false)
   assert.ok(a.g.clock > clock)
   assert.ok(a.g.players[1].y < y)
+})
+
+test('Rapid selection starts the next change from the visible composite, with one uncut footer', () => {
+  const { c, send, draw } = setup()
+  send('Enter')
+  const pending = draw(4)
+  const outgoing = c.calls[0][0].getContext()
+  send('KeyX')
+  assert.equal(outgoing.calls.at(-1)[0], c.canvas)
+  c.calls.length = 0
+  draw(7)
+  const footer = c.calls.filter(([src, , y, , h]) => src === pending.canvas && y + h > 260)
+  assert.deepEqual(footer, [[pending.canvas, 0, 260, 512, 28, 0, 260, 512, 28]])
+})
+
+test('Pause and resume keep the streaks outside the HUD lettering', () => {
+  const { c, send, draw } = setup()
+  send('Enter')
+  send('Enter')
+  draw(20)
+  const bands = []
+  c.fillRect = (x, y, w, h) => bands.push([y, h])
+  for (let i = 0; i < 2; i++) {
+    send('Escape')
+    for (let n = 0; n < 8; n++) draw(1)
+  }
+  assert.ok(bands.length)
+  assert.ok(bands.every(([y, h]) => y + h <= 3 || y >= 285))
 })
 
 test('The departure opens on its own, and pause and ticket exits cannot hold combat', () => {

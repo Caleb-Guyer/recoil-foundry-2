@@ -2,9 +2,11 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { fresh } from '../catalog.js'
-import { text, cream, mint } from '../ink.js'
+import { text, cream, mint, gold } from '../ink.js'
 import { start, stage } from '../run.js'
-import { damage } from '../sim.js'
+import { damage, step } from '../sim.js'
+import { startReplay } from './tour-kit.js'
+import { control } from './campaign.mjs'
 import { motion } from '../areas.js'
 import { fieldOffset } from '../combat-ui.js'
 import { pilotTags } from '../pilot-hud.js'
@@ -139,4 +141,89 @@ for (const team of [false, true]) {
     }
   }
 }
-console.log('HUD checks passed. Air mail, key, hoop, exit and impact shake.')
+// These encounters put the pickup caption directly underneath a tag,
+// a combo popup or friendly fire. Check the final composited frame.
+for (const [job, ticks] of [['heist', 360], ['locks', 180], ['tower', 120], ['bridge', 300]]) {
+  const late = job === 'bridge'
+  const g = startReplay(late ? 783345 : 783145, late ? ['rail'] : ['rail', 'twin'], {
+    difficulty: late ? 2 : 0, totalLegs: 24, firstStops: !late,
+  }, late)
+  if (late) {
+    g.profile.wins = 1
+    g.firstStops = false
+    g.rideTicks = 60 * 60 * 55
+  }
+  g.level = late ? 18 : 1
+  stage(g, { job, scene: 5, mod: 'normal' })
+  for (let i = 0; i < ticks; i++) {
+    step(g, g.players.map((p) => control(g, p, 'tech', i)))
+    g.sounds.length = 0
+  }
+  playfield(c, g)
+  if (job === 'heist') get(cream, 35, 65, 100, 145)
+  if (job === 'locks') mail(mint, 50, 80)
+  if (job === 'tower') caption('HOLD')(mint, 130, 163)
+  if (job === 'bridge') caption('FLAGS 2  7S')(gold, 27, 52)
+}
+
+// Stacked drones fly directly through the spawning foes. Restrict the
+// search to the exact center column of each ring to exclude stray pixels.
+const alert = caption('!')
+const crew = startReplay(4294967295, ['twin', 'rail'], {
+  totalLegs: 24, difficulty: 3, cores: ['cr_echo', 'cr_turret'],
+}, true)
+crew.loop = 1
+crew.pursuers = []
+for (const scene of [3, 0]) {
+  crew.level = 19
+  stage(crew, { scene, job: 'siege', mod: 'normal' })
+}
+crew.shake = 5
+playfield(c, crew)
+for (const { x, y } of crew.foes) alert(cream, y + 8, y + 15, x - 2, x + 3)
+// The brakes and lamps can sit underneath both pilots' volleys.
+for (const [job, scene, ticks] of [['boss', 6, 160], ['ghost', 10, 110]]) {
+  const g = startReplay(783445, ['rail', 'twin'], {
+    difficulty: 3, totalLegs: 24, firstStops: false,
+  }, true)
+  g.profile.wins = 1
+  g.firstStops = false
+  g.rideTicks = 60 * 60 * 55
+  g.scrap = 100000
+  g.level = 23
+  stage(g, { job, scene, mod: 'normal' })
+  for (let i = 0; i < ticks; i++) {
+    step(g, g.players.map((p) => control(g, p, 'tech', i)))
+    g.sounds.length = 0
+    if (job === 'ghost' && i === 4) {
+      playfield(c, g)
+      caption('CLEAR THE TRACK')(cream, 180, 209)
+    }
+  }
+  playfield(c, g)
+  if (job === 'boss') {
+    caption('GRAB')(cream, 120, 160, 0, 230)
+    caption('GRAB')(cream, 120, 160, 280, 512)
+    caption('SHIELD')('#82ecff', 130, 180)
+    caption('!2')(cream, 195, 227)
+  } else {
+    caption('BREAK LAMPS')(cream, 70, 110)
+    alert(cream, 160, 184, 86, 100)
+    alert(cream, 60, 84, 388, 406)
+  }
+}
+// A shot passes through the lower edge of P1's tag at the ceiling.
+const chase = startReplay(783145, ['rail', 'twin'], {
+  totalLegs: 24, difficulty: 0, firstStops: true,
+}, false)
+chase.level = 1
+stage(chase, { job: 'bounty', scene: 5, mod: 'normal' })
+const empty = caption('EMPTY')
+for (let i = 0; i <= 585; i++) {
+  step(chase, chase.players.map((p) => control(chase, p, 'tech', i)))
+  chase.sounds.length = 0
+  if (i < 577) continue
+  playfield(c, chase)
+  empty('#ff7665', 53, 85, 140, 300)
+}
+console.log('HUD checks passed. Pickups, pilot tags, impact shake, boss objectives and spawn markers.')

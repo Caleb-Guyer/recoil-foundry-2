@@ -738,8 +738,9 @@ export function end(c, a) {
   rail(c, 248, 260)
   r(c, 248, 165, 264, 95, panel)
   const where = g.practice ? 'Practice  /  ' + (g.guardian?.name || jobs[g.job][0]) : rulesFor(g).name
-  const run = g.loop && !g.practice ? where + ' / Loop ' + g.loop : where
-  heading(c, resultName(g, win), run + ' / Seed ' + (g.origin?.seed ?? g.seed))
+  const seed = 'Seed ' + (g.origin?.seed ?? g.seed)
+  if (g.loop && !g.practice) heading(c, resultName(g, win), where + ' / Loop ' + g.loop, seed)
+  else heading(c, resultName(g, win), where + ' / ' + seed)
   if (!g.practice) trip(c, g, 148, 15, 96)
   bound(a, null, 280, 0, 232, 38, 'KeyR')
   score(c, g)

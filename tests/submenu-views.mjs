@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { drawHero } from '../actors.js'
 import { guns } from '../catalog.js'
-import { model } from '../session.js'
+import { cargoPages, model } from '../session.js'
 import { render } from '../ui.js'
 import { start, addFoe } from '../run.js'
 import { practiceBosses } from '../practice.js'
@@ -197,5 +197,37 @@ const last = region(20, 239, 100, 15)
 a.g.unlock.push('cr_void')
 render(c, a)
 assert.ok(!last.equals(region(20, 239, 100, 15)), 'Missing ninth unlock')
+
+// Loop, leg and origin seed all have to fit next to the page arrows and
+// the 24-stop progress track. Neither should change with the seed length.
+Object.assign(a.g, {
+  origin: { seed: 4294967295 },
+  loop: 12,
+  difficulty: 3,
+  level: 24,
+  job: 'conductor',
+  journal: [],
+})
+Object.assign(a, { screen: 'journal', cursor: 0, freightPreview: true })
+function header(seed) {
+  a.g.origin.seed = seed
+  render(c, a)
+  return [region(0, 0, 310, 38), region(310, 0, 202, 38)]
+}
+for (const padHints of [false, true]) {
+  a.padHints = padHints
+  for (const screen of ['journal', 'over']) {
+    a.screen = screen
+    const states = screen === 'journal' ? Array.from({ length: cargoPages }, (_, i) => i) : ['win', 'dead']
+    for (const state of states) {
+      if (screen === 'journal') a.freightPage = state
+      else a.g.mode = state
+      const [left, detail] = header(4294967295)
+      const [short, changed] = header(1)
+      assert.ok(left.equals(short), screen + ' seed overlaps the navigation or track')
+      assert.ok(!detail.equals(changed), screen + ' must still show the seed')
+    }
+  }
+}
 
 console.log('Pause, practice, career notices, calm previews and results passed.')

@@ -179,10 +179,10 @@ export function tickIncident(g, living, a) {
   }
   run[s.id](g, s, living, a)
 }
-export function drawIncident(c, g, t) {
+export function drawIncident(c, g, t, prompts) {
   const s = g.incident
   if (!s || !s.t || g.finish) return
-  render(c, g, s, t)
+  render(c, g, s, prompts)
 }
 // The whale is a segmented brass airship. Its jointed flukes and propeller
 // keep moving as the cargo hatch spills loose coins onto the train.
@@ -269,7 +269,7 @@ function spark(c, x, y, size, col) {
     rect(c, x - half, y + k, 1 + 2 * half, 1, col)
   }
 }
-function render(c, g, s) {
+function render(c, g, s, prompts) {
   const { x, y, t } = s
   if (s.id === 'whale') brass(c, s)
   if (s.id === 'star') {
@@ -283,7 +283,8 @@ function render(c, g, s) {
     spark(c, x, y, r + 2, dark)
     spark(c, x, y, r, gold)
     spark(c, x, y, r - 4, cream)
-    label(c, 'CATCH', x, y - 30, cream)
+    if (prompts) prompts.push({ word: 'CATCH', x, y: y - 30, color: cream })
+    else label(c, 'CATCH', x, y - 30, cream)
   }
   if (s.id === 'pirates') {
     for (let id of s.flags) {
@@ -297,13 +298,9 @@ function render(c, g, s) {
       for (const d of [-2, 2]) disk(c, X + d, Y + 5, 1, dark)
       rect(c, X - 1, Y + 8, 3, 1, dark)
     }
-    label(
-      c,
-      'FLAGS ' + s.flags.length + '  ' + Math.ceil(length.pirates - t) + 'S',
-      g.cam + 256,
-      29 - g.lift,
-      gold,
-    )
+    const word = 'FLAGS ' + s.flags.length + '  ' + Math.ceil(length.pirates - t) + 'S'
+    if (prompts) prompts.push({ word, x: g.cam + 256, y: 33 - g.lift, color: gold })
+    else label(c, word, g.cam + 256, 29 - g.lift, gold)
   }
   if (s.id === 'storm') {
     const f = (t / 1.13) % 1

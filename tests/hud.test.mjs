@@ -218,3 +218,25 @@ test('Two stacked tags fit under shake, scrolling, corners, ceiling and rescue c
               }
             }
 })
+
+test('A passing shot clears the tag, which eases back across worker snapshots', () => {
+  const g = scene()
+  const [p, q] = g.players
+  Object.assign(p, { x: 220, y: 40, dry: 1 })
+  Object.assign(q, { x: 405, y: 120 })
+  g.show = null
+  g.clock = 1
+  g.enemy = []
+  const tag = () => pilotTags(g, null, undefined, 0, 0)[0]
+  const home = tag()
+  g.enemy.push({ x: p.x + 6, y: home.top + 6, r: 5 })
+  const moved = tag()
+  assert.ok(moved.left + moved.width < p.x + 6 - 7)
+  g.enemy.length = 0
+  g.players[0] = { ...p }
+  g.clock += 1 / 60
+  const back = tag()
+  assert.ok(back.left > moved.left && back.left < home.left)
+  g.clock += 0.3
+  assert.equal(tag().left, home.left)
+})

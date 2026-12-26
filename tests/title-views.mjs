@@ -153,20 +153,28 @@ assert.ok(still(0).equals(still(4)), 'Reduced motion must freeze the title')
 a.opts.calm = false
 a.cursor = saved.indexOf('Controls')
 const tips = [new Set(), new Set()]
-for (let frame = 0; frame < 96; frame++) {
-  a.t = (Math.PI * frame) / (2 * 96)
+for (let frame = 0; frame < 600; frame++) {
+  a.t = frame / 60
   render(c, a)
-  const { data: pixels, width } = c.getImageData(210, 176, 64, 54)
+  const { data: pixels, width } = c.getImageData(210, 176, 64, 60)
   const cloth = new Set()
-  for (let i = 0; i < pixels.length; i += 4)
+  const tails = [[], []]
+  for (let i = 0; i < pixels.length; i += 4) {
     if (pixels[i] >= 145 && pixels[i + 1] < 155 && pixels[i + 2] <= 64) cloth.add(i / 4)
-  const connected = new Set([(209 - 176) * width + 262 - 210])
+    // Gusts move the tails independently along both axes. Identify each
+    // fold by its three fabric colors, even when the tips pass the same row.
+    const rgb = (pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2]
+    if ([0xff923e, 0xff4a2c, 0xc82036].includes(rgb)) tails[0].push(i / 4)
+    if ([0xff5434, 0xe22b35, 0xa31d36].includes(rgb)) tails[1].push(i / 4)
+  }
+  const connected = new Set([(212 - 176) * width + 262 - 210])
   for (const p of connected)
-    for (const q of [p - width, p + width, p - 1, p + 1]) if (cloth.has(q)) connected.add(q)
-  for (const [i, x] of [212, 216].entries()) {
-    const end = [...cloth].filter(
-      (p) => p % width === x - 210 && (i === 0 || Math.floor(p / width) + 176 > 210),
-    )
+    for (const q of [p - width, p + width, p - 1, p + 1])
+      if (cloth.has(q) && Math.abs((p % width) - (q % width)) <= 1) connected.add(q)
+  for (const [i, tail] of tails.entries()) {
+    const x = 210 + Math.min(...tail.map((p) => p % width))
+    assert.ok(Math.abs(x - [212, 216][i]) <= [2, 3][i], 'Missing tip at frame ' + frame)
+    const end = tail.filter((p) => p % width === x - 210)
     assert.equal(end.length, 1, 'Blunt scarf tip at x=' + x + ', frame ' + frame)
     assert.ok(connected.has(end[0]), 'Detached scarf at x=' + x + ', frame ' + frame)
     tips[i].add(end[0])
@@ -193,5 +201,5 @@ for (let frame = 0; frame < 120; frame++) {
 }
 assert.ok(moving.equals(trainAt(0.32)), 'Title train inherited another animation phase')
 console.log(
-  'Title checks passed. Difficulty locks, fresh ride, gear selection, practice, replacement, resume, reduced motion, 96 scarf frames and 120 train frames.',
+  'Title checks passed. Difficulty locks, fresh ride, gear selection, practice, replacement, resume, reduced motion, 600 scarf frames and 120 train frames.',
 )

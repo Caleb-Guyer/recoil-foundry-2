@@ -107,11 +107,12 @@ export function blade(c, x, y, w, h, col = sun) {
     r(c, tail - 2, y + j, 2, 1, col)
   }
 }
-export function heading(c, title, note = '') {
+export function heading(c, title, note = '', detail = '') {
   r(c, 0, 0, 512, 38, ink)
   r(c, 0, 37, 512, 1, rule)
   type(c, title, 18, 13, cream)
-  if (note) text(c, note, 494, 15, sun, 1, 'right')
+  if (note) text(c, note, 494, detail ? 8 : 15, sun, 1, 'right')
+  if (detail) text(c, detail, 494, 22, fog, 1, 'right')
 }
 const keys = {
   Enter: 'Enter',

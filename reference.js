@@ -572,7 +572,7 @@ export function directions(c, a) {
       'R stick',
     ],
     ['Core', 'Q', 'J', 'Y'],
-    ['Pause', 'Esc', 'Esc', 'Start'],
+    ['Pause', 'Esc / P', 'Esc / P', 'Start'],
   ]
   const columns = [18, 130, 269, 403]
   r(c, 0, 38, 512, 151, panel)
@@ -610,6 +610,8 @@ export function directions(c, a) {
             r(c, x + 1, y - 2, width - 2, 11, tint)
             text(c, key, x + 5, y, ink)
             x += width
+            if (i === 5 && key === 'Arrows') text(c, 'Solo', x + 5, y, fog)
+            if (i === 5 && j === 3) text(c, 'Fires', x + 5, y, fog)
           }
         }
       }
@@ -791,8 +793,12 @@ export function journal(c, a) {
     c.restore()
   }
   split(c, 186, patrol || cargo ? 38 : 75)
-  const route = g.loop ? 'Loop ' + g.loop + '    ' : ''
-  heading(c, 'Ride journal', route + 'Leg ' + g.level + '/' + total(g) + '    Seed ' + (g.origin?.seed ?? g.seed))
+  // Keep the same header on every page, including the widest freight
+  // pager and a ten-digit origin seed after looping.
+  const leg = 'Leg ' + g.level + '/' + total(g)
+  const seed = 'Seed ' + (g.origin?.seed ?? g.seed)
+  if (g.loop) heading(c, 'Ride journal', 'Loop ' + g.loop + '  /  ' + leg, seed)
+  else heading(c, 'Ride journal', leg + '    ' + seed)
   if (!list.length && !patrol) text(c, 'No calls yet', 18, 61, fog)
   // Keep the two reports pinned. Focus changes page only at the
   // boundary, so a row stays put while the pointer moves across it.

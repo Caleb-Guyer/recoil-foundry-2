@@ -113,7 +113,7 @@ export function takeSpecimen(g, i) {
 
 const pink = '#ff8dc6',
   berry = '#bb327e'
-export function drawSpecimen(c, g, t) {
+export function drawSpecimen(c, g, t, prompts) {
   const o = g.specimen
   if (!o || o.x < g.cam - 18 || o.x > g.cam + 530) return
   const x = o.x,
@@ -152,8 +152,12 @@ export function drawSpecimen(c, g, t) {
     o.x - g.cam < 476 &&
     g.players.some((p) => p.hp > 0 && Math.abs(o.x - p.x) < 177)
   ) {
-    rect(c, x - 24, y - 34, 49, 11, dark)
-    text(c, 'Mutate', x, y - 32, pink, 1, 'center')
-    for (const d of [-1, 1]) line(c, x + d * 4, y - 24, x, y - 20, pink, 2)
+    const draw = () => {
+      rect(c, x - 24, y - 34, 49, 11, dark)
+      text(c, 'Mutate', x, y - 32, pink, 1, 'center')
+      for (const d of [-1, 1]) line(c, x + d * 4, y - 24, x, y - 20, pink, 2)
+    }
+    if (prompts) prompts.push({ word: 'MUTATE', x, y: y - 32, draw })
+    else draw()
   }
 }

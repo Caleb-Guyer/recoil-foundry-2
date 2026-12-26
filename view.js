@@ -29,7 +29,7 @@ import { badge, keycap as controlCap } from './panels.js'
 import { cargoField, lockerMark, lockerStrip, drawCutter } from './freight-view.js'
 import { drawRush } from './rush-art.js'
 import { showField, showBar, rivalCue, drawStrike } from './show-view.js'
-import { drawTags, pilotTags, rescueCall, pilotBadge, leftSeat } from './pilot-hud.js'
+import { drawTags, pilotTags, rescueCall, pilotBadge, leftSeat, shotPadding } from './pilot-hud.js'
 import {
   fieldOffset,
   seat,
@@ -182,7 +182,7 @@ function drop(c, b, t, frame) {
     // screen they share a column, so clear the platform, too.
     if (key && abs(tx - key.x) < 41 && key.y < ty + 26 && key.y > ty - 18)
       ty = key.y + 36
-    caption(c, 'AIR MAIL', tx, ty, high ? cream : mint)
+    frame.prompts.push({ word: 'AIR MAIL', x: tx, y: ty, color: high ? cream : mint })
   } else if (b.kind === 'heart') {
     disk(c, x, y, 7, dark)
     heart(c, x - 4, y - 4, '#ff4462')
@@ -223,12 +223,13 @@ function drop(c, b, t, frame) {
             ty = b.y + frame.lift < 74 ? b.y + 36 : y - 24
           }
         }
-        caption(
-          c,
-          'GET',
-          clamp(side ? x + offset : x, frame.left + 11, frame.left + 500),
-          Math.max(frame.top, ty),
-        )
+        frame.prompts.push({
+          word: 'GET',
+          x: clamp(side ? x + offset : x, frame.left + 11, frame.left + 500),
+          y: Math.max(frame.top, ty),
+          other: b === frame.key ? x : side ? x - offset : x + offset,
+          row: b === frame.key ? b.y + 36 : Math.max(frame.top, y - 4),
+        })
       }
     } else cog(c, x, y, gold, b.kind !== 'coin')
   }
@@ -283,7 +284,7 @@ function readout(c, g, boss) {
 // Draw elite silhouettes at native resolution first. Scaling the individual
 // strokes gives hairline seams and changes their brightness with each pose.
 let eliteBrush
-export function machine(c, g, e, t, pads) {
+export function machine(c, g, e, t, pads, prompts) {
   if (e.kind === 'marshal' && e.loop) drawLoop(c, e)
   let x = e.x,
     y = e.y
@@ -291,7 +292,9 @@ export function machine(c, g, e, t, pads) {
   if (e.warn > 0) {
     if (e.hunter) label(c, '+18', x, y - 42, gold)
     ring(c, x, y, 15 + floor(e.warn * 17), gold)
-    label(c, '!', x, y - 4)
+    // Friendly drones can cross the entire warning ring on entry.
+    if (prompts) prompts.push({ word: '!', x, y: y - 4, other: x, row: y - 17 })
+    else label(c, '!', x, y - 4)
     return
   }
   const marked = validMark(g, e)
@@ -322,7 +325,7 @@ export function machine(c, g, e, t, pads) {
     else if (e.boss && g.conductor) drawConductor(c, g, e, t)
     else if (e.boss && g.loopBoss) drawLoopBoss(c, g, e, t)
     else if (e.guardian) drawGuardian(c, g, e, t)
-    else if (e.kind === 'ghost') drawGhost(c, g, e, t)
+    else if (e.kind === 'ghost') drawGhost(c, g, e, t, prompts)
     else if (outside[e.kind]) drawOutside(c, g, e, t)
     else {
       // Scale ground machines about their feet rather than burying their tracks.
@@ -469,7 +472,9 @@ export function machine(c, g, e, t, pads) {
   if (g.brake && e.kind === 'boss') {
     ring(c, x - 12, y, 46, '#82ecff')
     ring(c, x - 12, y, 47, '#356fb4')
-    caption(c, 'SHIELD', x - 8, y - 63, '#82ecff')
+    if (prompts)
+      prompts.push({ word: 'SHIELD', x: x - 8, y: y - 63, other: x - 8, row: y + 53, color: '#82ecff' })
+    else caption(c, 'SHIELD', x - 8, y - 63, '#82ecff')
   }
   if (marked) {
     const p = target
@@ -517,10 +522,84 @@ function flash(c, x, y, angle, u, tint) {
   roundSprite(c, x, y, R(4 * scale), cream)
 }
 
+// The patrol warning layer is in world coordinates. Keep an entire label
+// clear of it, including the moving edges of a beam or a closing post.
+function inWarning(f, players, x, y, half) {
+  if (!f) return false
+  if (f.type === 'link') {
+    if (players.some((p) => abs(x - p.x) < half + 31 && abs(y - p.y) < 36)) return true
+    // The tether can cross a prompt even when both reticles are clear.
+    const [a, b] = players
+    const dx = b.x - a.x,
+      dy = b.y - a.y
+    return (
+      abs(x - (a.x + b.x) / 2) <= abs(dx) / 2 + half + 3 &&
+      abs(y - (a.y + b.y) / 2) <= abs(dy) / 2 + 8 &&
+      abs(dx * (y - a.y) - dy * (x - a.x)) <= abs(dx) * 8 + abs(dy) * (half + 3)
+    )
+  }
+  if (f.type === 'posts') return f.posts.some((u) => abs(x - u) < half + 28)
+  if (f.type === 'beam') return f.lanes.some((v) => abs(y - v) < 27)
+  if (f.type === 'cannon') return f.rows.some((v) => abs(y - v) < 16)
+  if (f.type === 'charge')
+    return f.circles.some((b) => abs(x - b.x) < half + b.r + 7 && abs(y - b.y) < b.r + 12)
+  return false
+}
+
 // Place pop-ups in screen space, including during a recoil climb. Reserve
 // the pilot silhouettes and their overhead instructions before placing text.
-function feedback(c, g, tags, left, top, load, boss) {
+function feedback(c, g, tags, left, top, load, boss, prompts) {
   const messages = []
+  function occupied(x, y, half) {
+    return (
+      tags.some(
+        (t) =>
+          y + 14 >= t.top &&
+          y - 2 <= t.top + 19 &&
+          x + half >= t.left &&
+          x - half <= t.left + t.width,
+      ) ||
+      g.foes.some(
+        (e) =>
+          (e.wind > 0.23 || e.flareUntil > g.scout?.turn) &&
+          abs(x + left - e.x) < half + 17 &&
+          abs(y + 3 + top - e.y) < e.r + 26,
+      ) ||
+      g.players.some((p) => abs(x + left - p.x) < half + 16 && abs(y + 4 + top - p.y) < 20) ||
+      messages.some((m) => abs(x - m.x) < half + m.half && abs(y - m.y) < 12) ||
+      (g.pressure?.fuse &&
+        abs(x + left - g.pressure.fuse.x) < half + 37 &&
+        abs(y + 3 + top - g.pressure.fuse.y) < 42) ||
+      inWarning(g.pressure?.event, g.players, x + left, y + top + 3, half) ||
+      g.enemy.some((b) => {
+        const pad = shotPadding(b)
+        return abs(x + left - b.x) < half + pad && abs(y + 3 + top - b.y) < 5 + pad
+      })
+    )
+  }
+  function blocked(x, y, half) {
+    return x < half || x + half > 512 || y < 29 || y > 250 || occupied(x, y, half)
+  }
+  // Draw whole words after friendly tracers and drones. Try the opposite
+  // side of the pickup before yielding to a pilot or a hazard.
+  if (!g.finish) {
+    for (const sign of prompts) {
+      const { word, color } = sign
+      const half = word.length * 3 + (sign.draw ? 7 : 2)
+      let x = sign.x - left
+      let y = R(sign.y - top)
+      if (blocked(x, y, half)) {
+        if (sign.other == null) continue
+        x = sign.other - left
+        y = R(sign.row - top)
+        if (blocked(x, y, half)) continue
+      }
+      messages.push({ x, y, half, word })
+      if (sign.draw) sign.draw(x + left, y + top)
+      else caption(c, word, x + left, y + top, color)
+    }
+  }
+  const reserved = messages.length
   const ceiling = g.pressure?.event || g.pressure?.fuse ? 46 : 36
   for (let i = g.fx.length - 1; i >= 0; i--) {
     const f = g.fx[i]
@@ -533,27 +612,20 @@ function feedback(c, g, tags, left, top, load, boss) {
     if (
       !loss &&
       (boss || load > 0.6) &&
-      (messages.length >= 2 || messages.some((m) => m.word === f.n) || f.life < f.dur * 0.35)
+      (messages.length >= reserved + 2 ||
+        messages.some((m) => m.word === f.n) ||
+        f.life < f.dur * 0.35)
     )
       continue
     const anchor = R(f.x - left)
     if (anchor < -6 || anchor > 518) continue
     const half = String(f.n).length * 3 + 2
     const x = clamp(anchor, half + 1, 511 - half)
-    const y = clamp(R(f.y - top - (loss ? 20 : 0) - 19 * (1 - f.life / f.dur)), ceiling, 240)
-    if (
-      tags.some(
-        (t) =>
-          y + 10 >= t.top &&
-          y - 2 <= t.top + 19 &&
-          x + half >= t.left &&
-          x - half <= t.left + t.width,
-      )
-    )
-      continue
-    if (g.players.some((p) => abs(x + left - p.x) < half + 18 && abs(y + 4 + top - p.y) < 23))
-      continue
-    if (messages.some((m) => abs(x - m.x) < half + m.half && abs(y - m.y) < 12)) continue
+    let y = clamp(R(f.y - top - (loss ? 20 : 0) - 19 * (1 - f.life / f.dur)), ceiling, 240)
+    if (occupied(x, y, half)) {
+      if (!loss || y - 12 < ceiling || occupied(x, y - 12, half)) continue
+      y -= 12
+    }
     if (
       !loss &&
       boss &&
@@ -739,10 +811,12 @@ export function playfield(
     }
     if (gate.target.kind === 'coil') l(c, x, 24, x, gate.target.y - 15, dark, 2)
   }
+  const prompts = []
   if (!g.arena && g.done === g.total) {
     const x = g.width - 26
     for (let j = 0; j < 16; j++) r(c, x - 3, 56 + j * 12, 6, 7, mint)
-    if (x - cam + sx < 512) caption(c, 'GO', Math.min(x, cam - sx + 504), 44, mint)
+    if (x - cam + sx < 512)
+      prompts.push({ word: 'GO', x: Math.min(x, cam - sx + 504), y: 44, color: mint })
   }
   for (let b of g.traps) {
     if (b.x - cam + sx < -19 || b.x - cam + sx > 531) continue
@@ -765,7 +839,7 @@ export function playfield(
       }
     else if (b.t > 2.17) {
       r(c, x - 16, 238, 32, 2, red)
-      label(c, '!', x, 216, gold)
+      prompts.push({ word: '!', x, y: 216, other: x, row: 202, color: gold })
     }
   }
   drawTrack(c, g)
@@ -784,7 +858,7 @@ export function playfield(
   }
   if (g.siding && !g.guardian) drawGuardianApproach(c, g, t)
   if (!g.guardian) drawSidings(c, g)
-  drawIncident(c, g, t)
+  drawIncident(c, g, t, prompts)
   for (const sys of [spoilsHooks, signalHooks, trophyHooks, weaponHooks, relicHooks, coreHooks])
     sys.draw?.(c, g, t)
   if (g.job === 'tower' && g.post) {
@@ -793,11 +867,12 @@ export function playfield(
     r(c, x - 33, y + 10, 66, 5, dark)
     for (let i = -30; i <= 30; i += 6) l(c, x + i, y + 11, x + i - 2, y + 13, mint, 2)
     for (let i of [-33, 32]) r(c, x + i, y - 22, 2, 32, mint)
-    caption(c, 'HOLD', x, y - 35, mint)
+    prompts.push({ word: 'HOLD', x, y: y - 35, other: x, row: y - 48, color: mint })
     r(c, x - 25, y - 24, 50, 6, dark)
     r(c, x - 24, y - 23, (48 * g.holdTime) / 2, 4, gold)
   }
   const frame = {
+    prompts,
     cam,
     left: cam - sx,
     top: (g.pressure?.event || g.pressure?.fuse ? 42 : 37) - sy,
@@ -863,7 +938,7 @@ export function playfield(
             )
       }
     }
-  drawSpecimen(c, g, t)
+  drawSpecimen(c, g, t, prompts)
   if (g.guardian && !g.finish) guardianField(c, g, t)
   drawWorldEvents(c, g)
   drawOddities(c, g)
@@ -884,11 +959,12 @@ export function playfield(
   for (let e of g.foes)
     if (e.lamp && g.finale?.duel) continue
     else if (e.kind === 'boss' || (e.x > cam - 57 && e.x < cam + 571)) {
-      if (!e.boss || e.hp > 0) machine(c, g, e, t, pads)
+      if (!e.boss || e.hp > 0) machine(c, g, e, t, pads, prompts)
     }
-  drawFinale(c, g)
+  drawFinale(c, g, prompts)
   if (!g.finish && g.show?.rush && !g.show.gate) drawRush(c, g, g.show)
-  if (g.finale?.duel) for (const e of g.foes) if (e.lamp && e.hp > 0) machine(c, g, e, t, pads)
+  if (g.finale?.duel)
+    for (const e of g.foes) if (e.lamp && e.hp > 0) machine(c, g, e, t, pads, prompts)
   const owner = g.players.find((p) => p.hp > 0)
   if (owner && g.pup) at(c, owner.dogX, owner.dogY, 1, () => drawPup(c, g.pup, t, owner.face))
   for (const p of g.players) {
@@ -913,8 +989,13 @@ export function playfield(
   if (g.brake)
     for (const { x, y } of [g.brake, g.brake.twin].filter(Boolean)) {
       drawBrakeGrip(c, x, y, t)
-      r(c, x - 23, y - 28, 47, 13, dark)
-      text(c, 'GRAB', x, y - 25, cream, 1, 'center')
+      prompts.unshift({
+        word: 'GRAB', x, y: y - 25, other: x, row: y + 18,
+        draw(cx, cy) {
+          r(c, cx - 18, cy - 3, 37, 13, dark)
+          text(c, 'GRAB', cx, cy, cream, 1, 'center')
+        },
+      })
     }
   for (let b of g.wrecks) {
     l(
@@ -947,7 +1028,7 @@ export function playfield(
     c.globalAlpha = 1
   }
   if (helmets) for (const paint of helmets) paint()
-  feedback(c, g, tags, cam - sx, -sy, load, boss)
+  feedback(c, g, tags, cam - sx, -sy, load, boss, prompts)
   drawRaid(c, g)
   drawPressure(c, g)
   // Tags track the rounded camera, but cannot be buried by a burst.

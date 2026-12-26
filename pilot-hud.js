@@ -124,6 +124,69 @@ function tag(g, p, cue, e, dx, dy, compact) {
 // This belongs to the renderer only. A new crew starts in screen order.
 const lastLeft = new WeakMap()
 const crossing = new WeakSet()
+// The worker preserves the crew array between frames, but each member
+// is a fresh snapshot. Carry offsets by seat so the return is smooth.
+const sidestep = new WeakMap()
+export const shotPadding = (b) => R(b.r) + (b.piercing ? 10 : b.reply ? 5 : 3)
+
+// Hostile rounds always draw in front. Slide the plate along its current
+// row, keeping the pointer over the pilot and clear of the other seat.
+function clearShots(t, tags, g, dx, dy, offsets) {
+  const id = t.p.id
+  if (t.slim && !t.label && !t.low && !t.shield) {
+    if (offsets) offsets[id] = null
+    return
+  }
+  const home = t.left
+  let left = home,
+    right = home
+  for (const b of g.enemy) {
+    const pad = shotPadding(b)
+    if (abs(R(b.y) + dy - t.top - 7) > pad + 7) continue
+    const x = R(b.x) + dx
+    if (x + pad < home || x - pad >= home + t.width) continue
+    left = min(left, x - pad - t.width)
+    right = max(right, x + pad + 1)
+  }
+  const last = offsets?.[id]
+  if (left === right && !last) return
+  const fits = (x) =>
+    x >= 2 &&
+    x + t.width <= 510 &&
+    x <= t.x + 10 &&
+    x + t.width >= t.x - 10 &&
+    !tags.some(
+      (o) =>
+        o !== t &&
+        ((abs(t.top - o.top) < 20 && x < o.left + o.width + 4 && x + t.width + 4 > o.left) ||
+          (abs(t.top + 7 - o.y) < 23 && x < o.x + 15 && x + t.width > o.x - 15)),
+    ) &&
+    !g.enemy.some((b) => {
+      const pad = shotPadding(b)
+      return (
+        abs(R(b.y) + dy - t.top - 7) <= pad + 7 &&
+        R(b.x) + dx + pad >= x &&
+        R(b.x) + dx - pad < x + t.width
+      )
+    })
+  // Ease back after the shot passes. A nearby pilot always takes priority.
+  const elapsed = last ? g.clock - last.time : 0
+  const bias =
+    last && last.width === t.width && elapsed >= 0
+      ? Math.sign(last.offset) * max(0, abs(last.offset) - R(elapsed * 300))
+      : 0
+  if (bias && fits(home + bias)) t.left = home + bias
+  else if (left !== right) {
+    const [near, far] = home + bias - left <= right - home - bias ? [left, right] : [right, left]
+    if (fits(near)) t.left = near
+    else if (fits(far)) t.left = far
+  }
+  if (t.left !== home) {
+    if (!offsets) sidestep.set(g.players, (offsets = []))
+    offsets[id] = { offset: t.left - home, time: g.clock, width: t.width }
+  } else if (offsets) offsets[id] = null
+}
+
 export function leftSeat({ players }) {
   const [a, b] = players
   const dx = R(b.x) - R(a.x)
@@ -176,6 +239,8 @@ export function pilotTags(g, cue, e, dx, dy, compact = false) {
       }
     }
   }
+  if (g.enemy && (g.enemy.length || sidestep.has(g.players)))
+    for (const t of tags) clearShots(t, tags, g, dx, dy, sidestep.get(g.players))
   if (!compact) return tags
   // Tags are laid out against both pilots even when only one has
   // instructions. A quiet pilot gets a locator only while crossing.

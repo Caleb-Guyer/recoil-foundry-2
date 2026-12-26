@@ -153,7 +153,7 @@ export function advanceFinale(g, a) {
   if (s.phase === 3 && finished && g.players.some((p) => p.hp > 0)) s.escaped = true
 }
 
-export function drawFinale(c, g) {
+export function drawFinale(c, g, prompts) {
   const s = g.finale
   if (!s || s.escaped || g.finish) return
   if (s.heart)
@@ -165,7 +165,7 @@ export function drawFinale(c, g) {
   if (s.duel) {
     const e = g.foes.find((f) => f.kind === g.job)
     if (s.backfire) return drawBackfire(c, e)
-    if (g.job === 'boss') drawRunaway(c, g, e, e.duel)
+    if (g.job === 'boss') drawRunaway(c, g, e, e.duel, prompts)
     else drawParallax(c, g, e)
     return
   }

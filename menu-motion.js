@@ -57,9 +57,10 @@ function cross(c, old, next, p, motion) {
     edge = R(580 * s) - 34
   const x = dir > 0 ? width - edge : edge
   motion.x = x
-  motion.offset = dir * R((1 - s) * 68)
+  // Keep the outermost labels inside the margin throughout the wipe.
+  motion.offset = dir * R((1 - s) * 10)
   rect(c, 0, 0, width, height, ink)
-  c.drawImage(old, -dir * R(s * 104), 0)
+  c.drawImage(old, -dir * R(s * 10), 0)
   c.save()
   c.beginPath()
   c.moveTo(x + lean, 0)
@@ -82,58 +83,81 @@ function cross(c, old, next, p, motion) {
   sparks(c, x - 17, 237, dir, p, color)
 }
 
-// The rack and range arrive from opposite sides and meet at their
-// existing division. The lip tracks the panels without scaling any text.
+// Only the illustration travels the full distance. Bring the lettering in
+// as complete groups, including the footer that spans the two halves.
 function workshop(c, old, next, p, motion) {
   const { color } = motion
-  const left = R(split * ramp(p, 0.08, 0.9))
-  const right = R((width - split) * ramp(p, 0, 0.86))
-  motion.left = left
+  const right = R((width - split) * ramp(p, 0, 0.78))
+  const enter = ramp(p, 0.22, 0.54)
+  const offset = R((1 - enter) * 10)
+  motion.offset = offset
+  motion.open = enter >= 0.5
   motion.right = width - right
-  c.drawImage(old, 0, 0)
-  c.save()
-  c.globalAlpha = ramp(p, 0, 0.55) * 0.94
   rect(c, 0, 0, width, height, ink)
+  c.save()
+  c.globalAlpha = 1 - ramp(p, 0, 0.32)
+  if (p < 0.32) c.drawImage(old, 0, 0)
   c.restore()
-  if (left) c.drawImage(next, split - left, 0, left, height, 0, 0, left, height)
-  if (right) c.drawImage(next, split, 0, right, height, width - right, 0, right, height)
-  const gap = width - right - left
-  if (gap > 1) {
-    const size = Math.min(5, gap >> 1)
-    for (const x of [left, width - right - size]) {
-      rect(c, x, 0, size, height, ink)
-      if (size > 2) {
-        rect(c, x + 1, 0, 2, height, color)
-        for (let j = 0; j < height; j += 24) rect(c, x + 1, j, 2, 4, cream)
-      }
-    }
+  if (right) c.drawImage(next, split, 36, right, 105, width - right, 36, right, 105)
+  if (p < 0.72) {
+    // Confine the moving light to the illustration, clear of fading labels.
+    const x = width - right
+    rect(c, x, 36, 5, 105, ink)
+    rect(c, x + 1, 36, 2, 105, color)
+    for (let j = 40; j < 141; j += 24) rect(c, x + 1, j, 2, 4, cream)
+    if (p > 0.25) sparks(c, x, 100, 1, p, color)
   }
-  if (p > 0.44 && p < 0.9) sparks(c, width - right, 140, 1, p, color)
+  if (!enter) return
+  c.save()
+  c.globalAlpha = enter
+  c.drawImage(next, 0, 0, split, 260, -offset, 0, split, 260)
+  for (const [y, h] of [[0, 36], [141, 119]])
+    c.drawImage(next, split, y, width - split, h, split + offset, y, width - split, h)
+  c.drawImage(next, 0, 260, width, 28, 0, 260, width, 28)
+  c.restore()
 }
 
-// Dissolve the preview as one piece. The real room is already drawn
-// behind it, at native size, as the surrounding panels slide away.
+// Keep the HUD rails shut until the outgoing panels have cleared them.
+// The objective and both control strips then appear together at native size.
+function revealHud(c, p) {
+  if (p >= 1) return
+  c.save()
+  c.globalAlpha = 1 - ramp(p, 0.77, 0.23)
+  rect(c, 0, 0, width, 33, ink)
+  rect(c, 0, 261, width, 27, ink)
+  c.restore()
+}
+
+// Retract the panel shells around the live arena. The outgoing page
+// dissolves whole, so a shutter never shears a word or a keycap in two.
 function launch(c, old, p, source, color) {
   const left = source === 'core' ? split : source === 'difficulty' ? 251 : 0
   const top = source === 'core' ? 36 : source === 'difficulty' ? 38 : 134
   const bottom = source === 'core' ? 141 : source === 'difficulty' ? 181 : 134
-  const w = R(left * (1 - ramp(p, 0, 0.76)))
-  const h = R(top * (1 - ramp(p, 0, 0.82)))
-  const base = R((height - bottom) * (1 - ramp(p, 0, 1)))
-  if (left && p < 0.31) {
+  const w = R(left * (1 - ramp(p, 0.06, 0.62)))
+  const h = R(top * (1 - ramp(p, 0.08, 0.62)))
+  const base = R((height - bottom) * (1 - ramp(p, 0.09, 0.68)))
+  revealHud(c, p)
+  if (w) {
+    rect(c, 0, 0, w, height, ink)
+    rect(c, w - 3, 0, 3, height, color)
+    for (let y = 6; y < height; y += 22) rect(c, w - 3, y, 2, 4, cream)
+  }
+  if (h) {
+    rect(c, left, 0, width - left, h, ink)
+    rect(c, left, h - 2, width - left, 2, color)
+  }
+  if (base) {
+    rect(c, left, height - base, width - left, base, ink)
+    rect(c, left, height - base, width - left, 2, color)
+  }
+  if (base > 5) sparks(c, left + R(p * (width - left)), height - base, 1, p, color)
+  if (p < 0.28) {
     c.save()
-    c.globalAlpha = 1 - ramp(p, 0, 0.31)
-    c.drawImage(old, left, top, width - left, bottom - top, left, top, width - left, bottom - top)
+    c.globalAlpha = 1 - ramp(p, 0, 0.28)
+    c.drawImage(old, 0, 0)
     c.restore()
   }
-  if (w) c.drawImage(old, left - w, 0, w, height, 0, 0, w, height)
-  if (h) c.drawImage(old, left, top - h, width - left, h, left, 0, width - left, h)
-  if (base)
-    c.drawImage(old, left, bottom, width - left, base, left, height - base, width - left, base)
-  if (w) rect(c, w - 2, 0, 2, height, color)
-  if (h) rect(c, left, h - 2, width - left, 2, color)
-  if (base) rect(c, left, height - base, width - left, 2, color)
-  if (base > 5 && p < 0.78) sparks(c, left + R(p * (width - left)), height - base, 1, p, color)
 }
 
 // Carry the same trackside signal past the window when the train
@@ -145,14 +169,11 @@ function signalPass(c, old, next, p, motion) {
   const x = R(width + 70 - (width + 140) * travel)
   motion.x = x
   if (next) c.drawImage(next, 0, 0)
-  if (x > 0) {
-    const shift = R(76 * travel)
-    const w = Math.min(x, width - shift)
-    c.drawImage(old, shift, 0, w, height, 0, 0, w, height)
-    if (w < Math.min(width, x)) rect(c, w, 0, x - w, height, ink)
-  }
+  else revealHud(c, p)
+  const w = Math.min(x, width)
+  if (w > 0) c.drawImage(old, 0, 0, w, height, 0, 0, w, height)
   for (let i = 0; i < 17; i++) {
-    const y = 8 + ((i * 71) % 271)
+    const y = 43 + ((i * 7) % 40)
     const len = R((15 + (i % 5) * 14) * Math.sin(p * Math.PI))
     rect(c, x + 9 + ((i * 23) % 59), y, len, 1, i % 3 ? '#ffdf9555' : cream)
   }
@@ -182,15 +203,15 @@ function signalPass(c, old, next, p, motion) {
       rect(c, x - 27, y, 54, 1, color)
     }
   }
-  sparks(c, x + 11, 240, 1, p, color)
+  sparks(c, x + 11, 90, 1, p, color)
 }
 
 function edge(c, p, color) {
   const x = R(width * ease(p))
   for (let i = 0; i < 4; i++) {
     const w = R((1 - p) * (36 - i * 6))
-    rect(c, x - i * 34, 1 + i * 2, w, 1, i ? color : cream)
-    rect(c, width - x + i * 34 - w, height - 2 - i * 2, w, 1, i ? color : cream)
+    rect(c, x - i * 34, i % 3, w, 1, i ? color : cream)
+    rect(c, width - x + i * 34 - w, height - 1 - (i % 3), w, 1, i ? color : cream)
   }
 }
 
@@ -293,7 +314,9 @@ export function menuMotion(c, a) {
       last = c
       return
     }
-    last = target()
+    // A fast second selection should leave from the picture on screen,
+    // even if the previous menu has only partly arrived.
+    last = c
     if (a.screen !== screen) return
     const { start, frames, style, color, from } = active
     const p = clamp(((a.t - start) * 60 + 1) / frames, 0, 1)
@@ -309,8 +332,12 @@ export function menuMotion(c, a) {
   function pointerX(x, y) {
     if (active?.style === 'signal' && screen !== 'play') return x > active.x + 21 ? x : NaN
     if (active?.style === 'shop') {
-      if (x < active.left - 2) return x + split - active.left
-      if (x >= active.right + 2) return x + split - active.right
+      if (y >= 36 && y < 141 && x >= split)
+        return x >= active.right ? x + split - active.right : NaN
+      if (!active.open) return NaN
+      if (y >= 260) return x
+      if (x < split - active.offset) return x + active.offset
+      if (x >= split + active.offset) return x - active.offset
       return NaN
     }
     if (active?.style === 'cross') {

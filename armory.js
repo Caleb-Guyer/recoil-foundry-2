@@ -57,13 +57,13 @@ function picker(c, a, core, pilot, title, t) {
     else at(c, id === 'twin' ? 34 : 24, cy - 1, 1, () => drawWeapon(c, id, t))
     c.globalAlpha = 1
     type(c, (core ? cores : guns)[id][0], core ? 50 : 54, cy - 6, col)
-    if (!open) lock(c, 161, cy - 6, col, hot ? sun : ink)
+    if (!open) lock(c, 164, cy - 6, col, hot ? sun : ink)
     else if (core && a.cores[pilot] === id) {
       // The first core is already installed for this pilot on Double shift.
-      line(c, 160, cy, 163, cy + 3, hot ? ink : mint, 2)
-      line(c, 163, cy + 3, 169, cy - 4, hot ? ink : mint, 2)
+      line(c, 163, cy, 166, cy + 3, hot ? ink : mint, 2)
+      line(c, 166, cy + 3, 172, cy - 4, hot ? ink : mint, 2)
     } else if (pilot && (core ? a.cores[0] === id || a.seconds[0] === id : a.guns[0] === id))
-      text(c, 'P1', 160, cy - 4, hot ? ink : mint)
+      text(c, 'P1', 163, cy - 4, hot ? ink : mint)
     bound(a, i, 11, y, 185, step)
   }
 }
