@@ -1,4 +1,5 @@
 import { guardianNames } from './guardians.js'
+import { receipt } from './cosmetics.js'
 import { counterTip } from './boss-build.js'
 import { learning } from './onboarding.js'
 import { pairHint } from './pairing.js'
@@ -488,6 +489,8 @@ function ticketHeader(c, a, offer, route) {
     r(c, 162, 18, 3, 4, ink)
     text(c, label, 180, 15, col)
     bound(a, null, 145, 0, 175, 38, 'ArrowUp')
+  } else if (receipt(a) && a.age < 3) {
+    text(c, receipt(a), 330, 15, mint, 1, 'right')
   } else if (!learning(g)) {
     text(c, '<', 151, 15, sun)
     text(c, '>', 163, 15, sun)

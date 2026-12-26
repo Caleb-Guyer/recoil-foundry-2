@@ -20,6 +20,7 @@ export function render(c, a) {
       title(c, a, bound)
       break
     case 'skins':
+    case 'rewards':
       skins(c, a)
       break
     case 'finals':

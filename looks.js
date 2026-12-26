@@ -16,10 +16,20 @@ export const colors = [
   ['Rose', '491e3e 85204d c93966 f96891 ffa2b0 ffe3d6'],
 ].map(([name, hex]) => ({ name, ramp: hex && hex.split(' ').map(v => '#' + v) }))
 
-export const hats = ['Classic', 'Slipstream', 'Alley cat', 'Goggles', 'Mohawk']
+export const hats = [
+  'Classic', 'Slipstream', 'Alley cat', 'Goggles', 'Mohawk',
+  'Dust devil', 'Abyss', 'Hornet', 'Ironclad', 'Wisp', 'Last call', 'Regent', 'Jackrabbit',
+]
 export const marks = ['Stripes', 'Bolt', 'Star', 'Skull', 'Heart', 'Wings']
-export const skies = ['Sundown', 'Moonrise', 'Aurora', 'High noon']
-const fields = { hat: hats, shell: colors, visor: colors, scarf: colors, mark: marks }
+export const skies = [
+  'Sundown', 'Moonrise', 'Aurora', 'High noon',
+  'Sky Loom', 'Bell forge', 'Star Mint', 'Downpour', 'Eclipse',
+]
+export const trinkets = [
+  'None', 'Red wing', 'Buzz saw', 'Orrery', 'Rock bit', 'Quill', 'Firebox',
+  'Moth wing', 'Toll bell', 'Halo', 'Chequer',
+]
+const fields = { hat: hats, shell: colors, visor: colors, scarf: colors, mark: marks, trinket: trinkets }
 const index = (i, length) => (Number.isInteger(i) && i >= 0 && i < length ? i : 0)
 const part = (raw, key) => index(raw?.[key], fields[key].length)
 
@@ -34,16 +44,17 @@ export function resolveLook(id, raw, sky = 0) {
   id = id === 1 ? 1 : 0
   sky = index(sky, skies.length)
   const hat = part(raw, 'hat'), mark = part(raw, 'mark')
+  const trinket = part(raw, 'trinket')
   const shell = colors[part(raw, 'shell')].ramp
   const visor = colors[part(raw, 'visor')].ramp
   const scarf = colors[part(raw, 'scarf')].ramp
   const slot = sky * 2 + id
   const last = recent[slot]
   if (last && last.hat === hat && last.mark === mark && last.shell === shell &&
-      last.visor === visor && last.scarf === scarf && last.sky === sky) return last
+      last.visor === visor && last.scarf === scarf && last.trinket === trinket) return last
   const key = [id, ...Object.values(cleanLook(raw))].join('/')
-  const featured = !!(id || hat || mark || shell || visor || scarf)
-  return (recent[slot] = { id, key, hat, mark, shell, visor, scarf, sky, featured })
+  const featured = !!(id || hat || mark || shell || visor || scarf || trinket)
+  return (recent[slot] = { id, key, hat, mark, shell, visor, scarf, sky, featured, trinket })
 }
 
 export function wardrobe(raw) {

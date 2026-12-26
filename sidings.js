@@ -52,6 +52,16 @@ const routes = {
   },
 }
 const ids = Object.keys(routes)
+// Discovery is boarding a real detour, not just finding or holding its key.
+export function visitedSidings(profile, ride) {
+  const visits = {}
+  const path = Array.isArray(ride?.path) ? ride.path : []
+  for (const id of ids) {
+    const boarded = ride?.siding?.id === id || path.some(stop => stop?.siding === id)
+    if (profile?.sidings?.[id] === true || (boarded && !ride?.practice)) visits[id] = true
+  }
+  return visits
+}
 const used = (g, id) => g.path.some((stop) => stop.siding === id)
 
 // The pass survives a redraw, a declined detour and any scheduled boss.
@@ -122,6 +132,10 @@ export function setupSidings(g, card) {
   if (g.job !== route.job || g.scene !== route.scene || g.mod !== route.mod) return
   g.sidingPass = null
   g.path.at(-1).siding = id
+  if (!g.profile.sidings?.[id]) {
+    g.profile.sidings = { ...g.profile.sidings, [id]: true }
+    g.dirty = true
+  }
   const s = (g.siding = { id, name: route.name, progress: 0 })
   g.tiles = route.pads.map(([x, y, w], i) => ({ x, y, w, style: (i + g.scene) % 4 }))
   if (id === 'loom') {

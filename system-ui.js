@@ -3,6 +3,7 @@ import { mutantArt } from './mutant-art.js'
 import { heirloomIcon } from './heirlooms.js'
 import { evolutions, evolved } from './evolutions.js'
 import { sidingHint } from './sidings.js'
+import { receipt } from './cosmetics.js'
 import { simpleRide } from './onboarding.js'
 import { rect as r, cream, mint, text, disk, line } from './ink.js'
 import { canLoop } from './run.js'
@@ -791,6 +792,7 @@ export function end(c, a) {
         (win
           ? rulesFor(g).name + ' cleared'
           : 'Parts tried ' + a.prof.parts.length + '/' + Object.keys(mods).length)
-    text(c, note, 495, 270, fog, 1, 'right')
+    const cosmetic = receipt(a, true)
+    text(c, cosmetic ? 'Skins / ' + cosmetic : note, 495, 270, cosmetic ? mint : fog, 1, 'right')
   }
 }

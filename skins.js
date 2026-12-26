@@ -5,6 +5,7 @@ import { coverLook } from './title.js'
 import { logo } from './logo.js'
 import { drawHero, pilotHelmet } from './actors.js'
 import { outfit, resolveLook, colors, skies } from './looks.js'
+import { collections, rewards, previewReward } from './cosmetics.js'
 import { parts, skinRows, designName } from './fitting.js'
 
 const seats = [mint, gold]
@@ -18,13 +19,12 @@ function plate(c) {
     r(c, edge, y, 6, 1, '#090b18cd')
     r(c, edge - 1, y, 1, 1, rule)
   }
-  for (const y of [36, 88, 203]) r(c, 16, y, 216, 1, rule)
 }
 
 function header(c, a, pilot) {
   for (let i = 0; i < 3; i++)
     for (let j = 0; j < 12; j++) r(c, 18 + i * 5 - Math.floor(j / 4), 12 + j, 3, 1, seats[pilot])
-  type(c, 'Paint shop', 39, 13, cream)
+  type(c, a.screen === 'rewards' ? 'Rewards' : 'Paint shop', 39, 13, cream)
   for (let i = 0; i < 2; i++) {
     const x = 154 + i * 41, key = 'pilot' + (i + 1)
     r(c, x, 8, 38, 20, i === pilot ? seats[i] : panel)
@@ -82,7 +82,7 @@ function tabs(c, a, i, y, labels, value, hot, pilots) {
       c.drawImage(thumbnail(pilot, k, rack.suits[pilot][k]), x + 16, y - 9)
     }
     if (hot && a.hoverKey === key) r(c, x, y + 9, w - 3, 1, ink)
-    bound(a, i, x, y - 11, w, 22, key)
+    bound(a, i, x, y - 9, w, 19, key)
   })
 }
 
@@ -103,7 +103,7 @@ function swatches(c, a, i, y, value, hot) {
       for (let j = 0; j < 7; j++) r(c, x + 7 - j, y - 4 + j, 1, 2, cream)
     }
     if (hot && selected) r(c, x + 3, y + 6, 3, 1, cream)
-    bound(a, i, x - 1, y - 11, 11, 22, key)
+    bound(a, i, x - 1, y - 9, 11, 19, key)
   })
 }
 
@@ -113,59 +113,125 @@ function choice(c, a, i, y, label, hot) {
     const x = 157 + dir * 67, key = dir < 0 ? 'ArrowLeft' : 'ArrowRight'
     for (let k = 0; k < 4; k++)
       r(c, x - k * dir, y - k, 1, 1 + 2 * k, hot ? ink : fog)
-    bound(a, i, dir < 0 ? 82 : 157, y - 11, 75, 22, key)
+    bound(a, i, dir < 0 ? 82 : 157, y - 9, 75, 19, key)
   }
 }
 
 function row(c, a, label, i, fit, look) {
   const { pilot, rack } = fit
-  const y = 51 + i * 22 + (i >= 2 ? 5 : 0) + (i >= 7 ? 5 : 0)
+  const y = 45 + i * 19 + (i >= 2 ? 3 : 0) + (i >= 8 ? 3 : 0)
   const hot = i === a.cursor
+  if (label === 'Rewards') {
+    const n = a.newRewards.length
+    r(c, 13, 234, 223, 22, hot ? sun : panel)
+    r(c, 13, 234, 3, 22, hot ? cream : mint)
+    type(c, 'Rewards', 22, 240, hot ? ink : cream)
+    if (n) text(c, n + ' new', 104, 242, hot ? ink : mint)
+    text(c, fit.owned.size + '/' + rewards.length, 208, 242, hot ? ink : fog, 1, 'right')
+    for (let j = 0; j < 4; j++) r(c, 226 - j, 245 - j, 1, j * 2 + 1, hot ? ink : sun)
+    bound(a, i, 13, 234, 223, 22)
+    return
+  }
   if (hot) {
-    r(c, 13, y - 10, 223, 21, sun)
-    r(c, 13, y - 10, 223, 1, '#ffdd74')
-    r(c, 13, y + 10, 223, 1, '#e78026')
-    r(c, 8, y - 10, 3, 21, sun)
+    r(c, 13, y - 9, 223, 19, sun)
+    r(c, 13, y - 9, 223, 1, '#ffdd74')
+    r(c, 13, y + 9, 223, 1, '#e78026')
+    r(c, 8, y - 9, 3, 19, sun)
   }
   const [field, values] = parts[label] || []
   const paint = values === colors
   text(c, label, 19, y - (hot && paint ? 8 : 3), hot ? ink : fog)
-  bound(a, i, 13, y - 11, 69, 22, 'ArrowRight')
+  bound(a, i, 13, y - 9, 69, 19, 'ArrowRight')
   if (paint) {
     if (hot) text(c, colors[look[field]].name, 19, y + 1, '#78311c')
     swatches(c, a, i, y, look[field], hot)
   } else if (label === 'Outfit') tabs(c, a, i, y, ['A', 'B', 'C'], rack.slots[pilot], hot)
   else if (label === 'Title pilot') tabs(c, a, i, y, ['P1', 'P2'], rack.cover, hot, true)
   else {
-    const name = label === 'Design' ? designName(look) :
-      label === 'Scenery' ? skies[rack.sky] : values[look[field]]
+    const empty = label === 'Accessory' && !collections[1].items.some(v => fit.owned.has(v.key))
+    const name = label === 'Design' ? designName(look) : label === 'Scenery' ? skies[rack.sky]
+      : empty ? 'Find gear' : values[look[field]]
     choice(c, a, i, y, name, hot)
   }
 }
 
+function lock(c, x, y, ink, bg) {
+  r(c, x + 1, y - 5, 5, 5, ink)
+  r(c, x + 2, y - 4, 3, 3, bg)
+  r(c, x, y - 1, 7, 5, ink)
+  r(c, x + 3, y, 1, 2, bg)
+}
+
+function rewardList(c, a, fit, item) {
+  const { owned, tab, highlights } = fit
+  for (const [i, group] of collections.entries()) {
+    const x = 14 + i * 76, hot = i === tab
+    const n = group.items.filter(v => owned.has(v.key)).length
+    const fresh = group.items.some(v => a.newRewards.includes(v.key))
+    const color = hot ? mint : panel
+    r(c, x, 36, 73, 17, color)
+    text(c, group.name + ' ' + n + '/' + group.items.length, x + 36, 41, hot ? ink : cream, 1, 'center')
+    if (fresh || a.hoverKey === 'tab' + i) r(c, x, 53, 73, 2, fresh ? mint : sun)
+    bound(a, null, x, 35, 75, 20, 'tab' + i)
+  }
+  const items = collections[tab].items
+  const h = Math.floor(157 / items.length)
+  for (const [i, v] of items.entries()) {
+    const hot = v === item, has = owned.has(v.key)
+    const y = 57 + i * h + Math.floor(h / 2)
+    const bg = hot ? sun : ink
+    if (hot) r(c, 14, 57 + i * h, 224, h, sun)
+    const color = hot ? ink : has ? cream : fog
+    if (has) {
+      for (let j = 0; j < 3; j++) r(c, 20 + j, y + j, 2, 2, hot ? ink : mint)
+      for (let j = 0; j < 6; j++) r(c, 22 + j, y + 2 - j, 2, 2, hot ? ink : mint)
+    } else lock(c, 21, y, color, bg)
+    type(c, v.name, 38, y - 5, color)
+    const current = v.part === 'sky' ? fit.rack.sky : outfit(fit.rack, fit.pilot)[v.part]
+    const tag = current === v.value ? 'Fitted' : highlights.includes(v.key) ? 'New' : ''
+    if (tag) text(c, tag, 228, y - 3, hot ? ink : mint, 1, 'right')
+    bound(a, i, 14, 57 + i * h, 224, h)
+  }
+  const has = owned.has(item.key)
+  const source = item.source || 'Challenge'
+  let progress = ''
+  if (item.target > 1 && !has) progress = ' ' + item.progress(a.prof) + '/' + item.target
+  r(c, 14, 216, 224, 1, rule)
+  text(c, source + progress, 18, 224, fog)
+  text(c, has ? 'Unlocked' : 'Locked', 234, 224, has ? mint : sun, 1, 'right')
+  text(c, item.goal, 18, 240, cream)
+  footer(c, a, [
+    ['arrows', 'Tab'], ['KeyQ', 'Pilot'], ['KeyB', 'Preview'], ['Escape', 'Back'],
+    ['Enter', has ? 'Try on' : 'Locked', has ? sun : fog],
+  ])
+}
+
 export function skins(c, a) {
   const fit = a.fitting, { rack, pilot } = fit
+  const item = a.screen === 'rewards' && collections[fit.tab].items[a.cursor]
   const t = a.opts.calm || a.reduceMotion ? 0 : a.t
+  const { look, sky } = item ? previewReward(fit, item) : { look: outfit(rack, pilot), sky: rack.sky }
   if (fit.preview) {
-    const cover = coverLook(rack)
+    const cover = item ? resolveLook(pilot, look, sky) : coverLook(rack)
     poster(c, t, 1, cover)
     logo(c, 25, 23, 1)
-    type(c, 'Back to skins', cover.featured ? 172 : 256, 258, cream, 'center')
+    type(c, item ? 'Back to rewards' : 'Back to skins', cover.featured ? 172 : 256, 258, cream, 'center')
     bound(a, null, 0, 0, 512, 288, 'Escape')
     return
   }
-  const look = outfit(rack, pilot)
   c.save()
   c.translate(53, -28)
-  poster(c, t, 0, resolveLook(pilot, look, rack.sky), false)
+  poster(c, t, 0, resolveLook(pilot, look, sky), false)
   c.restore()
   runner(c, pilot, look, t)
   face ??= canvas(272, 260, plate)
   c.drawImage(face, 0, 0)
   header(c, a, pilot)
+  if (item) return rewardList(c, a, fit, item)
+  for (const y of [33, 74, 191]) r(c, 16, y, 216, 1, rule)
   skinRows.forEach((label, i) => row(c, a, label, i, fit, look))
   footer(c, a, [
     ['arrows', 'Change'], ['KeyQ', 'Pilot'], ['KeyX', 'Shuffle'], ['KeyR', 'Reset'],
-    ['KeyB', 'Title'], ['Escape', 'Cancel'], ['Enter', 'Save'],
+    ['KeyB', 'Title'], ['Escape', 'Cancel'], ['Enter', skinRows[a.cursor] === 'Rewards' ? 'Open' : 'Save'],
   ])
 }

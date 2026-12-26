@@ -154,6 +154,8 @@ function menu(c, a, bind, reveal = 1) {
     const extra = item === 'Continue' ? 12 : 0
     if (hot) selection(c, a, y, 185 + extra, h)
     option(c, item, y, hot)
+    if (item === 'Skins' && a.newRewards?.length)
+      text(c, a.newRewards.length + ' NEW', 182, y - 3, hot ? ink : '#49f4cd', 1, 'right')
     if (item === 'Continue') {
       const g = a.check
       const stop = g.players.length + 'P ' + g.level + '/' + total(g)

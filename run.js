@@ -1077,7 +1077,10 @@ export function complete(g) {
     g.sideCount = (g.sideCount || 0) + 1
     g.scrap += 9
   }
-  if (!g.hitsTaken) record(g, 'flawless')
+  if (!g.hitsTaken) {
+    record(g, 'flawless')
+    if (!g.practice && (bosses.includes(g.job) || g.guardian?.defeated)) profile.perfectBoss = 1
+  }
   record(g, 'xp', g.earned)
   record(g, 'miles')
   for (const gun of new Set(g.players.map((p) => p.gun))) {

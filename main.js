@@ -131,7 +131,7 @@ function point(e) {
 // confirmation, change a setting or trigger a combat action by scrolling.
 function browsing() {
   return (
-    ['book', 'journal', 'mutant', 'difficulty', 'arm', 'core', 'finals', 'skins'].includes(a.screen) ||
+    ['book', 'journal', 'mutant', 'difficulty', 'arm', 'core', 'finals', 'skins', 'rewards'].includes(a.screen) ||
     (a.screen === 'records' && [1, 3, 4].includes(a.tab))
   )
 }

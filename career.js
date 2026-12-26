@@ -1,5 +1,6 @@
 import { fresh, mods, guns, regular, allBosses as bosses } from './catalog.js'
 import { clearCount } from './difficulty.js'
+import { visitedSidings } from './sidings.js'
 
 // Career backups contain only achievements and counters, never live world state.
 const format = 'rf2-career-v1'
@@ -29,7 +30,8 @@ export function mergeCareer(prof, data) {
     } else next[k] = Math.max(next[k], Math.floor(source[k]))
   }
   next.defeated = { ...prof.defeated }
-  for (const k of [...Object.keys(regular), ...bosses]) {
+  next.sidings = { ...visitedSidings(prof), ...visitedSidings(source) }
+  for (const k of [...Object.keys(regular), ...bosses, 'ripper', 'ringer', 'midas']) {
     const n = source.defeated?.[k]
     if (sane(n) && n >= 1) next.defeated[k] = Math.max(next.defeated[k] || 0, Math.floor(n))
   }

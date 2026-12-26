@@ -32,6 +32,8 @@ export const fresh = () => ({
   xp: 0,
   mastery: {},
   defeated: {},
+  sidings: {},
+  perfectBoss: 0,
   contracts: 0,
   flawless: 0,
   miles: 0,

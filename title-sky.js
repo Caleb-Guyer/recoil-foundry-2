@@ -1,4 +1,5 @@
 import { canvas, rect as r, random, R } from './ink.js'
+import { landscapes } from './prize-skies.js'
 
 // The canyon and sky share a single static plate. Develop that plate once
 // per light setting so the moving locomotive, pilot and signs keep their inks.
@@ -60,10 +61,22 @@ function illuminate(c, scene, sky, canyon) {
 }
 
 export function backdrop(scene, sky, canyon) {
-  if (!lights[sky]) return scene
+  const art = landscapes[sky]
+  if (!lights[sky] && !art) return scene
   if (!cache.has(scene)) cache.set(scene, [])
   const plates = cache.get(scene)
-  return (plates[sky] ??= canvas(scene.width, scene.height, c => illuminate(c, scene, sky, canyon)))
+  return (plates[sky] ??= canvas(scene.width, scene.height, c => {
+    if (!art) return illuminate(c, scene, sky, canyon)
+    c.translate(0, 64)
+    art[0](c)
+  }))
+}
+
+export function movingSky(c, sky, t) {
+  const art = landscapes[sky]
+  if (!art) return false
+  art[1](c, t)
+  return true
 }
 
 // A few glints above the horizon stay fixed to the sky through the camera pan.

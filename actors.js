@@ -1,4 +1,5 @@
 import { resolveLook } from './looks.js'
+import { trophyFaces, ornaments } from './pilot-regalia.js'
 import { hasMutation } from './mutations.js'
 import { canStamp, canvas } from './ink.js'
 import { spriteSheet, stamp } from './sprite-sheet.js'
@@ -394,6 +395,39 @@ function badge(knot, mark) {
   return rows.join(' ')
 }
 
+// Shared independently of paint. Each accessory needs at most two
+// cached plates, even when both pilots share it and swap outfits.
+const mounts = []
+function accessory(index) {
+  if (!index) return null
+  if (!mounts[index]) {
+    const [rate, a, b] = ornaments[index]
+    // Weld the support into each plate so the hinge is still visible
+    // above the scarf at the bottom of the stride.
+    const frames = [a, b].map(pixels => {
+      const rows = pixels.trim().split(/\s+/)
+      rows[10] = rows[10].slice(0, 9) + '#sn#'
+      rows[11] = rows[11].slice(0, 10) + '#bn##'
+      rows[12] = '...........#####'
+      return plate(rows.join(' '))
+    })
+    mounts[index] = (c, x, y, t, flash) => frames[floor(t * rate) & 1](c, x - 20, y - 13, flash)
+  }
+  return mounts[index]
+}
+
+// Distinct gauntlet inlays carry the outfit onto the trigger arm. A
+// glowing porthole, furnace grate or jewel uses the chosen lens color.
+const inlays = ['AYA YYY', 'UCL UJJ', 'Y#Y #Y#', 'C#C J#J', 'LCC JCn', 'AYY YYn', 'ALA YCY', 'O#O FFF']
+function gauntlet(hand, id, style, enamel) {
+  const rows = hand.trim().split(/\s+/)
+  const x = id ? 2 : 1
+  const [a, b] = inlays[style].split(' ')
+  rows[2] = rows[2].slice(0, x) + a + rows[2].slice(x + 3)
+  rows[3] = rows[3].slice(0, x) + b + rows[3].slice(x + 3)
+  return plate(rows.join(' '), enamel)
+}
+
 function makePilot(id, look = {}, dye = 0) {
   const art = pilots[id]
   const { shell, visor, scarf, hat, mark } = look
@@ -420,19 +454,28 @@ function makePilot(id, look = {}, dye = 0) {
   const shade = id ? cloth.B : cloth.R
   const accent = { O: light, F: face, R: shade }
   const top = crowns[id][hat]
+  const facePlate = trophyFaces[hat - 5]?.[id]
   const pixels = top
     ? top + ' ' + art.helmet.trim().split(/\s+/).slice(id ? 7 : 4).join(' ')
-    : art.helmet
+    : facePlate || art.helmet
   const enamel = { ...metal, ...lens, ...accent, A: brass.a, Y: brass.y, e: '#79413d', E: '#bc7247' }
+  if (facePlate) {
+    enamel.U = shell?.[4] || (id ? brass.a : paints.w)
+    enamel.H = shell?.[5] || paints.w
+    if (id && !shell) Object.assign(enamel, { n: brass.r, b: brass.o, s: brass.y })
+  }
   return {
     key: look.key,
+    pack: accessory(look.trinket),
     clothBase: (2 * dye + id) * 8,
     light, face, shade,
     helmet: helmet(pixels, enamel, id ? '#ff9c3c' : '#53e3fc'),
-    rise: top && !id ? 2 : 0,
+    rise: (facePlate || top) && !id ? 2 : 0,
+    // Center the marshal's wide brim around the original eye apertures.
+    brim: hat === 5 ? 2 - id : 0,
     body: plate(art.body, metal),
     foot: plate(art.foot, metal),
-    hand: plate(art.hand, metal),
+    hand: facePlate ? gauntlet(art.hand, id, hat - 5, enamel) : plate(art.hand, metal),
     knotX: mark ? -11 : -8,
     knot: plate(badge(art.knot, mark), { ...cloth, O: scarf?.[5] || (id ? '#b8f8ff' : '#ffc26a'), F: light }),
   }
@@ -632,7 +675,7 @@ export function muzzlePose(p, t, rear = false) {
 // Reuse the same silhouettes on equipment that belongs to just one pilot.
 export function pilotHelmet(c, id, x, y, look) {
   const skin = pilotSkin(id, look)
-  skin.helmet(c, x - (id ? 10 : 8), y - (id ? 8 : 6) - skin.rise, true, false)
+  skin.helmet(c, x - (id ? 10 : 8) - skin.brim, y - (id ? 8 : 6) - skin.rise, true, false)
   if (!id) rect(c, 'w', x + 5, y, 2, 1)
 }
 
@@ -660,6 +703,7 @@ export function drawHero(c, p, t, lit = false, shoulder = 0, helmets = null, pre
   const flap = floor(t * (running || dash ? 23 : 14)) % 8
   const stretch = dash ? 8 : Math.min(8, round(abs(p.vx || 0) / 34))
   const lift = p.vy < -80 ? 2 : p.vy > 90 ? -2 : backing ? 1 : 0
+  if (skin.pack) skin.pack(c, lean * face * clothFace, bob, t, flash)
   scarf(c, skin, second, lean * face * clothFace, bob + 1, flap, stretch, lift)
   c.scale(face * clothFace, 1)
   // Shoulders lean apart in a crossing, but the soles and grip have to
@@ -694,7 +738,7 @@ export function drawHero(c, p, t, lit = false, shoulder = 0, helmets = null, pre
   }
 
   function head() {
-    skin.helmet(c, headX, headY - skin.rise, lit, flash || (p.inv && floor(t * 14) % 2), pressure)
+    skin.helmet(c, headX - skin.brim, headY - skin.rise, lit, flash || (p.inv && floor(t * 14) % 2), pressure)
     if (second) {
       if ((t + 1) % 4.4 > 4.31 || dash) {
         for (const dx of [9, 14]) rect(c, '#', headX + dx, headY + 10, 3, 1)

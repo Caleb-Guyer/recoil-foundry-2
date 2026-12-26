@@ -36,7 +36,10 @@ function chimney(p, x, y, shell) {
 
 export function behindHelmet(p, { second, shell: s, scarf, hat }) {
   const trim = scarf || red
-  if (second) {
+  if (second && hat >= 5) {
+    chimney(p, 253, 119, s)
+    chimney(p, 327, 114, s)
+  } else if (second) {
     chimney(p, hat === 4 ? 254 : hat === 2 ? 276 : 266, hat === 4 ? 122 : 108, s)
     chimney(p, hat === 3 ? 299 : hat === 2 ? 307 : 320, hat === 4 ? 106 : 100, s)
   }

@@ -2,8 +2,9 @@ import { rect as r, line, disk, random, canvas, R } from './ink.js'
 import { drawBoss } from './boss.js'
 import { insertCut } from './scanline.js'
 import { evening, freight, nearBank } from './departure.js'
-import { backdrop, tintSky } from './title-sky.js'
+import { backdrop, tintSky, movingSky } from './title-sky.js'
 import { costume, behindHelmet, crown, apertures, twinLenses, patch } from './portrait-art.js'
+import { prizeHelmet, prizeJacket, backMount } from './prize-art.js'
 
 const ink = '#121327'
 // Scan-convert the key art on the game's own pixel grid. All points are
@@ -402,7 +403,8 @@ function helmet(c, suit) {
   for (let i = 0; i < 3; i++) line(c, 295 + i * 4, 189 - i, 298 + i * 4, 197 - i, navy, 2)
   line(c, 336, 191, 341, 190, sand, 2)
   r(c, 288, 149, 2, 2, blue)
-  crown(c, p, suit)
+  if (suit.hat >= 5) prizeHelmet(c, p, suit)
+  else crown(c, p, suit)
 }
 
 function jacket(c, suit, enamel) {
@@ -423,6 +425,7 @@ function jacket(c, suit, enamel) {
   p(enamel?.[3] || '#acc5c5', 248, 262, 258, 250, 274, 244, 290, 249, 300, 263, 284, 257, 264, 256)
   p(enamel?.[5] || '#fff3c1', 262, 250, 274, 244, 289, 249, 298, 260, 286, 253)
   p('#ed7957', 290, 252, 301, 264, 301, 272, 294, 264)
+  if (suit.hat >= 5) prizeJacket(c, p, suit)
   if (suit.mark) return patch(c, p, suit)
   p(ink, 247, 279, 263, 266, 275, 266, 282, 271, 282, 277, 264, 273, 251, 282)
   p(suit.scarf?.[3] || '#df5342', 252, 277, 264, 268, 275, 268, 279, 272, 264, 270)
@@ -699,7 +702,7 @@ function prepare(look) {
   const suit = costume(look)
   const enamel = suit.second ? suit.shell : look?.shell
   const coat = part(210, 202, 170, 86, (b) => jacket(b, suit, enamel))
-  const head = part(232, 90, 130, 131, (b) => helmet(b, suit))
+  const head = part(232, 90, 138, 131, (b) => helmet(b, suit))
   const scarf = part(238, 192, 104, 50, (b) => {
     collar(b, suit.scarf)
     knot(b, suit.scarf)
@@ -712,6 +715,17 @@ function prepare(look) {
   return (portraits[id] = { key: look?.key, coat, head, scarf, gun, glass, cloth: suit.scarf })
 }
 
+// The back mounts sit under both scarf tails. Their short loops are shared
+// by both pilots, independently of the colors of the helmet and jacket.
+const mounts = []
+function mount(c, id, t) {
+  const frames = (mounts[id] ??= [])
+  const frame = Math.floor(t * 10) & 7
+  const layer = frames[frame] ??= part(212, 96, 68, 128, (b) =>
+    backMount(b, (color, ...xy) => shape(b, color, ...xy), id, frame))
+  c.drawImage(layer, 212, 96)
+}
+
 export function portrait(c, t, look) {
   const { coat, head, scarf, gun, glass, cloth } = prepare(look)
   // The breath leads the weight of the gauntlet. Every few breaths
@@ -721,6 +735,7 @@ export function portrait(c, t, look) {
   const glance = Math.min(1, Math.max(0, 2 * Math.sin(t * 1.21 - 0.8) - 0.95))
   c.save()
   c.translate(0, shoulder)
+  if (look?.trinket) mount(c, look.trinket, t)
   ribbon(c, t, cloth)
   c.drawImage(coat, 210, 202)
   c.save()
@@ -785,11 +800,16 @@ export function poster(c, t, wide = 0, look, showPanel = true) {
   // A span is 64 pixels wide. Keep it passing beneath the locomotive
   // at the wheel speed even after the camera reaches the menu.
   const slide = R(((t * 52 + 32) % 64) - 32)
-  c.drawImage(backdrop(scene, look?.sky || 0, canyon), x, y - 64)
+  // In the shop the overhead rail occupies the left of the sky. Nudge
+  // unlockable landmarks clear of the runner without moving the bridge.
+  const crop = !showPanel && look?.sky >= 4 ? 16 : 0
+  c.drawImage(backdrop(scene, look?.sky || 0, canyon), x + crop, y - 64)
   c.save()
-  c.translate(x, y)
-  wind(c, t)
-  birds(c, t)
+  c.translate(x + crop, y)
+  if (!movingSky(c, look?.sky || 0, t)) {
+    wind(c, t)
+    birds(c, t)
+  }
   c.restore()
   c.drawImage(bridge, x + slide, rail + y)
   c.drawImage(rocks, 0, R(90 * wide))

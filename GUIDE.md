@@ -26,7 +26,7 @@ This 52nd desktop playtest has 14 regions, 18 regular jobs, three secret routes,
 
 ## Skins
 
-Open **Skins** on the main menu. Each pilot gets three outfits, A through C. The selected slot is the one you wear. Start with a design or change each part yourself. The runner above the portrait shows how the colors and helmet look in motion. Everything in the shop is available from the first ride.
+Open **Skins** on the main menu. Each pilot gets three outfits, A through C. The selected slot is the one you wear. Start with a design or change each part yourself. The runner above the portrait shows how the colors and helmet look in motion. You start with ten designs, four skies and the full set of dyes and patches.
 
 | In the paint shop | Keyboard | Controller |
 | --- | --- | --- |
@@ -41,6 +41,30 @@ Open **Skins** on the main menu. Each pilot gets three outfits, A through C. The
 Set **Title pilot** to choose who appears on the main menu and **Scenery** to choose the sky. A custom outfit or P2 also brings the pilot into the opening shot. Factory P1 keeps the original wide view of the train. Press any key to return from the preview.
 
 Your browser remembers the outfits alongside your options. You can change them before continuing a ride. Your loadout, stats, hitboxes and checkpoint stay the same.
+
+### Earning cosmetics
+
+Select **Rewards** at the bottom of the paint shop. Switch between **Skins**, **Gear** and **Scenes** with left and right. Up and down preview each item and show its goal. Press **B** on a keyboard or **RB** on a controller for a full title preview, even for locked rewards. **Try on** applies an earned reward to your draft. Save from the shop to keep it.
+
+Each of the 15 bosses awards one skin or accessory. Both pilots can wear it, including in the same fight. Use **Design** to load a complete outfit or **Helmet** to keep your own paint. Accessories fit every skin. Practice fights give no career rewards.
+
+| Secret route | On arrival | After beating the guardian |
+| --- | --- | --- |
+| Sky Loom | Sky Loom scene | Seam Ripper gives the Moth wing |
+| Bell Foundry | Bell forge scene | Dead Ringer gives the Toll bell |
+| Star Mint | Star Mint scene | King Midas gives the Regent skin |
+
+Collect a winged key high above the train and take its secret ticket when offered. You keep the scenery even if the guardian ends your ride.
+
+| Challenge | Reward |
+| --- | --- |
+| Chain six kills | Jackrabbit skin |
+| Clear a boss leg without either pilot taking a hit | Halo |
+| Clear Express in five minutes or less | Chequer flag |
+| Finish five side jobs across your career | Downpour scene |
+| Clear Hard | Eclipse scene |
+
+Career backups carry your progress toward rewards. Outfits and title selections stay in the local browser. Earlier careers get credit for recorded wins, challenge milestones and secret guardians. Older saves did not track perfect boss legs or every detour. A route recorded in a current checkpoint also counts.
 
 ## Reading a fight
 

@@ -4,7 +4,7 @@ import { newcomer, atDeparture } from './onboarding.js'
 import { takeSpecimen } from './specimens.js'
 import { heirlooms } from './heirlooms.js'
 import { mutationKeys, mutations, carried } from './mutations.js'
-import { sidingOffer } from './sidings.js'
+import { sidingOffer, visitedSidings } from './sidings.js'
 import { drills, practiceFight, practiceBosses, practiceLegs } from './practice.js'
 import { validDispatch } from './dispatches.js'
 import { decide, itinerary, stories } from './signals.js'
@@ -33,6 +33,7 @@ import { fresh, guns, mods, allJobs as jobs, loopBosses, companions, unlocked, b
 import { step } from './sim.js'
 import { wardrobe, equipped, dress } from './looks.js'
 import { skinRows, editSkin } from './fitting.js'
+import { collections, earned, enforce, applyReward, updateRewards } from './cosmetics.js'
 export const gunList = Object.keys(guns)
 export const timeText = (t) =>
   Math.floor(t / 60) + '.' + String(Math.floor(t % 60)).padStart(2, '0')
@@ -68,7 +69,9 @@ function store(a, k, data, { encoded = false } = {}) {
 }
 export function save(a) {
   const { looks, ...opts } = a.opts
-  store(a, '', { prof: a.prof, opts, wardrobe: a.wardrobe })
+  updateRewards(a)
+  const seenRewards = [...a.owned].filter(k => !a.newRewards?.includes(k))
+  store(a, '', { prof: a.prof, opts, wardrobe: a.wardrobe, seenRewards })
   if (a.g) a.g.dirty = false
 }
 // Most departures are replaced by the next ticket before anyone uses the
@@ -288,13 +291,17 @@ export function model() {
   }
   delete a.opts.rivalPace
   delete a.opts.bossAssist
-  a.wardrobe = wardrobe(prefs?.wardrobe)
-  a.opts.looks = equipped(a.wardrobe)
   if (!Number.isInteger(a.opts.pup) || a.opts.pup > companions(a.prof.mail) || a.opts.pup < 0)
     a.opts.pup = 0
   if (!Array.isArray(a.prof.parts)) a.prof.parts = []
   a.prof.parts = a.prof.parts.filter((id) => mods[id])
   if (!a.prof.mastery || typeof a.prof.mastery !== 'object') a.prof.mastery = {}
+  a.prof.sidings = visitedSidings(a.prof, a.check)
+  a.owned = earned(a.prof)
+  const seen = Array.isArray(prefs?.seenRewards) ? prefs.seenRewards : []
+  a.newRewards = [...a.owned].filter(k => !seen.includes(k))
+  a.wardrobe = enforce(wardrobe(prefs?.wardrobe), a.owned)
+  a.opts.looks = equipped(a.wardrobe)
   save(a)
   return a
 }
@@ -377,6 +384,8 @@ export function choices(a) {
       ]
     case 'skins':
       return skinRows
+    case 'rewards':
+      return collections[a.fitting.tab].items
     case 'finals':
       return practiceBosses.map((id) => jobs[id][0])
     case 'signal':
@@ -506,6 +515,7 @@ function launch(
   if (g.rematch && g.rematch === a.opts.rematch) a.opts.rematch = null
   dress(g, a.opts.looks)
   g.starter = part
+  a.receipt = null
   g.pup = pup
   g.startPup = pup
   open(a, 'play')
@@ -540,6 +550,20 @@ export function pause(a) {
     if (!a.g.practice) save(a)
   }
 }
+function rewardPage(a, tab) {
+  const fit = a.fitting
+  const items = collections[tab].items
+  fit.tab = tab
+  const first = items.findIndex(v => a.newRewards.includes(v.key))
+  open(a, 'rewards', Math.max(0, first))
+  // Preserve the highlights while browsing. Only acknowledge the tab
+  // actually opened, without committing any of the draft outfits.
+  if (first !== -1) {
+    a.newRewards = a.newRewards.filter(k => !items.some(v => v.key === k))
+    save(a)
+  }
+}
+
 export function act(a, key, index) {
   let s = a.screen,
     g = a.g,
@@ -550,7 +574,7 @@ export function act(a, key, index) {
     return
   }
   if (s === 'draft' && Number.isInteger(index) && g.m[g.choices[index]?.id]) return
-  if (s === 'skins' && a.fitting.preview) {
+  if ((s === 'skins' || s === 'rewards') && a.fitting.preview) {
     a.fitting.preview = false
     a.bounds = []
     click(a)
@@ -577,10 +601,35 @@ export function act(a, key, index) {
     ok = key === 'Enter' || key === 'Space' || key === 'click'
   const sideways =
     key === 'ArrowLeft' || key === 'KeyA' ? -1 : key === 'ArrowRight' || key === 'KeyD' ? 1 : 0
+  if (s === 'rewards') {
+    const fit = a.fitting
+    if (back) open(a, 'skins', fit.from)
+    else if (key === 'KeyB') fit.preview = true
+    else if (key === 'KeyQ') fit.pilot = 1 - fit.pilot
+    else if (key === 'pilot1' || key === 'pilot2') fit.pilot = Number(key === 'pilot2')
+    else if (sideways || /^tab[012]$/.test(key)) {
+      const n = collections.length
+      rewardPage(a, sideways ? (fit.tab + sideways + n) % n : Number(key.at(-1)))
+    } else if (ok) {
+      if (!row || !applyReward(fit, row)) return click(a, 'warning')
+      const label = { hat: 'Design', trinket: 'Accessory', sky: 'Scenery' }[row.part]
+      open(a, 'skins', skinRows.indexOf(label))
+    } else return
+    click(a)
+    return
+  }
   if (s === 'skins') {
+    const empty = row === 'Accessory' && !collections[1].items.some(item => a.owned.has(item.key))
+    if ((row === 'Rewards' && (ok || sideways)) || (empty && sideways)) {
+      a.fitting.from = k
+      const unread = collections.findIndex(v => v.items.some(item => a.newRewards.includes(item.key)))
+      rewardPage(a, empty ? 1 : unread < 0 ? a.fitting.tab : unread)
+      click(a)
+      return
+    }
     if (back || key === 'Enter' || key === 'Space') {
       if (!back) {
-        a.wardrobe = a.fitting.rack
+        a.wardrobe = enforce(a.fitting.rack, a.owned)
         a.opts.looks = equipped(a.wardrobe)
         save(a)
       }
@@ -920,7 +969,10 @@ export function act(a, key, index) {
     } else {
       a.tab = 0
       a.ret = ['title', k]
-      if (row === 'Skins') a.fitting = { pilot: a.wardrobe.cover, rack: wardrobe(a.wardrobe) }
+      if (row === 'Skins') a.fitting = {
+        pilot: a.wardrobe.cover, rack: wardrobe(a.wardrobe), tab: 0,
+        owned: a.owned, highlights: [...a.newRewards],
+      }
       open(a, row === 'Career' ? 'records' : row.toLowerCase())
     }
     click(a)
