@@ -137,7 +137,10 @@ test('Both local action markers stay readable when pilots stack along a wall or 
       const tags = pilotTags(g, undefined, {}, 0, 10, true)
       assert.equal(tags.length, 2)
       assert.ok(tags.every((t) => t.label === 'SPLIT' && t.slim))
-      assert.ok(tags[0].left + tags[0].width <= tags[1].left)
+      const [a, b] = tags
+      if (x === 255) assert.ok(a.left + a.width <= b.left || Math.abs(a.top - b.top) >= 19)
+      else assert.ok(Math.abs(a.top - b.top) >= 19)
+      for (const t of tags) assert.ok(Math.abs(t.left + (t.width >> 1) - x) <= 16)
       const c = surface()
       drawTags(c, g, tags)
       assert.ok(c.marks.every((m) => m.x >= 0 && m.x + m.w <= 512 && m.y >= 27 && m.y + m.h <= 261))

@@ -287,7 +287,13 @@ test('Twin FIRE prompts stay separate when a shot traps both pilots at the upper
   q.x = p.x
   g.enemy = [{ x: 444, y: 80, r: 5 }]
   const [a, b] = tags()
-  assert.equal(b.side, -1)
-  assert.ok(b.top >= 35 && b.top + 20 <= a.top)
-  assert.ok(a.left > g.enemy[0].x + g.enemy[0].r + 2)
+  // The exposed flank used to send P2 around the side of the helmet.
+  // Both words now fit one above the other, on the safe side of the shot.
+  assert.ok(a.top >= 35 && a.top + 19 <= b.top)
+  for (const t of [a, b]) {
+    assert.equal(t.label, 'FIRE')
+    assert.ok(t.left > g.enemy[0].x + g.enemy[0].r + 3)
+    assert.ok(t.left + t.width <= 510)
+    assert.ok(Math.abs(t.left + (t.width >> 1) - t.x) <= 10)
+  }
 })

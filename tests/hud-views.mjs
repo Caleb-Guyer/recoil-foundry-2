@@ -193,7 +193,14 @@ for (const [job, ticks] of [['heist', 360], ['locks', 180], ['tower', 120], ['br
     g.sounds.length = 0
   }
   playfield(c, g)
-  if (job === 'heist') get(cream, 35, 65, 100, 145)
+  if (job === 'heist') {
+    // The shorter numbered badge leaves the normal side of the cog
+    // clear. When P2 rises into that space, check the fallback as well.
+    get(cream, 35, 65, 160, 200)
+    g.players[1].y = 42
+    playfield(c, g)
+    get(cream, 35, 65, 100, 145)
+  }
   if (job === 'locks') mail(mint, 50, 80)
   if (job === 'tower') caption('HOLD')(mint, 130, 163)
   if (job === 'bridge') caption('FLAGS 2  7S')(gold, 27, 52)
@@ -325,7 +332,10 @@ if (process.argv.includes('--loop')) {
     [29, 4, 'LOOT', gold, 56, 196],
     [34, 13, 'LOOT', gold, 56, 196],
     [36, 3, 'SHIFT', '#ff5337', 156, 224],
-    [36, 247, 'FIRE', '#121327', 129, 232, 0, 140],
+    // P2 clears the incoming round below the helmet. P1 is on the
+    // floor and needs the other row. Check all the letters on both.
+    [36, 247, 'FIRE', '#121327', 224, 250, 70, 125],
+    [36, 247, 'FIRE', '#121327', 198, 226, 160, 210],
     [48, 684, 'KICK', mint, 92, 210],
   ])
 }

@@ -111,11 +111,13 @@ function tag(g, p, cue, e, dx, dy, compact) {
   const label = word === 'TAP FIRE' ? 'TAP' : word
   // Keep the rescue cost and progress under a full identity badge.
   const slim = compact && !!p.hp
-  const width =
-    (slim ? 4 : 19) +
-    (low ? 11 : 0) +
-    (shield ? 12 : 0) +
-    (!word ? 0 : icon || (slim && word === 'SET') ? 13 : label.length * 6 + 5)
+  let width = (slim ? 4 : 19) + (low ? 11 : 0) + (shield ? 12 : 0)
+  if (word) {
+    width += icon || (slim && word === 'SET') ? 13 : label.length * 6 + 5
+    if (slim) width -= 4
+  }
+  // A numbered plate on its own only needs the two glyphs and their rim.
+  if (!slim && width === 19) width = 15
   return { p, x, y, label, shield, low, slim, width: Math.max(width, 13) }
 }
 
@@ -123,22 +125,19 @@ function tag(g, p, cue, e, dx, dy, compact) {
 // several frames. Remember their visual order until they actually pass.
 // This belongs to the renderer only. A new crew starts in screen order.
 const lastLeft = new WeakMap()
-const crossing = new WeakSet()
-const belowSeats = new WeakMap()
-// The worker preserves the crew array between frames, but each member
-// is a fresh snapshot. Carry offsets by seat so the return is smooth.
-const sidestep = new WeakMap()
+const layouts = new WeakMap()
 export const shotPadding = (b) => R(b.r) + (b.piercing ? 10 : b.reply ? 5 : 3)
 
 // Hostile rounds always draw in front. Slide the plate along its current
 // row, keeping the pointer over the pilot and clear of the other seat.
 function clearShots(t, tags, g, dx, dy, offsets) {
   const id = t.p.id
-  if (t.slim && !t.label && !t.low && !t.shield) {
-    if (offsets) offsets[id] = null
+  if (locator(t)) {
+    offsets[id] = null
     return
   }
-  const home = t.left
+  const home = t.left,
+    row = t.top
   let left = home,
     right = home
   for (const b of g.enemy) {
@@ -149,7 +148,7 @@ function clearShots(t, tags, g, dx, dy, offsets) {
     left = min(left, x - pad - t.width)
     right = max(right, x + pad + 1)
   }
-  const last = offsets?.[id]
+  const last = offsets[id]
   if (left === right && !last) return
   const fits = (x, y = t.top, side = 0) =>
     x >= 2 &&
@@ -175,15 +174,38 @@ function clearShots(t, tags, g, dx, dy, offsets) {
     last && last.width === t.width && elapsed >= 0
       ? Math.sign(last.offset) * max(0, abs(last.offset) - R(elapsed * 300))
       : 0
-  if (bias && fits(home + bias)) t.left = home + bias
+  const minY = g.pressure?.event || g.pressure?.fuse ? 43 : 35
+  const drift =
+    last?.width === t.width && elapsed >= 0 ? max(0, abs(last.rise) - R(elapsed * 300)) : 0
+  const next = row + (t.below ? drift : -drift)
+  if (drift && next >= minY && next <= 239 && fits(home, next)) t.top = next
+  else if (bias && fits(home + bias)) t.left = home + bias
   else if (left !== right) {
     const [near, far] = home + bias - left <= right - home - bias ? [left, right] : [right, left]
-    if (fits(near)) t.left = near
+    // Ride over a shot that would otherwise throw the marker across
+    // the pilot. Stay on the same side until the round passes.
+    let lift = 0
+    const blocked = abs(near - home) > 8 || !fits(near)
+    const opposite = t.below ? t.y - 34 : t.y + 16
+    if ((t.slim || t.width === 15) && (last?.rise || blocked)) {
+      for (let i = 4; i <= (t.below ? 20 : 32); i += 4) {
+        const y = row + (t.below ? i : -i)
+        if (y < minY || y > 239) break
+        if (fits(home, y)) {
+          lift = y
+          break
+        }
+      }
+    }
+    if (lift) t.top = lift
+    else if (t.slim && blocked && opposite >= minY && opposite <= 239 && fits(home, opposite)) {
+      t.top = opposite
+      t.below = !t.below
+    } else if (fits(near)) t.left = near
     else if (fits(far)) t.left = far
     else {
       // A fan of shots can close both ends of the same row. Keep the
       // warning level with the helmet and turn its pointer toward it.
-      const minY = g.pressure?.event || g.pressure?.fuse ? 43 : 35
       const y = clamp(t.y - 7, minY, 239)
       const first = last?.side || (near === right ? 1 : -1)
       for (const side of [first, -first]) {
@@ -199,10 +221,15 @@ function clearShots(t, tags, g, dx, dy, offsets) {
       }
     }
   }
-  if (t.left !== home) {
-    if (!offsets) sidestep.set(g.players, (offsets = []))
-    offsets[id] = { offset: t.side ? 0 : t.left - home, side: t.side, time: g.clock, width: t.width }
-  } else if (offsets) offsets[id] = null
+  if (t.left !== home || t.top !== row) {
+    offsets[id] = {
+      rise: t.side || abs(t.top - row) > 32 ? 0 : t.top - row,
+      offset: t.side ? 0 : t.left - home,
+      side: t.side,
+      time: g.clock,
+      width: t.width,
+    }
+  } else offsets[id] = null
 }
 
 export function leftSeat({ players }) {
@@ -215,68 +242,139 @@ export function leftSeat({ players }) {
   return left
 }
 
-// Stay above the helmet whenever possible. At the ceiling, flip the
-// pointer. Separate overlapping pilots' tags side by side, including
-// at either wall, without snapping around in response to particles.
+const locator = (t) => t.slim && !t.label && !t.low && !t.shield
+
+// Compact arrows and check marks fit the same 13px slot as a chevron.
+// A single dark pixel between slots lets them follow the helmets, even
+// when the pilots lean apart and trade sides in one simulation tick.
+function placePair(g, tags, visible, top, last) {
+  const [a, b] = leftSeat(g) === 0 ? tags : [tags[1], tags[0]]
+  const both = visible.length === 2
+  const quiet = both && locator(a) && locator(b)
+  const gap = abs(a.y - b.y)
+  const high = a.y < b.y ? a : b
+  const low = high === a ? b : a
+  const collide = both && abs(a.top - b.top) < 20 && a.left + a.width >= b.left
+  // At a glancing pass, an eight-pixel correction can keep the
+  // marker on its own row instead of flipping it over both heads.
+  let hidden = false
+  for (const t of visible) {
+    const o = t === a ? b : a
+    if (abs(t.top + 7 - o.y) >= 23 || t.left >= o.x + 15 || t.left + t.width <= o.x - 15) continue
+    const x = t === a ? o.x - 15 - t.width : o.x + 15
+    if (gap < 18 || x < 2 || x + t.width > 510 || abs(x - t.left) > 8) {
+      hidden = true
+      break
+    }
+    t.left = x
+  }
+  const crossing = both && a.below === b.below && (quiet || (gap <= 18 && b.x - a.x <= 34))
+  if (!collide && !hidden && !crossing) return
+
+  // A vertical pass usually leaves two open rows. At the floor or
+  // ceiling, move just one order if the other fits between the pilots.
+  if (!quiet && gap > (high.below === low.below ? 24 : 18)) {
+    if (high.y >= top + (high.below ? 50 : 34)) {
+      high.below = false
+      high.top = high.y - 34
+    }
+    if (low.y <= (low.below ? 223 : 207)) {
+      low.below = true
+      low.top = low.y + 16
+    }
+    if (!high.below && low.below) return
+    if (gap >= 48) {
+      if (!high.below) low.top = max(low.top, high.y + 16)
+      else high.top = min(high.top, low.y - 30)
+      return
+    }
+  }
+
+  // Share a row outside both silhouettes. If two words would trade
+  // places or push a pointer off its pilot, give them separate rows.
+  const mid = clamp(R((a.x + b.x) / 2 + (a.width - b.width) / 4), a.width + 2, 509 - b.width)
+  const left = min(a.left, mid - a.width)
+  const right = max(b.left, mid + 1)
+  const shifts = (t, x) => {
+    const prior = last[t.p.id]
+    const off = x + (t.width >> 1) - t.x
+    return abs(off) > 16 || (prior && abs(t.p.x - prior.x) < 64 && abs(off - prior.offset) > 10)
+  }
+  const stack =
+    both && max(a.width, b.width) > 15 &&
+    (shifts(a, left) || shifts(b, right) || (last.stack && a.left + a.width + 4 >= b.left))
+  const extra = stack ? 19 : 0
+  a.below = b.below =
+    low.y + 16 + extra <= 239 && (high.below || low.below || high.y - 34 - extra < top)
+  a.top = b.top = a.below ? low.y + 16 : high.y - 34
+  if (!both) return
+  if (stack) {
+    const outer = gap > 9 ? (a.below ? low : high) : tags[last.outer ?? 1]
+    outer.top += a.below ? extra : -extra
+    outer.outer = true
+    return
+  }
+  a.left = left
+  b.left = right
+  if (quiet) {
+    // Once a marker clears the other helmet, close the vertical gap
+    // over the last ten pixels of the crossing.
+    const t = a.below ? high : low
+    const o = t === a ? b : a
+    const space = max(t.left - o.x - 15, o.x - 15 - t.left - t.width)
+    t.top += (a.below ? -1 : 1) * R(clamp(space / 10, 0, 1) * gap)
+  }
+}
+
+// Worker snapshots replace the pilots inside the same crew array.
+// Track offsets by seat and start fresh after a restart or level change.
 export function pilotTags(g, cue, e, dx, dy, compact = false) {
-  if (!g.players.some((p) => p.hp > 0)) return []
-  const tags = g.players.map((p) => tag(g, p, cue, e, dx, dy, compact)).filter(Boolean)
-  // Keep the choice of side independent of impact shake. Leave room
-  // for the seven-pixel kick and for the raised exhausts on P2.
+  const crew = g.players
+  const [p, q] = crew
+  if (!p?.hp && !q?.hp) {
+    layouts.delete(crew)
+    return []
+  }
+  let last = layouts.get(crew)
+  if (!last || last.level !== g.level || last.loop !== g.loop || last.time > g.clock) {
+    lastLeft.delete(crew)
+    last = { level: g.level, loop: g.loop, shots: [] }
+    layouts.set(crew, last)
+  }
+  last.time = g.clock
+  const extra = last.crossing ? 6 : 0
+  last.crossing = q?.hp && p.hp && abs(p.x - q.x) < 34 + extra && abs(p.y - q.y) < 26 + extra
+  const tags = crew.map((p) => tag(g, p, cue, e, dx, dy, compact)).filter(Boolean)
+  const visible = compact && !last.crossing ? tags.filter((t) => !locator(t)) : tags
+  const pair = tags.length === 2
+  // Ignore camera shake when choosing a side. Keep paired markers on
+  // their row through a crossing until they really need the other edge.
   const offset = R(g.lift || 0) + fieldOffset(g)
   const top = g.pressure?.event || g.pressure?.fuse ? 43 : 35
-  // A pilot hovering at the ceiling can cross the cutoff on successive
-  // ticks. Leave space for the helmet to drop before moving a cue back up.
-  let below = belowSeats.get(g.players)
-  if (!below || below.level !== g.level) belowSeats.set(g.players, (below = { level: g.level }))
   for (const t of tags) {
+    const prev = last[t.p.id]?.below
+    let limit = top + 41 + (prev ? 10 : 0)
+    if (visible.length === 2) limit = prev == null ? 145 : prev ? 212 : top + 41
+    t.below = R(t.p.y) + offset < limit
     t.left = clamp(t.x - (t.width >> 1), 2, 510 - t.width)
-    t.below = R(t.p.y) + offset < top + 34 + 7 + (below[t.p.id] ? 10 : 0)
-    below[t.p.id] = t.below
     t.top = clamp(t.below ? t.y + 15 : t.y - 34, top, 239)
   }
-  if (tags.length === 2) {
-    const [a, b] = leftSeat(g) === 0 ? tags : [tags[1], tags[0]]
-    // Share a row outside both helmets while crossing. At a wall, even
-    // a one-pixel overlap can otherwise shove both badges past one pilot.
-    if (a.below === b.below && abs(a.y - b.y) < 20 && abs(a.x - b.x) < 54)
-      a.top = b.top = a.below ? max(a.y, b.y) + 16 : min(a.top, b.top)
-    // If the upper tag would run into a helmet, use the open side of
-    // that helmet. Tags at nearly the same height share a boundary.
-    const avoid = (t, o) => {
-      if (abs(t.top + 7 - o.y) >= 23 || t.left >= o.x + 15 || t.left + t.width <= o.x - 15) return
-      const l = o.x - 15 - t.width,
-        r = o.x + 15
-      t.left = l < 2 || (r + t.width <= 510 && t === b) ? r : l
+  if (pair && visible.length) placePair(g, tags, visible, top, last)
+
+  last.stack = false
+  last[0] = last[1] = null
+  for (const t of visible) {
+    const id = t.p.id
+    if (g.enemy && (g.enemy.length || last.shots[id]))
+      clearShots(t, tags, g, dx, dy, last.shots)
+    if (t.outer) {
+      last.stack = true
+      last.outer = id
     }
-    avoid(a, b)
-    avoid(b, a)
-    if (abs(a.top - b.top) < 20 && a.left + a.width + 4 > b.left && b.left + b.width + 4 > a.left) {
-      const mid = clamp(R((a.x + b.x) / 2), a.width + 4, 508 - b.width)
-      a.left = min(a.left, mid - 2 - a.width)
-      b.left = max(b.left, mid + 2)
-      // At a wall the only available space can lie to one side of
-      // both helmets. Anchor the outer seat first, then its partner.
-      if (abs(a.top + 7 - b.y) < 23 && a.left + a.width > b.x - 15) {
-        a.left = b.x + 15
-        b.left = a.left + a.width + 4
-      } else if (abs(b.top + 7 - a.y) < 23 && b.left < a.x + 15) {
-        b.left = a.x - 15 - b.width
-        a.left = b.left - a.width - 4
-      }
-    }
+    last[id] = { x: t.p.x, offset: t.left + (t.width >> 1) - t.x, below: t.below }
   }
-  if (g.enemy && (g.enemy.length || sidestep.has(g.players)))
-    for (const t of tags) clearShots(t, tags, g, dx, dy, sidestep.get(g.players))
-  if (!compact) return tags
-  // Tags are laid out against both pilots even when only one has
-  // instructions. A quiet pilot gets a locator only while crossing.
-  const [p, q] = g.players
-  const extra = crossing.has(g.players) ? 6 : 0
-  const overlap = q?.hp && p.hp && abs(p.x - q.x) < 34 + extra && abs(p.y - q.y) < 26 + extra
-  if (overlap) crossing.add(g.players)
-  else crossing.delete(g.players)
-  return tags.filter((t) => t.label || t.shield || t.low || overlap)
+  for (const pilot of crew) if (!last[pilot.id]) last.shots[pilot.id] = null
+  return visible
 }
 
 function shieldIcon(c, s, p, x, y) {
@@ -304,19 +402,19 @@ function arrow(c, x, y, dx, dy) {
 
 // Repeat the round dome and twin exhausts on the badge. The number
 // stays legible as a fallback even when a projectile covers the sprite.
-export function pilotBadge(c, p, x, y) {
+export function pilotBadge(c, p, x, y, w = 17) {
   if (p.id) {
-    r(c, x, y, 17, 10, seat(p))
-    for (const u of [x + 1, x + 12]) {
+    r(c, x, y, w, 10, seat(p))
+    for (const u of [x + 1, x + w - 5]) {
       r(c, u - 1, y - 3, 6, 3, ink)
       r(c, u, y - 2, 4, 2, seat(p))
     }
   } else {
-    r(c, x, y + 2, 17, 7, seat(p))
-    r(c, x + 1, y + 1, 15, 9, seat(p))
-    r(c, x + 3, y, 11, 10, seat(p))
+    r(c, x, y + 2, w, 7, seat(p))
+    r(c, x + 1, y + 1, w - 2, 9, seat(p))
+    r(c, x + 3, y, w - 6, 10, seat(p))
   }
-  text(c, 'P' + (p.id + 1), x + 3, y + 2, ink)
+  text(c, 'P' + (p.id + 1), x + ((w - 11) >> 1), y + 2, ink)
 }
 
 export function drawTags(c, g, tags) {
@@ -325,7 +423,7 @@ export function drawTags(c, g, tags) {
     const tone = seat(p)
     const prompt = label === 'KICK' || label === 'TAP' || label === 'FIRE'
     const bad = label === 'MISSED' || label === 'EMPTY' || label === 'MOVE'
-    if (t.slim && !label && !shield && !t.low) {
+    if (locator(t)) {
       // Two vents, one dome. No names covering a stacked partner.
       const cx = x + (w >> 1),
         cy = t.below ? y + 5 : y + 11
@@ -338,7 +436,7 @@ export function drawTags(c, g, tags) {
       continue
     }
     r(c, x, y, w, 15, ink)
-    if (!t.slim) pilotBadge(c, p, x + 1, y + 1)
+    if (!t.slim) pilotBadge(c, p, x + 1, y + 1, w === 15 ? 13 : 17)
     let u = x + (t.slim ? 2 : 19)
     if (shield) {
       shieldIcon(c, g.show, p, u + 5, y + 6)
@@ -352,13 +450,14 @@ export function drawTags(c, g, tags) {
       r(c, u + 3, y + 8, 3, 1, coral)
       r(c, u + 4, y + 9, 1, 1, coral)
     }
-    if (arrows[label]) arrow(c, u + 5, y + 6, ...arrows[label])
+    if (arrows[label]) arrow(c, u + (t.slim ? 4 : 5), y + 6, ...arrows[label])
     else if (label === 'CLEAR' || (t.slim && label === 'SET')) {
+      if (t.slim) u--
       for (let i = 0; i < 3; i++) r(c, u + 1 + i, y + 6 + i, 2, 2, mint)
       for (let i = 0; i < 6; i++) r(c, u + 4 + i, y + 8 - i, 2, 2, mint)
     } else if (label) {
       if (prompt) r(c, u, y + 1, w - (u - x) - 1, 10, mint)
-      text(c, label, u + 2, y + 3, prompt ? ink : bad ? coral : label === 'SET' ? mint : cream)
+      text(c, label, u + (t.slim ? 1 : 2), y + 3, prompt ? ink : bad ? coral : label === 'SET' ? mint : cream)
     }
     if (!p.hp) {
       r(c, x + 2, y + 12, w - 4, 2, '#65627c')
@@ -371,8 +470,9 @@ export function drawTags(c, g, tags) {
       r(c, x + 2, y + 12, w - 4, 2, '#413959')
       r(c, x + 2, y + 12, (w - 4) * fill, 2, tone)
     } else {
+      const pip = w === 15 ? 5 : 7
       for (let i = 0; i < 2; i++)
-        r(c, x + 2 + i * 8, y + 12, 7, 2, i < p.springs ? (p.dashCD > 0 ? fog : tone) : '#553d5c')
+        r(c, x + 2 + i * (pip + 1), y + 12, pip, 2, i < p.springs ? (p.dashCD > 0 ? fog : tone) : '#553d5c')
       if (g.show && !g.show.act && label && !bad && !prompt && !shield) {
         const s = g.show.gate || g.show
         const age = s.age,
