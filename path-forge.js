@@ -13,7 +13,7 @@ const point = o => ({ x: o.x, y: o.y })
 // echoes and secondary emitters) still hit with their normal upgrades.
 const lead = b => !b.extra && !b.side
 function spark(g, p, a, from, angle, damage, tint, settings) {
-  a.round(g, p, from.x, from.y, angle, 438, damage, 'spark', {
+  a.pathRound(g, p, from.x, from.y, angle, 438, damage, 'spark', {
     source: 'weapon', extra: true, life: 0.95, tint, ...settings,
   })
 }
@@ -58,9 +58,9 @@ const halo = {
         }
       }
       if (!cut) continue
-      const e = a.nearest(g, bee, 7, live)
+      const e = a.nearest(g, bee, 10, live)
       if (!e) continue
-      a.damage(g, e, 8, p, 'sting')
+      a.damage(g, e, 10, p, 'sting')
       a.burst(g, bee.x, bee.y, amber, 3)
       s.cut = g.clock + 0.155
       return
@@ -72,7 +72,7 @@ const halo = {
       const hunt = a.nearest(g, bee, 440, live)
       const angle = hunt ? a.angle(bee, hunt) : p.angle
       // Living Arsenal fits a second barrel to each independent bee.
-      spark(g, p, a, bee, angle, 17, amber, { smart: true, r: 3 })
+      spark(g, p, a, bee, angle, 23, amber, { smart: true, r: 3 })
       if (hasMutation(p, 'arsenal'))
         spark(g, p, a, bee, angle + PI, 9, rim(p), { banks: 1, through: 1 })
     }
@@ -141,7 +141,7 @@ const ripcord = {
     const twin = hasMutation(p, 'echo') && reflection(g, p)
     const thread = g.cargo?.spool
     for (const v of pins) {
-      cut(g, p, a, v, p, 7, 6 + 6 * v.teeth, rose)
+      cut(g, p, a, v, p, 7, 5 + 5 * v.teeth, rose)
       if (twin) cut(g, p, a, v, twin, 7, 4 * v.teeth, rim(p))
       if (thread) {
         // Sew past the pin to skewer enemies standing behind the first.
@@ -171,16 +171,19 @@ function bomb(g, p, a, s) {
   s.next = g.clock + 0.082
   const meteor = g.cargo?.comet
   const end = { x: v.x, y: deck - 4 }
-  cut(g, p, a, v, end, 16, 9 + v.count * 7, sky)
-  a.ring(g, end.x, end.y, 21, sky)
+  // Reward a flight that paints several hits. A single tap into a
+  // Drop Forge landing can't deliver a full barrage every few ticks.
+  const width = 15 + v.count * 3
+  cut(g, p, a, v, end, width, (7 + v.count * 11) * v.power, sky)
+  a.ring(g, end.x, end.y, width, sky)
   if (meteor) {
     for (const side of [-1, 1])
-      spark(g, p, a, end, side < 0 ? PI + 0.24 : -0.24, 8 + meteor * 3, sky,
+      spark(g, p, a, end, side < 0 ? PI + 0.24 : -0.24, (8 + meteor * 3) * v.power, sky,
         { r: 4, through: 2, life: 0.4 })
   }
   if (hasMutation(p, 'wraith')) {
     const e = a.nearest(g, v, 410, live)
-    spark(g, p, a, v, e ? a.angle(v, e) : PI / 2, 13, glass, { smart: true, through: p.host ? 2 : 0 })
+    spark(g, p, a, v, e ? a.angle(v, e) : PI / 2, 13 * v.power, glass, { smart: true, through: p.host ? 2 : 0 })
   }
 }
 const airRaid = {
@@ -203,6 +206,9 @@ const airRaid = {
   },
   land(g, p, vy, a, s) {
     if (!s.marks?.length) return
+    const power = min(1, (g.clock - (s.lastRaid ?? -1)) / 0.52)
+    s.lastRaid = g.clock
+    for (const v of s.marks) v.power = power
     s.raid = (s.raid || []).concat(s.marks.filter(v => a.inside(g, v))).slice(-6)
     s.marks.length = 0
     if (!s.raid.length) return
@@ -235,6 +241,17 @@ const skipper = {
     b.skips = 2
     b.tint = lime
   },
+  hit(g, p, b) {
+    // Auto-aim often hits the first hound before the shell reaches
+    // the deck. Let that shell drop into its first skip behind the hit.
+    if (b.skips !== 2 || b.dropped || b.through > 0) return
+    b.dropped = true
+    // The direct impact already paid out a full Furnace explosion.
+    // Aim into the deck first to keep the entire charge through the skip.
+    b.d *= 0.38
+    b.through = max(1, b.through)
+    b.vy = max(240, b.vy)
+  },
   travel(g, p, b, a) {
     if (!b.skips || b.vy <= 0 || b.y + (b.vy + (b.gravity || 0) * a.dt) * a.dt < deck) return
     b.skips--
@@ -249,7 +266,7 @@ const skipper = {
     const keel = g.cargo?.anchor
     for (const e of g.foes) {
       if (!live(e) || !a.inside(g, e)) continue
-      if (a.dist(e, b) < 42 + e.r) a.damage(g, e, 21, p, 'blast')
+      if (a.dist(e, b) < 42 + e.r) a.damage(g, e, b.dropped ? 14 : 27, p, 'blast')
       else if (keel && e.y + e.r > deck - 27 && abs(e.x - b.x) < 92 + 18 * keel)
         a.damage(g, e, 18, p, 'quake')
     }
@@ -304,7 +321,7 @@ function shatter(g, p, a, gem, hole) {
   for (let i = -1; i <= 1; i++) {
     const angle = direction + i * (hole ? 0.22 : 0.4)
     const end = { x: gem.x + 184 * cos(angle), y: gem.y + 184 * sin(angle) }
-    cut(g, p, a, gem, end, 4, i ? 6 : 15, glass)
+    cut(g, p, a, gem, end, 5, i ? 8 : 19, glass)
     if (prism) spark(g, p, a, gem, angle + PI, 7 + prism * 2, sky, { through: 2, banks: 1 })
   }
 }
@@ -377,7 +394,7 @@ const demolition = {
       a.ring(g, site.x, site.y, 50, copper)
       for (const e of g.foes)
         if (live(e) && a.inside(g, e) && a.dist(e, site) < 50 + e.r)
-          a.damage(g, e, 15 + 13 * site.n, p, 'blast')
+          a.damage(g, e, 13 + 11 * site.n, p, 'blast')
       if (s.plates) {
         const e = a.nearest(g, site, 310, live)
         const angle = e ? a.angle(site, e) : p.angle

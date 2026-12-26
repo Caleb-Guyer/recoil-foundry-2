@@ -1,4 +1,4 @@
-import { hasMutation, reflection } from './mutations.js'
+import { hasMutation, reflection, pullMachine, canTrapShots, trappableShot } from './mutations.js'
 import { cream, disk, line, rect } from './ink.js'
 
 const { abs, min, max, sin, cos, hypot, PI, round } = Math
@@ -13,7 +13,7 @@ function store(s, key, value, cap) {
 }
 function burst(g, p, a, o, angle, n, d, params) {
   for (let i = 0; i < n; i++)
-    a.round(g, p, o.x, o.y, angle + i * PI * 2 / n, 320, d, 'spark', { life: 0.48, ...params })
+    a.pathRound(g, p, o.x, o.y, angle + i * PI * 2 / n, 320, d, 'spark', { life: 0.48, ...params })
 }
 function scorch(e, p, seconds) {
   e.burn = max(e.burn || 0, seconds)
@@ -30,7 +30,10 @@ const quickdraw = {
     const marks = s.marks ??= []
     for (let i = marks.length - 1; i >= 0; i--)
       if (!g.foes.some(e => e.uid === marks[i] && clear(e) && a.inside(g, e))) marks.splice(i, 1)
-    if (u.fire || marks.length >= 4 || g.clock < (s.next || 0)) return
+    // A held trigger earns an occasional single lock. Letting go paints
+    // the whole group well before the next automatic lock.
+    if ((u.fire && (marks.length || g.clock < (s.auto ?? 0))) ||
+        marks.length >= 4 || g.clock < (s.next || 0)) return
     const e = at(g, p, a, 438, e => clear(e) && !marks.includes(e.uid)) || at(g, p, a, 438)
     if (e) {
       marks.push(e.uid)
@@ -39,8 +42,9 @@ const quickdraw = {
   },
   fire(g, p, f, a, s) {
     if (f.auto || f.echo) return
-    s.next = g.clock + 0.25
+    s.next = g.clock + 0.16
     if (!s.marks?.length) return
+    s.auto = g.clock + 0.82
     const seen = new Set()
     let origin = p
     for (const uid of s.marks) {
@@ -53,11 +57,12 @@ const quickdraw = {
         if (n) burst(g, p, a, e, f.a, 2 + n, 9, { banks: 1, hits: [uid] })
         if (hasMutation(p, 'echo')) {
           const twin = reflection(g, p)
-          a.round(g, p, twin.x, twin.y, a.angle(twin, e), 820, 26, 'rail', { through: 3 })
+          a.pathRound(g, p, twin.x, twin.y, a.angle(twin, e), 820, 17, 'rail', { through: 3 })
         }
         origin = e
       }
-      a.damage(g, e, f.d * (seen.has(uid) ? 0.65 : 1.65), p, 'quickdraw')
+      const power = s.marks.length === 1 ? 1.14 : seen.has(uid) ? 1.27 : 1.65
+      a.damage(g, e, f.d * power, p, 'quickdraw')
       seen.add(uid)
     }
     s.marks.length = 0
@@ -92,19 +97,19 @@ const redshift = {
   },
   fire(g, p, f, a, s) {
     const spin = s.spin || 0
-    f.cd /= 1 + spin * 1.36
+    f.cd /= 1 + spin * 0.85
     f.v *= 1 + spin * 0.22
     // Keep full launch impulse. Pull the second and later rounds into
     // shorter steps so a sustained upward burst remains steerable.
     if (!f.echo && g.clock < s.coast && (p.ground || sin(f.a) < 0.8))
-      f.k /= 1 + spin * 1.36
+      f.k /= 1 + spin * 0.85
     if (f.echo || f.auto) return
     s.coast = g.clock + 0.17
     if (spin < 0.6) return
     s.step = (s.step || 0) + 1
     const teeth = g.cargo?.wheel || 0
     if (teeth && s.step % 4 === 0)
-      a.round(g, p, p.x, p.y, f.a, 418, 16 + 4 * teeth, 'saw', { r: 5, boomer: true, through: 3 })
+      a.pathRound(g, p, p.x, p.y, f.a, 418, 16 + 4 * teeth, 'saw', { r: 5, boomer: true, through: 3 })
   },
   shot(g, p, b, a, s) {
     if (s.spin >= 0.8 && !b.extra && !b.side) {
@@ -134,7 +139,8 @@ const relay = {
     const target = at(g, p, a, 444)
     for (const o of s.guns) {
       o.facing = target ? a.angle(o, target) : f.a
-      a.round(g, p, o.x, o.y, o.facing, 650, min(30, f.d * 0.62), 'rivet', { through: 1, tint: cold })
+      const power = s.guns.length > 1 ? 0.36 : 0.47
+      a.pathRound(g, p, o.x, o.y, o.facing, 650, min(30, f.d * power), 'rivet', { through: 1, tint: cold })
     }
   },
   kick(g, p, e, a, s) {
@@ -207,15 +213,14 @@ const nova = {
       o.age += a.dt
       if (!o.hits && o.age < 0.18) continue
       for (const e of g.foes) {
-        if (!clear(e) || e.object || e.boss || e.foreman || !a.inside(g, e)) continue
+        if (!clear(e) || !a.inside(g, e)) continue
         const d = a.dist(e, o)
         if (d > 86 || d < 3) continue
         const k = min(1, (heart ? 232 : 139) * a.dt / d)
-        e.x += (o.x - e.x) * k
-        e.y += (o.y - e.y) * k
+        pullMachine(g, e, o, k, a)
       }
-      if (heart && o.caught < 3) {
-        const shot = g.enemy.find(v => !v.remove && !v.heavy && !v.piercing && !v.reply && a.dist(v, o) < 27)
+      if (heart && o.caught < 3 && canTrapShots(g)) {
+        const shot = g.enemy.find(v => trappableShot(v) && a.dist(v, o) < 27)
         if (shot) {
           shot.remove = true
           o.caught++
@@ -225,10 +230,12 @@ const nova = {
       const moons = g.cargo?.planet || 0
       a.ring(g, o.x, o.y, 47, violet)
       for (const e of g.foes)
-        if (clear(e) && a.inside(g, e) && a.dist(e, o) < 51 + e.r)
-          a.damage(g, e, 24 + o.hits * 3, p, 'nova')
+        if (clear(e) && a.inside(g, e) && a.dist(e, o) < 51 + e.r) {
+          const center = a.dist(e, o) < 22 + e.r
+          a.damage(g, e, (13 + o.hits * 2) * (center ? 1 : 0.65), p, 'nova')
+        }
       if (moons || o.caught)
-        burst(g, p, a, o, o.angle, moons + o.caught, 16, { smart: true, r: 4, through: 1, tint: violet })
+        burst(g, p, a, o, o.angle, moons + o.caught, 14, { smart: true, r: 4, through: 1, tint: violet })
       s.wells.splice(i, 1)
     }
   },
@@ -257,19 +264,17 @@ const breath = {
   fire(g, p, f, a, s) {
     if (f.echo || f.auto) return
     s.lit = true
-    s.damage = min(13, 0.46 * f.d * f.n / 5)
-  },
-  tick(g, p, u, a, s) {
-    s.heated = hasMutation(p, 'boiler') && p.graft?.heat > 0.27
+    s.damage = min(15, 0.72 * f.d * f.n / 5)
+    s.flare = g.clock + 0.13
   },
   after(g, p, u, a, s) {
-    if (s.heated && !p.graft?.heat && s.lit)
+    if (p.graft?.ventedAt === g.clock)
       burst(g, p, a, p, p.angle, 9, 15, { source: 'vent', through: 2, tint: hot })
-    if (!u.fire || p.graft?.lock) s.lit = false
+    if ((!u.fire && !(s.flare > g.clock)) || p.graft?.lock) s.lit = false
     if (!s.lit) return
     s.angle = p.angle
     const n = g.cargo?.wick || 0
-    s.reach = 102 + (p.graft?.heat || 0) * 43 + 6 * n
+    s.reach = 144 + (p.graft?.heat || 0) * 43 + 6 * n
     if (s.next > g.clock) return
     s.next = g.clock + 0.092
     const dx = cos(p.angle), dy = sin(p.angle)
@@ -280,7 +285,7 @@ const breath = {
       if (n && e.burn && !e.object && !(s.scatter > g.clock)) {
         s.scatter = g.clock + 0.31
         const other = at(g, e, a, 82, t => t !== e && clear(t))
-        if (other) a.round(g, p, e.x, e.y, a.angle(e, other), 356, 9 + 3 * n, 'spark',
+        if (other) a.pathRound(g, p, e.x, e.y, a.angle(e, other), 356, 9 + 3 * n, 'spark',
           { source: 'vent', smart: true, tint: hot, hits: [e.uid] })
       }
       scorch(e, p, 0.38)
@@ -315,17 +320,25 @@ const quake = {
   fire(g, p, f, a, s) {
     if (f.echo || f.auto) return
     recoilWave(s, p, f.a + PI, min(78, 0.9 * f.d * f.n))
+    if (p.ground) s.chambered = g.clock + f.cd
     if (!p.ground) s.slam = min(3, 1 + (s.slam || 0))
     if (hasMutation(p, 'scrap'))
       for (let j = -1; j <= 1; j++)
-        a.round(g, p, p.x, p.y, f.a + PI + j * 0.44, 298, 12, 'spark', { banks: 1 })
+        a.pathRound(g, p, p.x, p.y, f.a + PI + j * 0.44, 298, 12, 'spark', { banks: 1 })
+  },
+  jump(g, p, a, s) {
+    // Fire then jump should work just as reliably as jump then fire.
+    if (s.chambered > g.clock && !s.slam) s.slam = 1
+    s.chambered = 0
   },
   land(g, p, speed, a, s) {
     if (!s.slam) return
-    const d = 17 + 13 * s.slam
-    a.ring(g, p.x, p.y, 62, '#60f6b8')
+    const d = (38 + 18 * s.slam) * min(1, (g.clock - (s.lastSlam ?? -1)) / 0.68)
+    s.lastSlam = g.clock
+    const radius = 74 + min(18, max(0, speed - 110) * 0.09)
+    a.ring(g, p.x, p.y, radius, '#60f6b8')
     for (const e of g.foes)
-      if (clear(e) && a.inside(g, e) && a.dist(e, p) < 62 + e.r) a.damage(g, e, d, p, 'quake')
+      if (clear(e) && a.inside(g, e) && a.dist(e, p) < radius + e.r) a.damage(g, e, d, p, 'quake')
     if (g.cargo?.anchor)
       for (const angle of [0, PI]) recoilWave(s, p, angle, 15 + g.cargo.anchor * 7)
     s.slam = 0

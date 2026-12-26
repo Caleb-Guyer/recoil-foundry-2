@@ -300,6 +300,18 @@ function collapse(g, p, s, a) {
     })
   }
 }
+// Both gravity fields keep warning lanes fixed and leave landing room for
+// either pilot. A grounded machine can slide but must stay on its track.
+export function pullMachine(g, e, o, step, a) {
+  if (e.wind || e.ram || e.boss || e.elite || e.object || e.heart || e.backfire || e.foreman) return
+  const x = a.clamp(e.x + (o.x - e.x) * step, g.left, g.right)
+  const y = e.fly ? e.y + (o.y - e.y) * step : e.y
+  if (g.players.some((q) => q.hp && abs(q.x - x) < e.r + 20 && abs(q.y - y) < e.r + 21)) return
+  e.x = x
+  e.y = y
+}
+export const canTrapShots = (g) => !g.show && !g.brake && !g.finale && !g.guardian
+export const trappableShot = (b) => !b.remove && !b.reply && !b.heavy && !b.piercing
 function gravity(g, p, s, u, a) {
   const o = s.hole
   if (!o) return
@@ -309,10 +321,10 @@ function gravity(g, p, s, u, a) {
   }
   o.charge = min(1, o.charge + a.dt * 0.62)
   const r = 84 + 50 * o.charge
-  if (mutationRank(p, 'heart') === 3 && !g.show && !g.brake && !g.finale && !g.guardian) {
+  if (mutationRank(p, 'heart') === 3 && canTrapShots(g)) {
     for (const b of g.enemy) {
       if (o.caught >= 5) break
-      if (!b.remove && !b.reply && !b.heavy && !b.piercing && a.dist(o, b) < r * 0.48) {
+      if (trappableShot(b) && a.dist(o, b) < r * 0.48) {
         b.remove = true
         o.caught = (o.caught || 0) + 1
         a.ray(g, b.x, b.y, o.x, o.y, teal)
@@ -320,26 +332,8 @@ function gravity(g, p, s, u, a) {
     }
   }
   for (const e of g.foes) {
-    // Don't drag a marked charge, a scripted encounter or a gate.
-    if (
-      !ready(e) ||
-      e.wind ||
-      e.ram ||
-      e.boss ||
-      e.elite ||
-      e.object ||
-      e.heart ||
-      e.backfire ||
-      !a.inside(g, e) ||
-      a.dist(o, e) > r + e.r
-    )
-      continue
-    const step = a.dt * (2.7 + 2 * o.charge)
-    const x = e.x + (o.x - e.x) * step
-    const y = e.fly ? e.y + (o.y - e.y) * step : e.y
-    if (g.players.some((q) => q.hp && abs(q.x - x) < e.r + 20 && abs(q.y - y) < e.r + 21)) continue
-    e.x = a.clamp(x, g.left, g.right)
-    e.y = y
+    if (!ready(e) || !a.inside(g, e) || a.dist(o, e) > r + e.r) continue
+    pullMachine(g, e, o, a.dt * (2.7 + 2 * o.charge), a)
   }
   if (o.charge >= 1) collapse(g, p, s, a)
 }
@@ -389,6 +383,8 @@ function shatter(g, p, a) {
 function vent(g, p, s, a, overheat) {
   const n = g.cargo?.clap || 0
   const power = s.heat
+  // The jump vent can be followed by a fresh shot on the same tick.
+  s.ventedAt = g.clock
   s.heat = 0
   s.lock = overheat ? 1.12 : 0
   a.explosion(g, p, p.x, p.y, 45 + 61 * power, (overheat ? 88 : 51) * power)

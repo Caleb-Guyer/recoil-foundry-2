@@ -637,6 +637,7 @@ export function stage(g, card) {
   const rebuild = rebuildHP(g, job)
   g.level++
   g.bossRetries = 0
+  g.shotCursor = 0
   g.guardian = null
   g.loopBoss = g.conductor = null
   g.boardSiding = false

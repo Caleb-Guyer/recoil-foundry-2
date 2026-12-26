@@ -22,13 +22,15 @@ Highlight **Pair** on an early ticket to see how it works with a part you alread
 
 On Easy, press X for **Choose gear** if you want to pick your own loadout, try Express or find all the optional pickups from the beginning. Once you clear three legs, reach 90 XP or win a run, Enter goes straight to gear selection. Use **Q** on Easy for **Ride now** on an established career, including when introducing a friend. On a controller, use A to confirm, X for Choose gear and Y for the returning player's Ride now shortcut.
 
-This 53rd desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 24 weapon evolutions, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
+This 54th desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 24 weapon evolutions, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
 
 ## Weapon evolutions
 
 Clear leg 3 on either route. Browse with the arrow keys or D-pad to watch each gun fire, then press **Enter** or **A** to fit it. Each pilot gets one free choice per ride, even if both picked the same gun. You keep your normal upgrades and recoil jump. Your choice survives a boss retry, Continue and looping. A fresh ride lets you pick again. An older save past leg 3 gets its choice at the next upgrade stop.
 
 Each combo works independently. The mutation belongs to that pilot and the freight benefits the whole crew. Find both and the effects stack. Pause and open **Pilot build** with **Q** or **Y** to see which are active. In co-op, press the same button again to switch pilots.
+
+**Try changing your timing.** Quickdraw picks up single marks while firing. Lift your finger to paint a pack. Storm Loom trips automatically at three charges, or you can release early to catch a moving target. With Silver Dollar, let the coin rise until it flashes above your head before you fire. Aftershock can start with a shot on the ground, followed by a jump and a heavy landing. Leave some air between slams for the full hit.
 
 | Gun | Path | How to play | Mutation bonus | Freight bonus |
 | --- | --- | --- | --- | --- |

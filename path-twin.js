@@ -12,7 +12,7 @@ const light = p => p.id ? '#ff9c3c' : '#53e3fc'
 // These payloads are secondary shots. They can't feed another trigger,
 // coin, winding, or hammer even when the crew has every echo and pod.
 function spark(g, p, a, o, angle, damage, options) {
-  a.round(g, p, o.x, o.y, angle, 465, damage, 'spark', options)
+  a.pathRound(g, p, o.x, o.y, angle, 465, damage, 'spark', options)
 }
 function cutCable(g, p, o, a, width, damage) {
   const dx = o.x - p.x, dy = o.y - p.y, len = dx * dx + dy * dy || 1
@@ -59,20 +59,22 @@ const chainbreaker = {
       p.graft.hole.y = o.y
     }
     if (!u.fire || d > 220 || age > 2.6) {
-      cutCable(g, p, o, a, 12, 23 + min(36, d * 0.2))
+      // A tap can still cut a cable, but dragging it for a full swing
+      // makes the return considerably stronger.
+      cutCable(g, p, o, a, 12, 12 + min(14, age * 21) + min(29, d * 0.16))
       a.ray(g, o.x, o.y, p.x, p.y, tide)
       if (g.cargo?.spool) {
         const extra = a.nearest(g, o, 200, e => ready(e) && a.dist(e, o) > e.r + 8)
         if (extra) {
           a.ray(g, o.x, o.y, extra.x, extra.y, pink)
-          a.round(g, p, o.x, o.y, a.angle(o, extra), 714, 20 + 6 * g.cargo.spool,
+          a.pathRound(g, p, o.x, o.y, a.angle(o, extra), 714, 20 + 6 * g.cargo.spool,
             'rail', { through: 5, life: 0.42 })
         }
       }
       delete s.pin
     } else if (g.clock >= o.pulse) {
       o.pulse = g.clock + 0.23
-      cutCable(g, p, o, a, 4, 13)
+      cutCable(g, p, o, a, 4, 11)
     }
   },
   draw(c, g, p, s, load) {
@@ -108,12 +110,16 @@ const stampede = {
     const wind = s.wind
     if (!wind) return
     s.wind = 0
-    const aim = target ? a.angle(p, target) : p.angle
-    a.round(g, p, p.x, p.y, aim, 480, 30 + 23 * wind, 'maul',
-      { r: 11 + wind * 2, through: 7, life: 0.15 + wind * 0.085 })
+    // A punt has already moved the pilot to the wreck. Carry the ram
+    // forward to the next live machine instead of firing into the floor.
+    const follow = target?.hp > 0 ? target : a.nearest(g, p, 328,
+      e => ready(e) && cos(a.angle(p, e) - p.angle) > 0.55)
+    const aim = follow ? a.angle(p, follow) : p.angle
+    a.pathRound(g, p, p.x, p.y, aim, 545, 40 + 26 * wind, 'maul',
+      { r: 12 + wind * 2, through: 7, life: 0.24 + wind * 0.095 })
     if (g.cargo?.claw)
       for (const side of [-1, 1])
-        a.round(g, p, p.x, p.y, aim + side * 0.37, 397, 18 + 4 * g.cargo.claw, 'saw',
+        a.pathRound(g, p, p.x, p.y, aim + side * 0.37, 397, 18 + 4 * g.cargo.claw, 'saw',
           { r: 5, through: 2, boomer: true, life: 0.64 })
     if (hasMutation(p, 'scrap'))
       for (let i = 0; i < wind; i++)
@@ -156,9 +162,9 @@ const skyforge = {
       if (g.clock < h.at) continue
       const y = max(g.ceiling, 6 - g.lift)
       if (!h.up) {
-        a.round(g, p, h.x, y, PI / 2, 690, 46, 'maul', { r: 12, through: 5, life: 0.65 })
+        a.pathRound(g, p, h.x, y, PI / 2, 690, 46, 'maul', { r: 12, through: 5, life: 0.65 })
         if (g.cargo?.moth)
-          a.round(g, p, h.x, y, PI / 2, 323, 10 + 4 * g.cargo.moth, 'moth',
+          a.pathRound(g, p, h.x, y, PI / 2, 323, 10 + 4 * g.cargo.moth, 'moth',
             { source: 'moth', smart: true, life: 1.4 })
         if (hasMutation(p, 'wraith')) {
           h.up = true
@@ -166,7 +172,7 @@ const skyforge = {
           continue
         }
       } else {
-        a.round(g, p, h.x, 239, -PI / 2, 599, 23, 'saw', { r: 8, through: 3, life: 0.65 })
+        a.pathRound(g, p, h.x, 239, -PI / 2, 599, 23, 'saw', { r: 8, through: 3, life: 0.65 })
       }
       s.falls.splice(i, 1)
     }
@@ -186,15 +192,16 @@ const pincer = {
   desc: 'Rear fire folds behind your prey.',
   gene: 'echo', cargo: 'lens', combo: ['Your twin cuts across the trap', 'Fire sideways from the target'],
   shot(g, p, b, a, s) {
-    if (b.extra) return
+    if (b.extra || !b.volley) return
     if (!b.side) {
-      s.aim = Math.atan2(b.vy, b.vx)
+      // A later shot can change direction before both jaws reach this target.
+      b.volley.jawAim = Math.atan2(b.vy, b.vx)
       b.jaw = 1
       return
     }
     // Fold only the natural rear shot. A split or a fan still leaves the
     // normal muzzle. Both jaws keep the same boss volley and hit limit.
-    const dx = cos(s.aim), dy = sin(s.aim)
+    const dx = cos(b.volley.jawAim), dy = sin(b.volley.jawAim)
     if (!(dx * b.vx + dy * b.vy < 0)) return
     const e = a.nearest(g, b, 455, foe => {
       const x = foe.x - b.x, y = foe.y - b.y
@@ -203,6 +210,7 @@ const pincer = {
     const d = e ? a.dist(b, e) + e.r + 48 : 190
     b.x = clamp(b.x + dx * d, left(g), right(g))
     b.y = clamp(b.y + dy * d, g.ceiling, 240)
+    b.d *= 0.58
     b.jaw = 2
     if (!(s.gate > g.clock)) {
       a.ring(g, b.x, b.y, 9, pink)
@@ -218,11 +226,11 @@ const pincer = {
     a.ring(g, e.x, e.y, 14, pink)
     if (g.cargo?.lens)
       for (const side of [-1, 1])
-        a.round(g, p, e.x, e.y, s.aim + side * PI / 2, 804, 13 + 4 * g.cargo.lens,
+        a.pathRound(g, p, e.x, e.y, b.volley.jawAim + side * PI / 2, 804, 13 + 4 * g.cargo.lens,
           'rail', { hits: [e.uid], through: 4 })
     if (hasMutation(p, 'echo')) {
       const twin = reflection(g, p)
-      a.round(g, p, twin.x, twin.y, a.angle(twin, e), 790, 21, 'rail', { through: 4 })
+      a.pathRound(g, p, twin.x, twin.y, a.angle(twin, e), 790, 21, 'rail', { through: 4 })
     }
   },
 }
@@ -234,9 +242,11 @@ const bankheist = {
   jump(g, p, a, s) {
     const coins = (s.coins ??= [])
     const count = hasMutation(p, 'scrap') ? 2 : 1
+    const power = min(1, (g.clock - (s.tossed ?? -1)) / 0.85)
+    s.tossed = g.clock
     for (let i = 0; i < count; i++) {
       if (coins.length >= 4) coins.shift()
-      coins.push({ x: p.x, y: p.y, vx: p.face * (i ? -115 : 115), vy: -331, until: g.clock + 1.3 })
+      coins.push({ x: p.x, y: p.y, vx: p.face * (i ? -115 : 115), vy: -331, power, until: g.clock + 1.3 })
     }
   },
   tick(g, p, u, a, s) {
@@ -265,7 +275,9 @@ const bankheist = {
       }
       seen.add(e.uid)
       a.ray(g, from.x, from.y, e.x, e.y, honey)
-      a.damage(g, e, i ? 32 : 57, p, 'weapon')
+      // Delaying a bank until the coin clears the pilot earns a trick shot.
+      const high = coin.y < p.y - 24
+      a.damage(g, e, (i ? 32 : high ? 102 : 74) * coin.power, p, 'weapon')
       from = e
     }
   },
@@ -273,6 +285,10 @@ const bankheist = {
     if (!s.coins?.length) return
     const w = 1 + Math.round(abs(cos(g.clock * 12)) * 2)
     for (const v of s.coins) {
+      if (v.y < p.y - 24) {
+        rect(c, v.x - 6, v.y, 13, 1, cream)
+        rect(c, v.x, v.y - 7, 1, 15, cream)
+      }
       rect(c, v.x - w - 1, v.y - 5, w * 2 + 3, 11, dark)
       rect(c, v.x - w, v.y - 4, w * 2 + 1, 9, honey)
       rect(c, v.x, v.y - 3, 1, 7, brass)
@@ -300,9 +316,10 @@ const hotstreak = {
     s.spin = min(5, (s.spin || 0) + 1)
     s.phase ??= f.a
     s.autoUntil = f.auto ? g.clock + 0.29 : 0
-    if (s.spin < 2 || s.next > g.clock) return
-    s.next = g.clock + 0.14
+    // A boosted cadence can put every drum beat between two regular pulses.
     const beat = g.cargo?.drum && p.shots % 4 === 3
+    if (!beat && (s.spin < 2 || s.next > g.clock)) return
+    s.next = g.clock + 0.14
     const n = beat ? 4 : 2
     for (let i = 0; i < n; i++)
       spark(g, p, a, p, s.phase + i * PI * 2 / n, beat ? 14 + g.cargo.drum * 2 : 12,

@@ -13,7 +13,7 @@ const seat = p => p.id ? '#ff9c3c' : '#53e3fc'
 // Extra shots never inherit main, so split shots, reflected guns and
 // chain kills cannot spawn another copy of the evolution.
 function blade(g, p, o, dir, d, a, extra) {
-  a.round(g, p, o.x, o.y, dir, 436, d, 'saw', { r: 6, through: 2, life: 0.68, extra: true, ...extra })
+  a.pathRound(g, p, o.x, o.y, dir, 436, d, 'saw', { r: 6, through: 2, life: 0.68, extra: true, ...extra })
 }
 function wheel(c, x, y, r, color, phase) {
   disk(c, x, y, r - 1, dark)
@@ -35,7 +35,8 @@ const bank = {
   cargo: 'prism', gene: 'echo', combo: ['Your twin shoots across the bank', 'Banks splinter into extra shots'],
   shot(g, p, b) {
     if (b.extra || b.side) return
-    b.banks = b.robBanks = b.banks ? 3 : 2
+    b.paidBanks = b.banks || 0
+    b.banks = b.robBanks = b.paidBanks ? b.paidBanks + 1 : 2
   },
   hit(g, p, b) {
     if (b.robBanks) b.robHit = true
@@ -45,9 +46,14 @@ const bank = {
     const first = !b.robTurn
     b.robBanks = b.banks
     b.robTurn = true
-    // The generic ricochet already boosted damage and cleared hit IDs.
-    // Never compound that boost on a shot which can steer itself.
-    b.d = first ? (b.robHit ? min(54, b.d * 0.43) : b.d) : min(35, b.d * 0.54)
+    // A clean bank is the payoff. Don't multiply the damage of a direct
+    // hit several times over, or discount banks bought with Bank job.
+    const paid = b.paidBanks > 0
+    if (paid) b.paidBanks--
+    else {
+      b.freeBank = true
+      b.d = first ? (b.robHit ? min(31, b.d * 0.265) : b.d) : min(19, b.d * 0.3)
+    }
     const e = a.nearest(g, b, 590, ready)
     if (!e) return
     const dir = a.angle(b, e), speed = hypot(b.vx, b.vy)
@@ -57,11 +63,11 @@ const bank = {
     a.ring(g, b.x, b.y, 12, violet)
     const n = g.cargo?.prism
     if (n) for (const side of [-1, 1])
-      a.round(g, p, b.x, b.y, dir + side * 0.17, 710, 8 + 3 * n, 'spark',
+      a.pathRound(g, p, b.x, b.y, dir + side * 0.17, 710, 8 + 3 * n, 'spark',
         { tint: violet, through: 2, banks: 1, smart: !!g.m.smart, extra: true })
     if (hasMutation(p, 'echo')) {
       const twin = reflection(g, p)
-      a.round(g, p, twin.x, twin.y, a.angle(twin, e), 1000, 26, 'rail',
+      a.pathRound(g, p, twin.x, twin.y, a.angle(twin, e), 1000, 26, 'rail',
         { r: 3, through: 4, tint: violet, extra: true })
     }
   },
@@ -112,7 +118,10 @@ const loom = {
     const hole = p.graft?.hole
     if (hole && hasMutation(p, 'heart')) s.well = point(hole)
     if (s.well && !a.inside(g, s.well)) s.well = null
-    if (u.fire || p.fireBuf > 0 || s.cool > g.clock) return
+    const held = u.fire || p.fireBuf > 0
+    // A full circuit trips on its own. Cutting early is still faster
+    // against a single moving enemy and gives control over the timing.
+    if (s.cool > g.clock || (held && pins.reduce((n, pin) => n + pin.charge, 0) < 3)) return
     s.cool = g.clock + 0.21
     const route = [p, ...pins]
     if (s.well) {
@@ -130,7 +139,7 @@ const loom = {
       const central = s.well && a.dist(e, s.well) <= e.r + 62
       if (!pin && !central && !route.some((o, i) => i > 0 && onThread(e, route[i - 1], o))) continue
       targets.add(e.uid)
-      strike(g, p, e, (pin ? 32 + pin.charge * 21 : 38) + (central ? 24 : 0), a)
+      strike(g, p, e, (pin ? 26 + pin.charge * 30 : 42) + (central ? 24 : 0), a)
     }
     const n = g.cargo?.fork
     if (n) for (const o of pins) {
@@ -174,7 +183,7 @@ const rain = {
     const x = clamp(foe?.x ?? aim.x, g.left + 1, g.right - 1)
     const n = g.cargo?.kite || 0
     const queue = s.rain ??= []
-    queue.push({ x, at: g.clock + 0.08, d: 43 })
+    queue.push({ x, at: g.clock + 0.08, d: 67 })
     if (n) for (const side of [-1, 1]) {
       const lane = x + side * 32
       if (lane > g.left && lane < g.right)
@@ -182,7 +191,7 @@ const rain = {
     }
     if (hasMutation(p, 'arsenal') && p.graft) {
       for (const pod of pods(g, p))
-        a.round(g, p, pod.x, pod.y, a.angle(pod, { x, y: foe?.y ?? 224 }), 698, 12, 'rail',
+        a.pathRound(g, p, pod.x, pod.y, a.angle(pod, { x, y: foe?.y ?? 224 }), 698, 12, 'rail',
           { tint: blue, through: 2, extra: true })
     }
   },
@@ -191,7 +200,7 @@ const rain = {
     const y = max(g.ceiling, -g.lift)
     while (s.rain.length && s.rain[0].at <= g.clock) {
       const bolt = s.rain.shift()
-      a.round(g, p, bolt.x, y, PI / 2, 935, bolt.d, 'rail',
+      a.pathRound(g, p, bolt.x, y, PI / 2, 935, bolt.d, 'rail',
         { r: 5, through: 10, tint: blue, extra: true })
     }
   },
@@ -227,7 +236,7 @@ const tether = {
           strike(g, p, e, i ? 8 : 10 + 7 * charge, a)
       }
       if (!u.fire) {
-        blade(g, p, tip, dir, (i ? 16 : 32) * charge + 8, a, { r: tip.r, banks: 1 })
+        blade(g, p, tip, dir, (i ? 16 : 40) * charge + 11, a, { r: tip.r, banks: 1 })
         if (n && !i && charge >= 0.45) for (const side of [-1, 1])
           blade(g, p, tip, dir + side * 0.38, 9 + 4 * n, a, { r: 4, boomer: true })
       }
@@ -263,7 +272,7 @@ const hitch = {
       old.size = min(3, old.size + 1)
       return
     }
-    if (pack.length === 3) pack.shift()
+    if (pack.length === 2) pack.shift()
     pack.push({ ...point(e), uid: e.uid, end: g.clock + 2.6, next: g.clock + 0.15, size: 1 })
   },
   after(g, p, u, a, s) {
@@ -288,23 +297,23 @@ const hitch = {
       o.x = e.x
       o.y = e.y
       if (o.next > g.clock) continue
-      o.next = g.clock + 0.24
+      o.next = g.clock + (pack.length > 1 ? 0.36 : 0.29)
       o.bite = !o.bite
       const n = o.bite && g.cargo?.fang
       if (n) a.ring(g, e.x, e.y, e.r + 5, green)
-      strike(g, p, e, 6 + o.size * 3 + (n ? 4 + 3 * n : 0), a)
+      strike(g, p, e, 7 + o.size * 2 + (n ? 4 + 3 * n : 0), a)
     }
   },
   kick(g, p, target, a, s) {
     if (!s.pack?.length) return
     for (const o of s.pack) {
       const e = alive(g, o.uid)
-      if (e && a.inside(g, e)) strike(g, p, e, 14 + 14 * o.size, a)
+      if (e && a.inside(g, e)) strike(g, p, e, 12 + 10 * o.size, a)
       const aim = a.nearest(g, o, 330, v => ready(v) && v.uid !== o.uid)
       const dir = aim ? a.angle(o, aim) : p.angle
       for (const side of [-1, 1])
-        blade(g, p, o, dir + side * 0.47, 17 + 6 * o.size, a,
-          { smart: true, hits: [o.uid], tint: green })
+        blade(g, p, o, dir + side * 0.47, 11 + 4 * o.size, a,
+          { smart: true, through: 0, hits: [o.uid], tint: green })
     }
     s.pack.length = 0
   },
@@ -324,7 +333,9 @@ const scissors = {
   desc: 'Jump opens blades. Land to snap.',
   cargo: 'anchor', gene: 'boiler', combo: ['Burn targets between the blades', 'Snap shut in a spray of teeth'],
   jump(g, p, a, s) {
-    s.jaws = { start: p.y, span: 22, next: 0 }
+    const power = min(1, (g.clock - (s.lastJump ?? -1)) / 0.83)
+    s.lastJump = g.clock
+    s.jaws = { start: p.y, span: 22, next: 0, power }
   },
   after(g, p, u, a, s) {
     const jaws = s.jaws
@@ -334,8 +345,8 @@ const scissors = {
     jaws.next = g.clock + 0.15
     for (const e of g.foes) {
       if (!ready(e) || !a.inside(g, e)) continue
-      if (hypot(Math.abs(e.x - p.x) - jaws.span, e.y - p.y) > e.r + 8) continue
-      strike(g, p, e, 15, a)
+      if (hypot(Math.abs(e.x - p.x) - jaws.span, e.y - p.y) > e.r + 12) continue
+      strike(g, p, e, 23 * jaws.power, a)
       if (hasMutation(p, 'boiler')) {
         e.burn = max(e.burn || 0, 1.4)
         e.litBy = p
@@ -351,11 +362,13 @@ const scissors = {
     for (const side of [-1, 1]) {
       const o = { x: clamp(p.x + side * jaws.span, g.left, g.right), y: min(234, p.y) }
       const dir = side === 1 ? PI : 0
-      blade(g, p, o, dir, 16 + jaws.span * 0.25, a, {
-        tint: heat ? '#ff9147' : rose, r: 8, life: (jaws.span + 12) / 436,
+      // Blades cross, then travel out the other side. Height increases
+      // reach as well as damage, rewarding a sustained recoil jump.
+      blade(g, p, o, dir, (24 + jaws.span * 0.43) * jaws.power, a, {
+        tint: heat ? '#ff9147' : rose, r: 10, life: (2 * jaws.span + 65) / 436,
         source: heat ? 'vent' : 'shears',
       })
-      if (n) blade(g, p, o, dir + side * 0.93, 16 + 6 * n, a, { r: 5, boomer: true })
+      if (n) blade(g, p, o, dir + side * 0.93, (16 + 6 * n) * jaws.power, a, { r: 5, boomer: true })
     }
   },
   draw(c, g, p, s, load = 0) {

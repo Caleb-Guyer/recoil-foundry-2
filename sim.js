@@ -413,6 +413,11 @@ export const api = {
   damage,
   explosion,
   round,
+  // A paid release (kick, landing, vent or charged volley) gets the same
+  // space as a trigger pull, without recursively applying main-shot perks.
+  pathRound(g, p, x, y, angle, speed, damage, kind, opts) {
+    return api.round(g, p, x, y, angle, speed, damage, kind, { ...opts, pathShot: true })
+  },
   heal,
   nearest,
   ray,
@@ -450,10 +455,8 @@ const systems = [
 ]
 const attack = { hurt, shot: hostile, warn: strike, damage, addFoe, impact, sound, pop, burst }
 function round(g, p, x, y, a, s, d, kind = 'spark', etc = {}) {
-  if (g.shots.length >= (etc.main ? (etc.extra ? 220 : 300) : 165)) {
-    if (etc.main && !etc.extra) g.shots.splice(0, 1)
-    else return
-  }
+  const priority = etc.pathShot || (etc.main && !etc.extra)
+  if (!priority && g.shots.length >= (etc.main ? 220 : 165)) return
   const bullet = {
     p,
     x,
@@ -470,7 +473,26 @@ function round(g, p, x, y, a, s, d, kind = 'spark', etc = {}) {
     life: 1.55,
     ...etc,
   }
-  g.shots.push(bullet)
+  if (g.shots.length < 300) g.shots.push(bullet)
+  else {
+    // Reuse spent rounds or ordinary secondary effects before live attacks.
+    // Never shift an array under projectiles() while it is resolving hits.
+    const slots = g.shots
+    let slot = slots.findIndex(b => b.remove)
+    if (slot < 0) slot = slots.findIndex(b => !b.pathShot && (!b.main || b.extra))
+    if (slot < 0) {
+      // Multiple bursts can share a tick. Rotate the start of the scan
+      // so even an entire field of zero-age rounds keeps both releases.
+      const start = g.shotCursor || 0
+      slot = start
+      for (let i = 1; i < slots.length; i++) {
+        const j = (i + start) % slots.length
+        if (slots[j].t > slots[slot].t) slot = j
+      }
+      g.shotCursor = (slot + 1) % slots.length
+    }
+    slots[slot] = bullet
+  }
   if (bullet.main) for (const kit of systems) kit.shot?.(g, p, bullet, api)
   return bullet
 }

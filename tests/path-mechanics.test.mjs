@@ -4,6 +4,7 @@ import { gunPaths, pathHooks } from '../gun-paths.js'
 import { start, addFoe } from '../run.js'
 import { api, shoot } from '../sim.js'
 import { fresh, guns } from '../catalog.js'
+import { mutationHooks } from '../mutations.js'
 
 // Freeze enemy movement and drive the actual hooks and projectile factory.
 // Run each scenario bare, with each link alone and with both links active.
@@ -100,7 +101,7 @@ const scenarios = {
     advance(10)
     assert.ok(front.burn && damaged(front) && !damaged(back))
     assert.equal(g.shots.some(b => b.smart), loaded)
-    if (mutated) p.graft.heat = 0
+    if (mutated) mutationHooks.jump(g, p, api)
     pathHooks.after(g, p, { fire: false }, api)
     assert.equal(g.shots.some(b => b.source === 'vent' && !b.smart), mutated)
   },

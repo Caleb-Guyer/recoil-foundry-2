@@ -486,7 +486,16 @@ function hit(g, b, e, api) {
       }
       break
     case 'rail':
-      if (m.wp_post) zone(s, e, 0.39, 6, { uid: e.uid })
+      if (m.wp_post) {
+        // A free guided return can pin a new machine. Only a purchased
+        // ricochet may replant a full spike on the same machine.
+        if (b.robBanks != null) {
+          const planted = b.plantedPosts ??= []
+          if (b.freeBank && planted.includes(e.uid)) break
+          planted.push(e.uid)
+        }
+        zone(s, e, 0.39, 6, { uid: e.uid })
+      }
       break
     case 'saw':
       if (m.wp_tree) zone(s, e, 0.82, 5)
