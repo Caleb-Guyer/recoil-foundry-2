@@ -21,7 +21,7 @@ globalThis.document = { createElement: () => createCanvas(1, 1) }
 const c = createCanvas(512, 288).getContext('2d')
 
 // Match every lit pixel of the caption, without assuming a fixed placement.
-function caption(word) {
+function caption(word, absent = false) {
   const dots = []
   text({
     fillRect(x, y, w, h) {
@@ -29,22 +29,28 @@ function caption(word) {
     },
   }, word, 0, 0)
   const width = word.length * 6 - 1
+  // Check unlit pixels too when testing for absence. A dark rectangle
+  // behind a pilot would otherwise match every word in the HUD font.
+  const blanks = []
+  if (absent) for (let y = 0; y < 7; y++) for (let x = 0; x < width; x++)
+    if (!dots.some(([u, v]) => u === x && v === y)) blanks.push([x, y])
   return (color, top, bottom, left = 0, right = 512) => {
     const data = c.getImageData(0, top, 512, bottom - top).data
     const rgb = parseInt(color.slice(1), 16)
     for (let y = 0; y <= bottom - top - 7; y++)
       for (let x = left; x <= right - width; x++) {
-        if (
-          dots.every(([dx, dy]) => {
-            const j = ((y + dy) * 512 + x + dx) * 4
-            return data[j] * 65536 + data[j + 1] * 256 + data[j + 2] === rgb
-          })
-        )
-          return
+        const lit = ([dx, dy]) => {
+          const j = ((y + dy) * 512 + x + dx) * 4
+          return data[j] * 65536 + data[j + 1] * 256 + data[j + 2] === rgb
+        }
+        if (!dots.every(lit) || blanks.some(lit)) continue
+        assert.ok(!absent, 'Unexpected caption: ' + word)
+        return
       }
-    assert.fail('Clipped caption: ' + word)
+    if (!absent) assert.fail('Clipped caption: ' + word)
   }
 }
+const removed = word => caption(word, true)
 const mail = caption('AIR MAIL'),
   get = caption('GET'),
   go = caption('GO')
@@ -91,7 +97,10 @@ for (const seats of [1, 2]) {
         assert.equal(rivalCue(g).action, 'SHOOT THE HIVES')
         assert.ok(rivalCue(g).calls.includes('FIRE'))
       }
-      if ([1, 24, 83, 134].includes(i)) openSky(g)
+      if ([1, 24, 83, 134].includes(i)) {
+        openSky(g)
+        if (i === 24 && job === 'queen') removed('FIRE')('#121327', 27, 259)
+      }
     }
   }
   for (const [i, id] of Object.keys(guardianNames).entries()) {
@@ -199,7 +208,7 @@ for (const team of [false, true]) {
   if (team) {
     for (let y = 60; y <= 90; y++) {
       g.players.forEach((p) => (p.y = y))
-      const sides = (dy) => pilotTags(g, null, null, 0, dy).map((t) => t.below)
+      const sides = (dy) => pilotTags(g, 0, dy).map((t) => t.below)
       assert.deepEqual(sides(-7), sides(7), 'Camera shake flipped pilot labels')
     }
   }
@@ -298,39 +307,40 @@ for (const [job, scene, ticks] of [['boss', 6, 160], ['ghost', 10, 110]]) {
     g.sounds.length = 0
     if (job === 'ghost' && i === 4) {
       playfield(c, g)
-      caption('CLEAR THE TRACK')(cream, 180, 209)
+      removed('CLEAR THE TRACK')(cream, 180, 209)
     }
   }
   playfield(c, g)
   if (job === 'boss') {
-    caption('GRAB')(cream, 120, 160, 0, 230)
-    caption('GRAB')(cream, 120, 160, 280, 512)
+    removed('GRAB')(cream, 120, 160, 0, 230)
+    removed('GRAB')(cream, 120, 160, 280, 512)
     caption('SHIELD')('#82ecff', 130, 180)
     caption('!2')(cream, 195, 227)
   } else {
-    caption('BREAK LAMPS')(cream, 70, 110)
+    removed('BREAK LAMPS')(cream, 70, 110)
     alert(cream, 160, 184, 86, 100)
     alert(cream, 60, 84, 388, 406)
   }
 }
-// A shot passes through the lower edge of P1's tag at the ceiling.
+// A dry kick should light the corner instrument, leaving the ceiling clear.
 const chase = startReplay(783145, ['rail', 'twin'], {
   totalLegs: 24, difficulty: 0, firstStops: true,
 }, false)
 chase.level = 1
 stage(chase, { job: 'bounty', scene: 5, mod: 'normal' })
-const empty = caption('EMPTY')
+const empty = removed('EMPTY')
 for (let i = 0; i <= 585; i++) {
   step(chase, chase.players.map((p) => control(chase, p, 'tech', i)))
   chase.sounds.length = 0
   if (i < 577) continue
   playfield(c, chase)
   empty('#ff7665', 53, 85, 140, 300)
+  assert.ok(chase.players.some(p => p.dry > 0))
 }
 console.log('HUD checks passed. Pickups, pilot tags, impact shake, boss objectives and spawn markers.')
 
-// Regression frames from uninterrupted co-op rides. A missing prompt
-// should fail just as a clipped one would, even with both builds maxed.
+// Sample uninterrupted co-op rides with both builds maxed. Check
+// surviving HUD text for clipping and old prompts for reappearance.
 async function ride({ pads = [], ...route }, samples, stops = []) {
   const { recordTour } = await import('./tour-record.mjs')
   const { model, tick, act } = await import('../session.js')
@@ -365,7 +375,8 @@ async function ride({ pads = [], ...route }, samples, stops = []) {
       if (!painted) playfield(c, g, false, pads)
       painted = true
       const [, , word, ...bounds] = samples[n++]
-      caption(word)(...bounds)
+      const check = typeof word === 'function' ? word : caption(word)
+      check(...bounds)
     }
   }
   assert.equal(n, samples.length)
@@ -379,25 +390,26 @@ async function ride({ pads = [], ...route }, samples, stops = []) {
 if (process.argv.includes('--loop')) {
   await ride({}, [
     [7, 97, 'HOLD', mint, 65, 110],
-    [12, 1, 'MOVE IN', '#ff5337', 35, 86],
-    [16, 568, 'STOP', mint, 30, 88],
-    [19, 526, 'OVERDRIVE', gold, 44, 95],
-    [20, 396, 'EMPTY', '#ff7665', 30, 90],
+    [12, 1, removed('MOVE IN'), '#ff5337', 35, 86],
+    [16, 568, removed('STOP'), mint, 30, 88],
+    [19, 540, 'OVERDRIVE', gold, 44, 95],
+    [20, 396, removed('EMPTY'), '#ff7665', 30, 90],
     [24, 1746, 'LOCK LOW', '#6481aa', 190, 226],
     [24, 1840, 'NEXT HIGH', gold, 64, 107],
     [24, 1863, 'VENT LOW', '#ff5337', 190, 226],
-    [24, 2078, 'FIRE HIGH', cream, 64, 107],
-    [24, 2166, 'FIRE LOW', cream, 190, 226],
+    [24, 1950, 'LOW', cream, 190, 226],
+    [24, 1950, removed('FIRE LOW'), cream, 190, 226],
+    [24, 2078, 'HIGH', cream, 64, 107],
+    [24, 2078, removed('FIRE HIGH'), cream, 64, 107],
     [25, 135, 'DODGE THE FOUR VIOLET CIRCLES.', gold, 262, 285],
     [26, 124, 'MIRROR GATE / SHOOT THROUGH THE GLASS', mint, 262, 285],
     [29, 4, 'LOOT', gold, 56, 196],
-    [34, 13, 'LOOT', gold, 56, 196],
-    [36, 3, 'SHIFT', '#ff5337', 156, 224],
-    // P2 clears the incoming round below the helmet. P1 is on the
-    // floor and needs the other row. Check all the letters on both.
-    [36, 247, 'FIRE', '#121327', 224, 250, 70, 125],
-    [36, 247, 'FIRE', '#121327', 198, 226, 160, 210],
-    [48, 684, 'KICK', mint, 92, 210],
+    [34, 5, 'LOOT', gold, 56, 196],
+    [36, 3, removed('SHIFT'), '#ff5337', 156, 224],
+    // Both pilots used to get a FIRE plate here, one above the helmet
+    // and the other below it. Search the whole field for either one.
+    [36, 247, removed('FIRE'), '#121327', 27, 259],
+    [48, 684, removed('KICK'), mint, 92, 210],
   ])
 }
 
@@ -408,11 +420,11 @@ if (process.argv.includes('--routes')) {
     seed: 7100011, guns: ['saw', 'swarm'], pads: [false, true],
     options: { cores: ['cr_saber', 'cr_void'], difficulty: 0, rivalArmor: true },
   }, [
-    [24, 206, 'SHIELD', '#82ecff', 60, 120],
+    [24, 206, 'SHIELD', '#82ecff', 32, 60],
     [24, 944, 'SHIELD', '#82ecff', 125, 172],
-    [24, 1044, 'GRAB', cream, 120, 160, 0, 130],
-    [43, 135, '!', '#ff5337', 188, 230, 440, 500],
-    [43, 135, 'GET', cream, 184, 239, 400, 463],
+    [24, 1044, removed('GRAB'), cream, 120, 160, 0, 130],
+    [43, 230, '!', cream, 237, 253, 190, 210],
+    [43, 230, 'GET', cream, 52, 87, 364, 410],
   ], [
     [25, 'draft', false, 'Earned +24 scrap   +30 XP', sun, 240, 256],
   ])
@@ -446,10 +458,10 @@ if (process.argv.includes('--routes')) {
   }, [
     [16, 211, 'FLAGS 2  7S', gold, 28, 82],
     [20, 3, '+18', gold, 180, 222],
-    [20, 338, 'CATCH', cream, 95, 150],
-    [46, 96, '+18', gold, 32, 251],
+    [20, 275, 'CATCH', cream, 95, 150],
+    [46, 60, '+18', gold, 90, 126],
   ], [
-    [41, 'draft', true, 'Skyhook   /   Free extra earned', fog, 240, 256],
-    [43, 'draft', false, 'Earned +24 scrap   +30 XP', sun, 240, 256],
+    [25, 'draft', false, 'Earned +24 scrap   +30 XP', sun, 240, 256],
+    [35, 'draft', true, 'Stomp a hub to shock both wheels.', mint, 240, 256],
   ])
 }

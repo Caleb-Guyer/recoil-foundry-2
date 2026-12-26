@@ -2,7 +2,8 @@
 // returned ticket is the crew's actual stored damage. Finish each pass
 // on the same timing even if a gun deals enough to fill all six stamps.
 import { markBacklash } from './backlash.js'
-import { clamp, rect as r, line, disk, ring, mint, cream, gold, red, at, label } from './ink.js'
+import { clamp, rect as r, line, disk, ring, mint, cream, gold, red, at } from './ink.js'
+import { kickCorners } from './combat-ui.js'
 const { hypot, min, max, ceil, round, sin, cos, PI } = Math
 const ink = '#101126',
   shade = '#333354',
@@ -68,11 +69,20 @@ export function conductorDamage(g, e, dmg, p, src, a) {
   }
   return 0
 }
+// Use the same ownership tie-break for the return and its highlight.
+function ticketTarget(s, p) {
+  let first
+  for (const q of s.tickets) {
+    if (!q.live || q.sent || !near(p, q)) continue
+    if (q.owner === p.id) return q
+    first ??= q
+  }
+  return first
+}
 export function punchTicket(g, p, a) {
   const s = g.conductor
   if (!s || s.finished || !p.springs || p.dashCD > 0 || !p.hp) return false
-  const candidates = s.tickets.filter((q) => q.live && !q.sent && near(p, q))
-  const q = candidates.find((q) => q.owner === p.id) || candidates[0]
+  const q = ticketTarget(s, p)
   if (!q) return !p.directAim && s.tickets.some((q) => q.sent === s.t && near(p, q))
   q.sent = s.t
   q.live = false
@@ -381,7 +391,7 @@ function express(c, tr, t) {
     r(c, 32, -4, 13, 2, cream)
   })
 }
-export function conductorField(c, g, prompts) {
+export function conductorField(c, g) {
   const s = g.conductor,
     t = s.t
   if (s.finished) return
@@ -419,7 +429,6 @@ export function conductorField(c, g, prompts) {
     }
   }
   for (const tr of s.trains) express(c, tr, t)
-  let hint
   for (const q of s.tickets)
     if (!q.done) {
       if (!q.sent && !q.live) {
@@ -429,17 +438,15 @@ export function conductorField(c, g, prompts) {
         continue
       }
       ticket(c, q, t)
-      if (
-        q.live &&
-        g.players.some((p) => readyFor(p, q)) &&
-        (!hint || Math.abs(q.y - hint.y) > 14 || Math.abs(q.x - hint.x) > 35)
-      ) {
-        const x = clamp(q.x, 24, 488)
-        if (prompts) prompts.unshift({ word: 'KICK', x, y: q.y - 29, other: x, row: q.y + 19, color: mint })
-        else label(c, 'KICK', x, q.y - 29, mint)
-        hint = q
-      }
     }
+  let marked
+  for (const p of g.players) {
+    if (s.finished || p.kickHeld || !p.hp || !p.springs || p.dashCD > 0) continue
+    const q = ticketTarget(s, p)
+    if (!q || q === marked) continue
+    kickCorners(c, q.x, q.y, 17 + round(1.5 * sin(t * 8)))
+    marked = q
+  }
 }
 export function drawConductor(c, g, e, t) {
   const s = g.conductor

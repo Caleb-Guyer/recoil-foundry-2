@@ -159,16 +159,19 @@ test('Downed pilots display the correct rescue cost. A plate prevents a false he
     [a, b] = g.players
   g.show = null
   a.hp = 0
-  const tags = () => pilotTags(g, undefined, undefined, 0, 0)
-  assert.equal(tags()[0].label, 'REVIVE')
+  const tags = () => pilotTags(g, 0, 0)
+  const width = tags()[0].width
+  assert.equal(rescueCall(g), 'STAND CLOSE')
   g.rescues = 1
-  assert.equal(tags()[0].label, 'GIVE 1 HP')
+  assert.equal(rescueCall(g), 'STOP FIRE  GIVE 1 HP')
+  assert.equal(tags()[0].width, width)
   b.hp = 1
   assert.equal(rescueCall(g), 'NEED 2 HP')
-  assert.equal(tags()[0].label, 'NEED 2 HP')
+  assert.equal(tags()[0].width, width)
+  assert.ok(!('label' in tags()[0]))
   assert.equal(tags()[1].low, true)
   g.show = { ...scene().show, age: 0, plates: [0, 1] }
-  assert.equal(pilotTags(g, rivalCue(g), undefined, 0, 0)[1].low, false)
+  assert.equal(tags()[1].low, false)
 })
 test('Two stacked tags fit under shake, scrolling, corners, ceiling and rescue conditions', () => {
   const g = scene(),
@@ -187,13 +190,7 @@ test('Two stacked tags fit under shake, scrolling, corners, ceiling and rescue c
                 fireHeld: true,
               })
               g.rescues = 1
-              const [t, u] = pilotTags(
-                g,
-                rivalCue(g),
-                undefined,
-                shake - 512,
-                shake + fieldOffset(g),
-              )
+              const [t, u] = pilotTags(g, shake - 512, shake + fieldOffset(g))
               for (const v of [t, u])
                 assert.ok(
                   v.left >= 2 && v.left + v.width <= 510 && v.top >= 35 && v.top + 15 <= 257,
@@ -222,12 +219,12 @@ test('Two stacked tags fit under shake, scrolling, corners, ceiling and rescue c
 test('A passing shot clears the tag, which eases back across worker snapshots', () => {
   const g = scene()
   const [p, q] = g.players
-  Object.assign(p, { x: 220, y: 40, dry: 1 })
+  Object.assign(p, { x: 220, y: 40, hp: 2 })
   Object.assign(q, { x: 405, y: 120 })
   g.show = null
   g.clock = 1
   g.enemy = []
-  const tag = () => pilotTags(g, null, undefined, 0, 0)[0]
+  const tag = () => pilotTags(g, 0, 0)[0]
   const home = tag()
   g.enemy.push({ x: p.x + 6, y: home.top + 6, r: 5 })
   const moved = tag()
@@ -241,7 +238,7 @@ test('A passing shot clears the tag, which eases back across worker snapshots', 
   assert.equal(tag().left, home.left)
 })
 
-test('A fan of shots leaves the empty warning and its pointer clear beside a pilot at the ceiling', () => {
+test('A fan of shots leaves the rescue cross and its pointer clear beside a pilot at the ceiling', () => {
   // Bridge out, stop 20. Play the same fan from both sides of the train.
   for (const direction of [1, -1]) {
     const g = scene()
@@ -251,14 +248,14 @@ test('A fan of shots leaves the empty warning and its pointer clear beside a pil
     let side
     for (let i = 0; i < 3; i++) {
       g.clock = (396 + i) / 60
-      Object.assign(g.players[1], { x: x(244 + 3 * i), y: 42, dry: (4 - i) / 60 })
+      Object.assign(g.players[1], { x: x(244 + 3 * i), y: 42, hp: 0, revive: i / 60 })
       g.enemy = [
         { x: x(202 - 2 * i), y: 77 - 2 * i, r: 4 },
         { x: x(235), y: 63 - 3 * i, r: 4 },
         { x: x(268 + 2 * i), y: 77 - 2 * i, r: 4 },
       ]
-      const [tag] = pilotTags(g, null, null, 0, 0, true)
-      assert.equal(tag.label, 'EMPTY')
+      const [tag] = pilotTags(g, 0, 0, true)
+      assert.equal(tag.p.hp, 0)
       assert.ok(tag.side)
       side ??= tag.side
       assert.equal(tag.side, side)
@@ -276,24 +273,23 @@ test('A fan of shots leaves the empty warning and its pointer clear beside a pil
   }
 })
 
-test('Twin FIRE prompts stay separate when a shot traps both pilots at the upper wall', () => {
+test('Twin locators stay separate when a shot traps both pilots at the upper wall', () => {
   const g = scene()
   g.job = 'queen'
   const [p, q] = g.players
   Object.assign(p, { x: 504, y: 47 })
   Object.assign(q, { x: 499, y: 50 })
-  const tags = () => pilotTags(g, { calls: ['FIRE', 'FIRE'] }, null, 0, 0, true)
+  const tags = () => pilotTags(g, 0, 0, true)
   tags()
   q.x = p.x
   g.enemy = [{ x: 444, y: 80, r: 5 }]
   const [a, b] = tags()
-  // The exposed flank used to send P2 around the side of the helmet.
-  // Both words now fit one above the other, on the safe side of the shot.
-  assert.ok(a.top >= 35 && a.top + 19 <= b.top)
+  // Two identity chevrons share one row even with a shot on the flank.
+  assert.ok(a.top >= 35 && a.top === b.top && b.left + b.width < a.left)
   for (const t of [a, b]) {
-    assert.equal(t.label, 'FIRE')
+    assert.ok(!('label' in t) && t.width === 13)
     assert.ok(t.left > g.enemy[0].x + g.enemy[0].r + 3)
     assert.ok(t.left + t.width <= 510)
-    assert.ok(Math.abs(t.left + (t.width >> 1) - t.x) <= 10)
+    assert.ok(Math.abs(t.left + (t.width >> 1) - t.x) <= 16)
   }
 })

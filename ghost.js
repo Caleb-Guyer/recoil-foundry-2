@@ -1,6 +1,6 @@
 import { drawLantern } from './lantern.js'
 import { opening, partner } from './boss-pressure.js'
-import { rect, line, disk, ring, label, dark, mint, cream, gold, red, clamp } from './ink.js'
+import { rect, line, disk, ring, dark, mint, cream, gold, red, clamp } from './ink.js'
 const { min, max, abs, sin, cos, atan2, hypot, PI } = Math
 const enter = (e, mode, t) => {
   e.mode = mode
@@ -146,7 +146,7 @@ export function ghostStep(g, e, p, dt, a) {
     if (e.cd <= 0) enter(e, 'idle', 0.94)
   }
 }
-export function drawGhost(c, g, e, t, prompts) {
+export function drawGhost(c, g, e, t) {
   if (e.shroud)
     for (const y of e.reflections || []) {
       for (const side of [1, -1]) {
@@ -180,8 +180,6 @@ export function drawGhost(c, g, e, t, prompts) {
         }
     }
     c.restore()
-    if (prompts) prompts.push({ word: 'CLEAR THE TRACK', x: 256, y: y - 23, other: 256, row: y + 16 })
-    else label(c, 'CLEAR THE TRACK', 256, y - 23, cream)
   }
   if (e.mode === 'embers' || e.mode === 'dash')
     for (let f of e.trace || []) {
@@ -194,16 +192,18 @@ export function drawGhost(c, g, e, t, prompts) {
       if (f.lamp && f.hp > 0) {
         line(c, e.x, e.y, f.x, f.y, dark, 3)
         line(c, e.x + 1, e.y + 1, f.x + 1, f.y + 1, pale)
+        // Light travels from each surviving lamp into the shield.
+        const u = (t * 1.4) % 1
+        const x = f.x + (e.x - f.x) * u, y = f.y + (e.y - f.y) * u
+        disk(c, x, y, 4, dark)
+        disk(c, x, y, 3, mint)
+        disk(c, x, y, 1, cream)
       }
   c.save()
   c.translate(Math.round(e.x), Math.round(e.y))
   drawLantern(c, e, t)
   c.restore()
-  if (e.shroud) {
-    ring(c, e.x, e.y, 48, pale, 2)
-    if (prompts) prompts.push({ word: 'BREAK LAMPS', x: e.x, y: e.y - 63, other: e.x, row: e.y + 54 })
-    else label(c, 'BREAK LAMPS', e.x, e.y - 63, cream)
-  }
+  if (e.shroud) ring(c, e.x, e.y, 48, pale, 2)
 }
 export function drawLamp(c, t) {
   rect(c, -10, -14, 21, 29, dark)

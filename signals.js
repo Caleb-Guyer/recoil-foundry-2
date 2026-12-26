@@ -467,7 +467,7 @@ export const signalHooks = {
   kill(g, p, e, src, a) {
     if (g.line?.stop && g.kills % 5 === 0) {
       g.timeLock = 1.6
-      a.pop(g, p.x, p.y - 27, 'STOP', mint)
+      a.ring(g, p.x, p.y, 26, mint)
     }
     if (g.line?.wild && e.kind === 'fox')
       for (let j = 0; j < 6; j++)

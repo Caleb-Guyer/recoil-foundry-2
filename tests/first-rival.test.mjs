@@ -156,7 +156,7 @@ test('No revive instructions appear on a solo death or a team wipe', () => {
   for (const crew of [1, 2]) {
     const g = room('locks', 2, crew)
     for (const p of g.players) p.hp = 0
-    assert.deepEqual(pilotTags(g, null, null, 0, 0), [])
+    assert.deepEqual(pilotTags(g, 0, 0), [])
   }
 })
 

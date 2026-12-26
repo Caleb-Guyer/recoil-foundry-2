@@ -1,7 +1,7 @@
 import { rivalCue, pilotOrder } from '../show-view.js'
 
-// Follow the same local action marker as a human pilot. No access to
-// future attacks or to the internals of the current rival.
+// Use the current attack state to keep recorded routes reproducible.
+// This bot does not judge how easily a human can read the animation.
 export function react(g, p, frame, u) {
   if (!g.show?.act || !p.hp) return u
   const call = pilotOrder(g.show, p, rivalCue(g))

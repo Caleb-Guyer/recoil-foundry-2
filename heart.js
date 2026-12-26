@@ -453,7 +453,7 @@ export function drawHeart(c, g, e, prompts) {
     const word = vent
       ? 'VENT ' + labels[night][j]
       : h.hp[j]
-        ? (h.ready[j] ? 'FIRE ' : next ? 'NEXT ' : 'LOCK ') + labels[night][j]
+        ? (h.ready[j] ? '' : next ? 'NEXT ' : 'LOCK ') + labels[night][j]
         : 'BROKEN'
     const draw = (u, v) => {
       const w = 74
@@ -467,7 +467,8 @@ export function drawHeart(c, g, e, prompts) {
     else draw(labelX, labelY - 1)
     const x = e.x + (night ? d * 39 : 0),
       y = e.y + (night ? 0 : d * 36)
-    drawCoil(c, x, y, color, h.flash[j] ? cream : h.hp[j] ? gold : steel)
+    const active = on && h.hp[j] && h.ready[j] && !vent
+    drawCoil(c, x, y, color, h.flash[j] || active ? cream : h.hp[j] ? gold : steel)
     if (!h.ready[j]) {
       rect(c, x - 5, y - 6, 11, 13, dark)
       rect(c, x - 1, y - 4, 3, 9, color)

@@ -34,6 +34,7 @@ import {
   fieldOffset,
   seat,
   attackTimer,
+  kickCorners,
   fuseX,
   bossMeter,
   ink as hudInk,
@@ -337,8 +338,8 @@ export function machine(c, g, e, t, pads, prompts) {
     else if (e.boss && g.conductor) drawConductor(c, g, e, t)
     else if (e.boss && g.loopBoss) drawLoopBoss(c, g, e, t)
     else if (e.guardian) drawGuardian(c, g, e, t)
-    else if (e.kind === 'ghost') drawGhost(c, g, e, t, prompts)
-    else if (outside[e.kind]) drawOutside(c, g, e, t, prompts)
+    else if (e.kind === 'ghost') drawGhost(c, g, e, t)
+    else if (outside[e.kind]) drawOutside(c, g, e, t)
     else {
       // Scale ground machines about their feet rather than burying their tracks.
       const rise = e.elite && !e.fly && e.ground ? (244 - e.ground) * 0.25 : 0
@@ -512,16 +513,7 @@ export function machine(c, g, e, t, pads, prompts) {
   if (marked) {
     const p = target
     const z = e.hp <= 0 ? 13 : e.boss ? 29 : R(e.r) + 4
-    const q = p ? seat(p) : '#e4fff3'
-    for (let d of [-1, 1])
-      for (let j of [-1, 1]) {
-        let dx = x + z * d,
-          dy = y + z * j
-        l(c, dx, dy, dx - d * 5, dy, dark, 3)
-        l(c, dx, dy, dx, dy - j * 5, dark, 3)
-        l(c, dx + 1, dy + 1, dx + 1 - d * 5, dy + 1, q)
-        l(c, dx + 1, dy + 1, dx + 1, dy + 1 - j * 5, q)
-      }
+    kickCorners(c, x, y, z, p ? seat(p) : '#e4fff3')
     if (hint && guide && e.hp <= 0) {
       const top = y - z - 16
       if (x >= g.cam + 8 && x < g.cam + 504 && top + g.lift > 29)
@@ -616,7 +608,7 @@ function coilPosition(g, sign, x, y, blocked) {
 }
 
 // Place pop-ups in screen space, including during a recoil climb. Reserve
-// the pilot silhouettes and their overhead instructions before placing text.
+// the pilot silhouettes and their identity markers before placing text.
 function feedback(c, g, tags, left, top, load, boss, prompts) {
   const messages = []
   function occupied(x, y, half, source) {
@@ -707,7 +699,7 @@ function feedback(c, g, tags, left, top, load, boss, prompts) {
     let x = clamp(anchor, half + 1, 511 - half)
     let y = clamp(R(f.y - top - (loss ? 20 : 0) - 19 * (1 - f.life / f.dur)), ceiling, 240)
     // The victory ticket slides left across this band. Clear the whole
-    // path before it arrives, including lingering mutation instructions.
+    // path before it arrives, including lingering mutation effects.
     if (g.finish && (!boss || g.finale?.escaped || g.finish <= 0.48) && y >= 102 && y <= 152)
       y = 99
     // A raid can pass directly through a perk notification. Search the
@@ -843,7 +835,7 @@ export function playfield(
     g.finale?.hint === 'RUN TO YOUR NUMBER' ||
     handoff ||
     /^P[12]\b/.test(cue?.action || (g.finale?.phase < 3 && e?.read?.cue) || '')
-  const tags = pilotTags(g, cue, bossesNow[0], sx - cam, sy, !numbered)
+  const tags = pilotTags(g, sx - cam, sy, !numbered)
   quietSky(c, load, boss, contrast)
   c.save()
   c.translate(sx, sy)
@@ -1047,7 +1039,7 @@ export function playfield(
   }
   if (!g.finish) {
     if (g.loopBoss) loopField(c, g)
-    if (g.conductor) conductorField(c, g, prompts)
+    if (g.conductor) conductorField(c, g)
     if (g.conductor || g.loopBoss) drawBacklash(c, g)
     if (g.show) showField(c, g)
   }
@@ -1085,16 +1077,7 @@ export function playfield(
       }
   }
   if (g.brake)
-    for (const { x, y } of [g.brake, g.brake.twin].filter(Boolean)) {
-      drawBrakeGrip(c, x, y, t)
-      prompts.unshift({
-        word: 'GRAB', x, y: y - 25, other: x, row: y + 18, source: bossesNow[0],
-        draw(cx, cy) {
-          r(c, cx - 18, cy - 3, 37, 13, dark)
-          text(c, 'GRAB', cx, cy, cream, 1, 'center')
-        },
-      })
-    }
+    for (const { x, y } of [g.brake, g.brake.twin].filter(Boolean)) drawBrakeGrip(c, x, y, t)
   for (let b of g.wrecks) {
     l(
       c,

@@ -1,6 +1,7 @@
 // The three original rivals use different player actions. The moving prop
 // is also the collision source, from the Baron's fuse to the Marshal's coin.
 import { clamp, rect, disk, ring, line, dark, gold, cream, red, mint } from './ink.js'
+import { kickCorners } from './combat-ui.js'
 import { decide, intel } from './instinct.js'
 import { chainBlast, crushHub, stealCoin } from './boss-build.js'
 
@@ -962,8 +963,7 @@ function coinCue(g, s) {
       tone: t.online && !t.won ? mint : cream,
     }
   }
-  // Read the instruction during the toss. The caption and coin light
-  // together, while each pilot sees their own RELEASE, WAIT or TAP.
+  // The meter follows the toss, then drains over the actual counter window.
   return {
     action: t.won ? 'DISARMED' : t.fired ? 'RICOCHET' : 'TAP FIRE ON MINT',
     calls,
@@ -1301,11 +1301,23 @@ function coinMarks(c, t, at, e) {
     for (let j = -5; j <= 5; j++) rect(c, cx - 3 + abs(j) * 0.6, cy + j, 7 - abs(j) * 1.2, 1, dark)
     rect(c, cx - 1, cy - 3, 3, 6, cream)
   }
-  if (t.online)
-    for (const sign of [-1, 1]) {
-      rect(c, x + sign * 20 - 5, y - 1, 11, 3, mint)
-      rect(c, x - 1, y + sign * 20 - 5, 3, 11, mint)
+  // The latch draws back during the toss, then closes around the
+  // coin over the real counter window. A red fake never arms it.
+  if (col === red || at < t.toss - 0.28) return
+  const gap = t.online
+    ? 10 + round(9 * unit((t.fire - at) / t.glint))
+    : 16 + round(5 * unit(1 - (t.toss - at) / 0.28))
+  for (const sign of [-1, 1]) {
+    const dx = sign * (gap + 3)
+    rect(c, x + dx - 4, y - 2, 9, 5, dark)
+    rect(c, x - 2, y + dx - 4, 5, 9, dark)
+    rect(c, x + dx - 3, y - 1, 7, 3, col)
+    rect(c, x - 1, y + dx - 3, 3, 7, col)
+    if (t.online) {
+      rect(c, x + sign * gap - 1, y - 2, 2, 5, cream)
+      rect(c, x - 2, y + sign * gap - 1, 5, 2, cream)
     }
+  }
 }
 export function trioDraw(c, g, s, e) {
   const t = s.trio,
@@ -1313,6 +1325,14 @@ export function trioDraw(c, g, s, e) {
   if (s.kind === 'baron') {
     for (const b of t.bombs) if (!b.spent && !b.back) radius(c, b, t.fuse - at < 0.42)
     for (const b of t.bombs) if (!b.spent) canister(c, b, at, t.fuse)
+    // Mark only the canister that this kick would actually return.
+    let marked
+    for (const p of g.players) {
+      const b = !p.kickHeld && nearBomb(t, p)
+      if (!b || b === marked) continue
+      kickCorners(c, b.px, b.py, 14 + round(1.5 * sin(at * 8)))
+      marked = b
+    }
     for (const m of t.mines)
       if (!m.gone) {
         const x = m.x + m.dir * 35 * ease(unit((m.start - at) / 0.21))

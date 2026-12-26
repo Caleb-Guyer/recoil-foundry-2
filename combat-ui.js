@@ -1,5 +1,5 @@
 import { bosses } from './catalog.js'
-import { rect, text, clamp, cream, gold, mint, red, R, canvas, canStamp } from './ink.js'
+import { rect, text, line, clamp, cream, dark, gold, mint, red, R, canvas, canStamp } from './ink.js'
 
 export const ink = '#121327',
   panel = '#1d2039',
@@ -14,6 +14,18 @@ export function fieldOffset(g) {
   return 0
 }
 export const seat = (p) => (p.id ? '#ff9c3c' : '#53e3fc')
+
+// Wrecks and boss props share the same four corners at kick range.
+export function kickCorners(c, x, y, size, color = mint) {
+  for (const d of [-1, 1])
+    for (const j of [-1, 1]) {
+      const dx = x + size * d, dy = y + size * j
+      line(c, dx, dy, dx - d * 5, dy, dark, 3)
+      line(c, dx, dy, dx, dy - j * 5, dark, 3)
+      line(c, dx + 1, dy + 1, dx + 1 - d * 5, dy + 1, color)
+      line(c, dx + 1, dy + 1, dx + 1, dy + 1 - j * 5, color)
+    }
+}
 
 // The two-pixel fuse sits on the upper edge of the bottom HUD. Use
 // the same scale for the fill and every counter or release marker.

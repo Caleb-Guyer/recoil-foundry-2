@@ -168,8 +168,8 @@ function react(g, p, e, tactic, frame) {
   const h = g.guardian
   const eta = h.live ? 0 : (h.delay || 1) * (1 - h.wind)
   if (h.phrase?.signature) {
-    // Follow only the public marker above the pilot, at this seat's
-    // normal reaction rate. A kick never repeats while the key is held.
+    // Sample the assigned opening at this seat's normal reaction rate.
+    // A kick never repeats while the key is held.
     const order = direction(opening(g, p), p)
     return {
       ...blank(),

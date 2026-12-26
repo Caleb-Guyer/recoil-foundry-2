@@ -1,15 +1,12 @@
-import { direction, opening } from './guardian-steps.js'
-import { rect as r, text, clamp, R, cream, mint, gold } from './ink.js'
+import { rect as r, text, clamp, R, cream, mint } from './ink.js'
 import { seat, fieldOffset, ink, fog } from './combat-ui.js'
 import { hasShield, wideCover, inCover } from './showdown.js'
-import { pilotOrder } from './show-view.js'
 import { reviveTime } from './pressure.js'
 import { circuit } from './heart.js'
 import { canKickPin } from './runaway.js'
 
 const { abs, min, max } = Math
 const coral = '#ff7665'
-const arrows = { 'GO LEFT': [-1, 0], 'GO RIGHT': [1, 0], JUMP: [0, -1], DROP: [0, 1] }
 
 export function rescueCall(g) {
   const helper = g.players.find((p) => p.hp)
@@ -19,6 +16,7 @@ export function rescueCall(g) {
   return 'STOP FIRE  GIVE 1 HP'
 }
 
+// The in-memory pilot benchmarks use these decisions. The HUD never displays them.
 export function finalOrder(g, p, e) {
   const s = g.finale
   if (!s || s.escaped || g.finish || !e) return ''
@@ -87,38 +85,19 @@ export function finalOrder(g, p, e) {
   return ''
 }
 
-function tag(g, p, cue, e, dx, dy, compact) {
-  const team = g.players.length > 1
+// Only identify the pilot and show their condition. Boss tells live on
+// the machine or the hazard, so a new attack cannot resize this marker.
+function tag(g, p, dx, dy, compact) {
   const shield = p.hp && hasShield(g.show, p)
-  const order = !p.hp
-    ? !g.rescues
-      ? 'REVIVE'
-      : g.players.some((q) => q.hp > 1)
-        ? 'GIVE 1 HP'
-        : 'NEED 2 HP'
-    : g.show
-      ? pilotOrder(g.show, p, cue)
-      : g.guardian?.phrase && !g.finish
-        ? direction(opening(g, p), p)
-        : finalOrder(g, p, e)
-  const word = order || (p.dry > 0 ? 'EMPTY' : '')
-  const low = p.hp > 0 && p.hp <= 2 && !g.show?.plates?.[p.id] && !word
-  if (!team && !word && !low) return
+  const low = p.hp > 0 && p.hp <= 2 && !g.show?.plates?.[p.id]
+  if (g.players.length === 1 && !low && !shield) return
   const x = R(p.x) + dx,
     y = R(p.y) + dy
   if (y > 263 || x < -12 || x > 523) return
-  const icon = !!arrows[word] || word === 'CLEAR'
-  const label = word === 'TAP FIRE' ? 'TAP' : word
-  // Keep the rescue cost and progress under a full identity badge.
   const slim = compact && !!p.hp
-  let width = (slim ? 4 : 19) + (low ? 11 : 0) + (shield ? 12 : 0)
-  if (word) {
-    width += icon || (slim && word === 'SET') ? 13 : label.length * 6 + 5
-    if (slim) width -= 4
-  }
-  // A numbered plate on its own only needs the two glyphs and their rim.
-  if (!slim && width === 19) width = 15
-  return { p, x, y, label, shield, low, slim, width: Math.max(width, 13) }
+  const icons = (low || !p.hp ? 11 : 0) + (shield ? 12 : 0)
+  const width = slim ? max(13, 4 + icons) : icons ? 19 + icons : 15
+  return { p, x, y, shield, low, slim, width }
 }
 
 // A pair hovering in one opening can straddle a pixel boundary for
@@ -206,7 +185,7 @@ function clearShots(t, tags, g, dx, dy, offsets) {
     else {
       // A fan of shots can close both ends of the same row. Keep the
       // warning level with the helmet and turn its pointer toward it.
-      const y = clamp(t.y - 7, minY, 239)
+      const y = clamp(t.y - 7, minY + (t.slim || !id ? 0 : 2), 239)
       const first = last?.side || (near === right ? 1 : -1)
       for (const side of [first, -first]) {
         const x = side > 0 ? t.x + 20 : t.x - 20 - t.width
@@ -242,9 +221,9 @@ export function leftSeat({ players }) {
   return left
 }
 
-const locator = (t) => t.slim && !t.label && !t.low && !t.shield
+const locator = (t) => t.slim && !t.low && !t.shield
 
-// Compact arrows and check marks fit the same 13px slot as a chevron.
+// Each crossing chevron gets a 13px slot.
 // A single dark pixel between slots lets them follow the helmets, even
 // when the pilots lean apart and trade sides in one simulation tick.
 function placePair(g, tags, visible, top, last) {
@@ -272,7 +251,7 @@ function placePair(g, tags, visible, top, last) {
   if (!collide && !hidden && !crossing) return
 
   // A vertical pass usually leaves two open rows. At the floor or
-  // ceiling, move just one order if the other fits between the pilots.
+  // ceiling, move just one badge if the other fits between the pilots.
   if (!quiet && gap > (high.below === low.below ? 24 : 18)) {
     if (high.y >= top + (high.below ? 50 : 34)) {
       high.below = false
@@ -290,7 +269,7 @@ function placePair(g, tags, visible, top, last) {
     }
   }
 
-  // Share a row outside both silhouettes. If two words would trade
+  // Share a row outside both silhouettes. If two badges would trade
   // places or push a pointer off its pilot, give them separate rows.
   const mid = clamp(R((a.x + b.x) / 2 + (a.width - b.width) / 4), a.width + 2, 509 - b.width)
   const left = min(a.left, mid - a.width)
@@ -328,7 +307,7 @@ function placePair(g, tags, visible, top, last) {
 
 // Worker snapshots replace the pilots inside the same crew array.
 // Track offsets by seat and start fresh after a restart or level change.
-export function pilotTags(g, cue, e, dx, dy, compact = false) {
+export function pilotTags(g, dx, dy, compact = false) {
   const crew = g.players
   const [p, q] = crew
   if (!p?.hp && !q?.hp) {
@@ -344,7 +323,7 @@ export function pilotTags(g, cue, e, dx, dy, compact = false) {
   last.time = g.clock
   const extra = last.crossing ? 6 : 0
   last.crossing = q?.hp && p.hp && abs(p.x - q.x) < 34 + extra && abs(p.y - q.y) < 26 + extra
-  const tags = crew.map((p) => tag(g, p, cue, e, dx, dy, compact)).filter(Boolean)
+  const tags = crew.map((p) => tag(g, p, dx, dy, compact)).filter(Boolean)
   const visible = compact && !last.crossing ? tags.filter((t) => !locator(t)) : tags
   const pair = tags.length === 2
   // Ignore camera shake when choosing a side. Keep paired markers on
@@ -393,12 +372,6 @@ function shieldIcon(c, s, p, x, y) {
     r(c, x, y - 3, 1, 5, on ? ink : cream)
   } else if (on) r(c, x - 3, y - 3, 2, 3, cream)
 }
-function arrow(c, x, y, dx, dy) {
-  for (let i = -4; i <= 4; i++) {
-    const h = i < 0 ? 1 : 4 - i
-    for (let j = -h; j <= h; j++) r(c, x + i * dx + j * dy, y + i * dy + j * dx, 1, 1, cream)
-  }
-}
 
 // Repeat the round dome and twin exhausts on the badge. The number
 // stays legible as a fallback even when a projectile covers the sprite.
@@ -419,10 +392,8 @@ export function pilotBadge(c, p, x, y, w = 17) {
 
 export function drawTags(c, g, tags) {
   for (const t of tags) {
-    const { p, left: x, top: y, width: w, label, shield } = t
+    const { p, left: x, top: y, width: w, shield } = t
     const tone = seat(p)
-    const prompt = label === 'KICK' || label === 'TAP' || label === 'FIRE'
-    const bad = label === 'MISSED' || label === 'EMPTY' || label === 'MOVE'
     if (locator(t)) {
       // Two vents, one dome. No names covering a stacked partner.
       const cx = x + (w >> 1),
@@ -450,42 +421,20 @@ export function drawTags(c, g, tags) {
       r(c, u + 3, y + 8, 3, 1, coral)
       r(c, u + 4, y + 9, 1, 1, coral)
     }
-    if (arrows[label]) arrow(c, u + (t.slim ? 4 : 5), y + 6, ...arrows[label])
-    else if (label === 'CLEAR' || (t.slim && label === 'SET')) {
-      if (t.slim) u--
-      for (let i = 0; i < 3; i++) r(c, u + 1 + i, y + 6 + i, 2, 2, mint)
-      for (let i = 0; i < 6; i++) r(c, u + 4 + i, y + 8 - i, 2, 2, mint)
-    } else if (label) {
-      if (prompt) r(c, u, y + 1, w - (u - x) - 1, 10, mint)
-      text(c, label, u + (t.slim ? 1 : 2), y + 3, prompt ? ink : bad ? coral : label === 'SET' ? mint : cream)
-    }
     if (!p.hp) {
+      // Cost and controls stay in the corner panel. The cross marks
+      // the actual rescue location, with progress immediately below.
+      const col = g.rescues && !g.players.some((q) => q.hp > 1) ? coral : mint
+      r(c, u + 4, y + 2, 3, 9, col)
+      r(c, u + 1, y + 5, 9, 3, col)
       r(c, x + 2, y + 12, w - 4, 2, '#65627c')
       r(c, x + 2, y + 12, (w - 4) * min(1, p.revive / reviveTime), 2, mint)
     } else if (t.slim) {
-      const s = g.show?.gate || g.show
-      const timed = s && !g.show.act && label && !bad && !prompt && !shield
-      const end = s?.press && !s.press.done ? s.press.at : s?.lead
-      const fill = timed && Number.isFinite(end) ? clamp(1 - (end - s.age) / 0.74, 0, 1) : 1
-      r(c, x + 2, y + 12, w - 4, 2, '#413959')
-      r(c, x + 2, y + 12, (w - 4) * fill, 2, tone)
+      r(c, x + 2, y + 12, w - 4, 2, tone)
     } else {
       const pip = w === 15 ? 5 : 7
       for (let i = 0; i < 2; i++)
         r(c, x + 2 + i * (pip + 1), y + 12, pip, 2, i < p.springs ? (p.dashCD > 0 ? fog : tone) : '#553d5c')
-      if (g.show && !g.show.act && label && !bad && !prompt && !shield) {
-        const s = g.show.gate || g.show
-        const age = s.age,
-          end = s.press && !s.press.done ? s.press.at : s.lead
-        r(
-          c,
-          x + 19,
-          y + 12,
-          (w - 21) * clamp(1 - (end - age) / 0.74, 0, 1),
-          2,
-          s.chimed ? mint : gold,
-        )
-      }
     }
     if (t.side) {
       const edge = t.side > 0 ? x - 1 : x + w

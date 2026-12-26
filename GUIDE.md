@@ -22,7 +22,7 @@ Highlight **Pair** on an early ticket to see how it works with a part you alread
 
 On Easy, press X for **Choose gear** if you want to pick your own loadout, try Express or find all the optional pickups from the beginning. Once you clear three legs, reach 90 XP or win a run, Enter goes straight to gear selection. Use **Q** on Easy for **Ride now** on an established career, including when introducing a friend. On a controller, use A to confirm, X for Choose gear and Y for the returning player's Ride now shortcut.
 
-This 56th desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 24 weapon evolutions, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
+This 57th desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 24 weapon evolutions, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
 
 ## Weapon evolutions
 
@@ -130,7 +130,7 @@ Change **Scenery** separately to pair any earned background with any outfit. **T
 
 On the return loop, leave the Kestrel’s filled red circle before the barbs close. The open mint circles mark kick targets. Jump above the bright crest of the Kiln King's wave. The Conductor's warning changes as the train clears the last pilot in its path.
 
-P1 keeps a cyan outline and P2 keeps an orange outline and twin exhausts, even in matching outfits. After the opening lessons, the pilot numbers return when a move calls for them. Watch for short arrows and timed inputs near your helmet. Two slashes show kick charges and the segmented bar beside the core icon shows its cooldown. Press Esc to check your gear, scrap and clock during a boss fight.
+P1 keeps a cyan outline and P2 keeps an orange outline and twin exhausts, even in matching outfits. After the opening lessons, the pilot numbers return when a move calls for them. Watch the machinery for moving parts and the edges of the arena for incoming attacks. Two slashes show kick charges and the segmented bar beside the core icon shows its cooldown. Press Esc to check your gear, scrap and clock during a boss fight.
 
 Crowded volleys automatically shorten their trails around both pilots. Primary fire stays bright while secondary rounds shrink and distant effects settle into the background. Red danger markers and mint counter windows keep their full strength. The renderer combines sparks from simultaneous impacts without changing the hits.
 
@@ -192,7 +192,7 @@ Run `node tests/loop-duels.mjs 4 3 max all` for four seeds on Loop 3 across all 
 
 On Easy, the coins trace jumps over early floor hazards and broken bridges. The lower platforms get shorter after the first boss. The red lanes in a mortar attack show the full width of each hit.
 
-For the first rival, watch the object moving toward your pilot and the small marker beside you. You can keep shooting between dodges. Pause if you want a reminder of the current move.
+For the first rival, watch the object moving toward your pilot and the path it traces. You can keep shooting between dodges. Pause if you want a reminder of the current move.
 
 In early Easy co-op, a shell aimed at the wall points inward. Take a step away from the wall. The first shot and each pair after it leave time for a rescue. On Main Line, leg four gives partners a clear first car, then alternates floor hazards with clear stretches. Before the first rival, the first veteran rooms give each pilot at least three hearts and ask the pair to break the link at most once per room.
 
@@ -505,7 +505,7 @@ Run `npm run secret -- --group matched --crew 1` to reproduce the 162 solo compa
 
 Counter a mint flash to cancel the main strike. On the first attack a counter also cancels the follow-up. The next main attack is braced. Later counters still leave you a sequence of moving openings to dodge. All damage carries through the original four gates, or five on a late route. The bosses have the same health as in 0.23.
 
-Keep your center in the numbered opening as the thin line above the boss health bar drains. Mint is P1, gold is P2. The check beside your helmet means you are in position at that moment. A bent arrow means the opening will reverse. Dotted gold lines mark shots you can parry or dodge. Each beat can hit each pilot once, including its shots. Striped borders and a **2 HP** warning mark heavy beats. If your partner goes down you can use either opening until the next warning, even after a rescue.
+Keep your center in the numbered opening as the thin line above the boss health bar drains. Mint is P1, gold is P2. The corners of your opening light up while you’re inside it. A bent arrow means the opening will reverse. Dotted gold lines mark shots you can parry or dodge. Each beat can hit each pilot once, including its shots. Striped borders and a **2 HP** warning mark heavy beats. If your partner goes down you can use either opening until the next warning, even after a rescue.
 
 - **Seam Ripper** cuts diagonal openings. A jump changes your horizontal target. Leave room to brake before a turn.
 - **Dead Ringer** calls alternating high and low notes. Watch for the unison call to drop and then jump together.
@@ -627,13 +627,13 @@ Run `node --test tests/pilot-seats.test.mjs` to check crossings and walls. With 
 
 ## In combat
 
-Follow the mint P1 and gold P2 markers. An arrow means move that way. A check mark means your current position clears the marked hazard. Bullets and other attacks can still hit you. The two ticks under the pilot number show kick springs. A red heart warns of two or fewer hearts when no plates remain and no action is pending. The corner panels show exact health, armor and core charge. Using a controller switches that pilot's kick and core labels to B and Y.
+P1 has a cyan helmet and P2 has orange twin exhausts. When the pilots cross, small matching chevrons separate the two silhouettes. The ticks below each numbered badge show kick springs. A red heart warns of two or fewer hearts when no plates remain. The corner panels show health, armor and core charge. A controller switches that pilot’s kick and core labels to B and Y.
 
-The chevrons show which way a sweep travels. The timing line above the boss health bar has a white notch for a press and a mint notch for the chime. Follow the arrow on your pilot for the approach to your position. KICK appears for a gold wave when you can actually parry it. On the bottom bar, gold stripes show banked damage. Each clean counter fills one BREAK square.
+Follow the path marked by the boss. The timing line above the boss health bar has a white notch for a press and a mint notch for the chime. A kickable bomb, valve or ticket gets the same corner brackets as a wreck when you can reach it. Gold stripes on the health bar show banked damage. Each clean counter fills one BREAK square.
 
-In Backfire, follow the arrows to arm the kick, then watch the engine lights. The finishing pilot can get a KICK tag when the engine is targeted and the window opens. During the escape from Old Ironsides the arrows point to your numbered gap. After a knockout, either gap works. A fallen pilot's tag shows the rescue cost and progress. The corner panel shows how to help.
+In Backfire, follow the lights on the engine. During the escape from Old Ironsides, match your pilot number to the opening. After a knockout, either gap works. A cross marks a fallen partner and the line beneath it fills during rescue. The corner panel shows the cost.
 
-Run `node --test tests/hud.test.mjs` to check the cues and label positions with in-memory input.
+Run `node --test tests/hud.test.mjs` to check the counters and pilot markers with in-memory input.
 
 ## Menus in 0.18.2
 
@@ -656,7 +656,7 @@ node tests/hud-views.mjs --routes
 node tests/pilot-views.mjs
 ```
 
-The `--routes` check replays three more 48-leg co-op rides with maxed cargo and mutations. It checks specific frames for intact attack warnings, rewards and return-trip prompts. The recorded seeds and loadouts are in `tests/hud-views.mjs`.
+The `--routes` check replays three more 48-leg co-op rides with maxed cargo and mutations. It checks specific frames for attack warnings, rewards and unwanted instructions. The recorded seeds and loadouts are in `tests/hud-views.mjs`.
 
 ## Full-speed co-op
 
@@ -666,17 +666,17 @@ Pick **Local co-op** and choose the difficulty together. Both pilots use it for 
 
 ## Rival fights
 
-At 45% health the seven regular rivals take over the arena. The short call above the fight names the move and a small marker beside each pilot shows what that player can do. Shots keep counting during the whole sequence. The striped portion of the health bar shows damage already dealt. Finish the sequence or fill the row of squares early to collect it.
+At 45% health the seven regular rivals take over the arena. The boss and its moving parts signal the next move. Pause for a reminder. Shots keep counting during the whole sequence. The striped portion of the health bar shows damage already dealt. Finish the sequence or fill the row of squares early to collect it.
 
 | Rival | Move to try | How the fight changes |
 | --- | --- | --- |
 | Motherlode | Run to the lit wall. Jump once the drill commits. | The broken wall becomes a ledge. Use the new ground to get above the shock moving back along the floor. |
 | Bell Diver | Ride the foam or use recoil to stay above water. Kick the lit wheel. | The kick drains the water for both pilots and releases the nets. Watch for hooks under the next wave. |
-| Queen Vesper | Shoot the hanging nests. | Unbroken nests hatch into wasps. Watch Vesper's line as she dives in after them. |
+| Queen Vesper | Shoot a nest as its eyes open. Damaged wax cracks and red eyes warn of a hatch. | Unbroken nests hatch into wasps. Watch Vesper's line as she dives in after them. |
 | Star Reader | Lead your copy through the star with your color. | Jump back for a higher star on the next chase. A captured copy dissolves. An escaped one charges back along your trail. |
 | The Baron | Kick the falling bomb back at the airship. | Give spiked bombs room and jump their rolling fragments. |
 | Buzz Brothers | Land on top of a moving hub to bounce off and jam the axle. | Both wheels can take turns. Watch the curve of the rail even after one breaks. |
-| The Marshal | Release fire. Tap when the coin flashes mint. | Dodge a red shot before you draw. Each partner can cut their own line. |
+| The Marshal | Release fire. Tap when the coin flashes mint and the sights close in. | Dodge a red shot before you draw. Each partner can cut their own line. |
 
 **Clean** marks a round where you used the boss's trick without losing health. Even after a hit, a successful response banks damage. **Break** marks a round where you returned enough bombs, jammed enough wheels or beat enough draws. The count never goes backwards. Co-op heats up on round three regardless of who took damage. A missed response never restarts the fight.
 
@@ -785,7 +785,7 @@ Enemy, boss and objective health follow the same rules on all difficulties. On N
 
 ## Four phases on the last car
 
-Watch the attack hint above the fight and the objective below the health bar. On Normal and above, marked heavy attacks cost two hearts. A shield or well-timed dash can block the whole hit. Both engines have the same health, lamp health and brake thresholds as before. Escape starts on the tick the engine breaks.
+Watch the engine and the lit sections of track. The objective sits below the health bar. On Normal and above, marked heavy attacks cost two hearts. A shield or well-timed dash can block the whole hit. Both engines have the same health, lamp health and brake thresholds as before. Escape starts on the tick the engine breaks.
 
 A kick at a lit coupler can reverse a pass. A star caught in flight can cover one flash or be fired into a lamp. You can also clear the fight using the moves below.
 

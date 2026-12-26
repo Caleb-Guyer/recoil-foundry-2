@@ -220,7 +220,6 @@ function possess(g, p, e, a) {
   if (hasMutation(p, 'boiler')) {
     p.graft.heat = p.graft.lock = 0
   }
-  a.pop(g, p.x, p.y - 26, p.hostFly ? 'HOLD JUMP' : 'RAM', violet)
   a.ring(g, p.x, p.y, 23, violet)
 }
 function delayed(g, p, s, a) {

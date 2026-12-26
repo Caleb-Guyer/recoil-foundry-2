@@ -505,7 +505,11 @@ export const flood = {
       s.age / (v.time - 0.85),
     )
   },
-  draw: ocean,
+  draw(c, g, s, e) {
+    const v = s.tide
+    const ready = v.open && g.players.some((p) => p.hp && !p.kickHeld && byValve(v, p))
+    ocean(c, g, s, e, ready)
+  },
 }
 
 // Vesper. These hanging cells are real shot targets, including for

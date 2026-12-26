@@ -61,7 +61,7 @@ function setup({ suite, index, tier, crew }) {
   return g
 }
 
-// Similar cadence to first-trip.mjs. Follow public calls every 14–23
+// Similar cadence to first-trip.mjs. Sample the current attack every 14–23
 // frames. Otherwise run across the arena, use auto aim and jump periodically.
 function rookie(g, p, f, m) {
   if (!p.hp) return blank()

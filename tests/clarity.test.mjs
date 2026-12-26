@@ -104,9 +104,9 @@ test('Stacked bursts share a flash without dropping the second gun, red strikes 
   assert.equal(c.globalAlpha, 1)
   assert.ok(c.marks.some((m) => m.tone === cream))
 })
-test('Clear space over healthy pilots, small crossing markers with hysteresis and full rescue instructions', () => {
+test('Clear space over healthy pilots, small crossing markers with hysteresis and a compact rescue cross', () => {
   const g = level()
-  const read = () => pilotTags(g, null, null, 0, 10, true)
+  const read = () => pilotTags(g, 0, 10, true)
   assert.equal(read().length, 0)
   const [p, q] = g.players
   q.x = p.x + 30
@@ -119,7 +119,8 @@ test('Clear space over healthy pilots, small crossing markers with hysteresis an
   p.revive = 0.25
   const tags = read()
   assert.equal(tags.length, 1)
-  assert.equal(tags[0].label, 'REVIVE')
+  assert.equal(tags[0].p, p)
+  assert.ok(!('label' in tags[0]))
   assert.ok(!tags[0].slim)
   const c = surface()
   drawTags(c, g, tags)
@@ -128,18 +129,17 @@ test('Clear space over healthy pilots, small crossing markers with hysteresis an
   assert.equal(read().length, 0)
 })
 
-test('Both local action markers stay readable when pilots stack along a wall or touch the ceiling', () => {
+test('Both identity markers stay readable when pilots stack along a wall or touch the ceiling', () => {
   const g = level()
   g.finale = { bound: true }
   for (const x of [8, 255, 504])
     for (const y of [32, 70, 164, 234]) {
       for (const p of g.players) Object.assign(p, { x, y })
-      const tags = pilotTags(g, undefined, {}, 0, 10, true)
+      const tags = pilotTags(g, 0, 10, true)
       assert.equal(tags.length, 2)
-      assert.ok(tags.every((t) => t.label === 'SPLIT' && t.slim))
+      assert.ok(tags.every((t) => !('label' in t) && t.slim && t.width === 13))
       const [a, b] = tags
-      if (x === 255) assert.ok(a.left + a.width <= b.left || Math.abs(a.top - b.top) >= 19)
-      else assert.ok(Math.abs(a.top - b.top) >= 19)
+      assert.ok(a.left + a.width <= b.left || Math.abs(a.top - b.top) >= 19)
       for (const t of tags) assert.ok(Math.abs(t.left + (t.width >> 1) - x) <= 16)
       const c = surface()
       drawTags(c, g, tags)

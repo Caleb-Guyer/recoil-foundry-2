@@ -1,4 +1,5 @@
 import { rect as r, line as l, disk, ring, mint, cream, gold, red, dark, clamp, R } from './ink.js'
+import { kickCorners } from './combat-ui.js'
 import { mineArt, tideArt, novaArt, chordArt, plungeArt, diveY } from './reprisals.js'
 const { abs, min, max, sin, cos, PI, round } = Math
 const steel = '#7768a1',
@@ -148,7 +149,7 @@ export function quarry(c, g, s, e) {
 
 // The foam is attached to the waterline, not the camera. Bubbles trace
 // each jet up from its nozzle and the wheel is tethered to the bell.
-export function ocean(c, g, s, e) {
+export function ocean(c, g, s, e, ready) {
   const v = s.tide,
     y = R(v.water),
     t = s.age
@@ -236,6 +237,7 @@ export function ocean(c, g, s, e) {
     }
     disk(c, x, h, 9, dark)
     gem(c, x, h, col)
+    if (ready) kickCorners(c, x, h, 19 + R(1.5 * sin(t * 8)))
   }
   for (const p of g.players)
     if (p.hp && v.air[p.id] > 0.02) {
@@ -273,6 +275,52 @@ function wasp(c, x, y, t, friendly) {
       l(c, x + d * 3, y + 8, x + d * 6, y + 17, mint, 2)
     }
   } else for (const d of [-1, 1]) r(c, x + d * 4 - 1, y - 4, 3, 5, red)
+}
+function honeyCell(c, n, age, hatch) {
+  const { x, y } = n
+  const left = 1 - clamp(age / hatch, 0, 1)
+  const urgent = left < 0.3
+  const rim = n.flash ? cream : n.ready ? gold : amber
+  for (let j = -19; j <= 19; j++) {
+    const w = 16 - max(0, abs(j) - 9)
+    r(c, x - w - 2, y + j, 2 * w + 5, 1, dark)
+    if (abs(j) < 18)
+      r(c, x - w, y + j, 2 * w + 1, 1, n.flash || abs(j) > 15 ? rim : amber)
+  }
+  for (let j = -12; j <= 12; j += 6) {
+    const w = 15 - max(0, abs(j) - 6)
+    r(c, x - w, y + j, w * 2, 4, rust)
+    r(c, x - w, y + j - 2, w * 2, 2, rim)
+    if (n.ready) r(c, x - w + 2, y + j - 2, 5, 2, cream)
+  }
+  // Broken wax records damage. The strip below measures time to hatch.
+  if (n.hp * 3 <= n.max * 2) {
+    l(c, x + 12, y - 14, x + 8, y - 10, dark, 2)
+    l(c, x + 8, y - 10, x + 11, y - 7, dark, 2)
+    l(c, x + 11, y - 7, x + 6, y - 2, dark, 2)
+  }
+  if (n.hp * 3 <= n.max) {
+    l(c, x - 10, y + 16, x - 6, y + 12, dark, 2)
+    l(c, x - 6, y + 12, x - 10, y + 8, dark, 2)
+    l(c, x - 10, y + 8, x - 5, y + 3, dark, 2)
+  }
+  r(c, x - 15, y + 21, 30, 5, dark)
+  r(c, x - 13, y + 22, max(1, R(26 * left)), 3, urgent ? red : gold)
+  if (!n.ready) {
+    r(c, x - 7, y - 2, 15, 3, dark)
+    return
+  }
+  // The eyes open on the first hittable frame. A single blink turns
+  // them into the red eyes of the wasp just before it emerges.
+  disk(c, x, y - 1, 8, dark)
+  const blink = urgent && left > 0.27
+  for (const d of [-1, 1]) {
+    r(c, x + d * 4 - 1, y - (blink ? 2 : 4), 3, blink ? 1 : 5, urgent ? red : cream)
+    if (age < 0.84) {
+      const dx = R(9 + 10 * (0.84 - age))
+      for (let j = -3; j <= 3; j++) r(c, x + d * (dx + abs(j)) - 1, y + j - 1, 3, 1, cream)
+    }
+  }
 }
 export function colony(c, g, s, e) {
   const h = s.hive,
@@ -349,32 +397,15 @@ export function colony(c, g, s, e) {
       if (t < h.at + n.delay + 0.86) ray(c, n.aim, n.aim.angle, 418, red)
       wasp(c, x, y, t, false)
       continue
-    } else {
-      if (n.swing) {
-        l(c, n.anchor, 30, x, y, dark, 3)
-        l(c, n.anchor, 30, x, y, amber, 1)
-      } else {
-        r(c, x - 1, 30, 3, max(0, y - 36), dark)
-        r(c, x, 30, 1, max(0, y - 36), amber)
-      }
-      for (let j = -19; j <= 19; j++) {
-        const w = 16 - max(0, abs(j) - 9)
-        r(c, x - w - 2, y + j, 2 * w + 5, 1, dark)
-        if (abs(j) < 18)
-          r(c, x - w, y + j, 2 * w + 1, 1, n.flash ? cream : abs(j) > 15 ? gold : amber)
-      }
-      for (let j = -12; j <= 12; j += 6) {
-        const w = 15 - max(0, abs(j) - 6)
-        r(c, x - w, y + j, w * 2, 4, rust)
-        r(c, x - w, y + j - 2, w * 2, 2, gold)
-        r(c, x - w + 2, y + j - 2, 5, 2, cream)
-      }
-      const left = 1 - clamp((t - n.delay) / h.at, 0, 1)
-      r(c, x - 15, y + 21, 30, 5, dark)
-      r(c, x - 13, y + 22, 26 * left, 3, left < 0.3 ? red : gold)
     }
-    disk(c, x, y - 1, 8, dark)
-    for (const d of [-1, 1]) r(c, x + d * 4 - 1, y - 4, 3, 5, cream)
+    if (n.swing) {
+      l(c, n.anchor, 30, x, y, dark, 3)
+      l(c, n.anchor, 30, x, y, amber, 1)
+    } else {
+      r(c, x - 1, 30, 3, max(0, y - 36), dark)
+      r(c, x, 30, 1, max(0, y - 36), amber)
+    }
+    honeyCell(c, n, t - n.delay, h.at)
   }
 }
 

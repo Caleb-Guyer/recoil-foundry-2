@@ -39,7 +39,8 @@ globalThis.localStorage = {
 
 // Sample visible positions and HUD calls from game state every 14-23 frames.
 // Always use stock auto aim and a fixed card position for each career.
-// Follow the visible objective or run right. Jump periodically in arenas.
+// Follow the visible objective or run right. Boss reactions use the
+// simulation's current attack state, so they assume a successful read.
 // No advance knowledge of spawns, aim vectors, counters or safe coordinates.
 function tryKeys(g, p, f, state) {
   if (!p.hp) return blank()

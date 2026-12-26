@@ -62,7 +62,7 @@ test('A single pixel of drift cannot swap stacked helmets or badges back and for
     [3, 0],
   ]) {
     players[1].x = players[0].x + dx
-    const tags = pilotTags(g, null, null, 0, 10)
+    const tags = pilotTags(g, 0, 10)
     assert.ok(tags[first].left + tags[first].width <= tags[1 - first].left)
     assert.ok(shoulderRoom(g, players[first]) < 0)
     assert.ok(shoulderRoom(g, players[1 - first]) > 0)

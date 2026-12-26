@@ -145,6 +145,10 @@ export function drawBrakeGrip(c, x, y, t) {
   for (const k of [-8, 8]) {
     rect(c, x + k - 1, 19, 3, y - 21, dark)
     for (let yy = 19; yy < y; yy += 6) rect(c, x + k, yy, 1, 4, gold)
+    // Both chains feed into the grip. Use the same motion on approach.
+    const glint = 19 + ((t * 1.3) % 1) * (y - 26)
+    rect(c, x + k - 1, glint, 3, 4, mint)
+    rect(c, x + k, glint, 1, 3, cream)
   }
   ring(c, x, y, 15 + Math.round(2 * Math.sin(t * 8)), mint)
   rect(c, x - 13, y - 5, 27, 10, dark)

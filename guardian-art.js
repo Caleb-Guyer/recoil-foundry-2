@@ -1,5 +1,6 @@
 import { slideProgress } from './guardian-habits.js'
 import { canRing, threadEdge } from './guardian-specials.js'
+import { direction, opening as assignedOpening } from './guardian-steps.js'
 import { insertCut } from './scanline.js'
 // Secret siding machinery. Each figure articulates around its own hit centre.
 import { rect as r, line as l, disk, ring, R, clamp, dark, gold, cream, red, mint } from './ink.js'
@@ -963,7 +964,7 @@ function terminal(c, s, id, tone, boss, h) {
   }
 }
 
-function opening(c, s, id, h, boss) {
+function opening(c, s, id, h, boss, occupied) {
   const col = id === null ? cream : id ? gold : mint
   const a = center(s, s.top),
     b = center(s, s.bottom)
@@ -986,6 +987,15 @@ function opening(c, s, id, h, boss) {
     r(c, center(s, y) - s.half, y - 1, s.half * 2, 3, col)
     if (h.live) r(c, center(s, y) - s.half, y, s.half * 2, 1, white)
   }
+  // Light the existing bracket tips. A dark notch keeps the change
+  // visible even on the cream rails of a shared opening.
+  if (occupied)
+    for (const y of [s.top, s.bottom])
+      for (const k of sides) {
+        const x = center(s, y) + (s.half - 10) * k
+        r(c, x + k * 4, y - 1, 1, 3, dark)
+        r(c, x - 3, y - 1, 7, 3, white)
+      }
   terminal(c, s, id, col, boss, h)
 }
 function boltWarning(c, h, s) {
@@ -1048,7 +1058,8 @@ function phraseField(c, g, h) {
   for (const s of slots) {
     // A revived partner can use the single opening that was shown before the rescue.
     const id = alive.length === 1 ? alive[0].id : h.phrase.shared ? null : s.pilot
-    opening(c, s, id, h, boss)
+    const occupied = alive.some((p) => assignedOpening(g, p) === s && direction(s, p) === 'CLEAR')
+    opening(c, s, id, h, boss, occupied)
   }
 }
 function silk(c, q, h, t) {
