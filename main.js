@@ -307,6 +307,7 @@ function paint() {
   return queued ? 'queued' : true
 }
 function frame(now, alternate) {
+  display?.refresh(now)
   // Scale elapsed time only. All movement and hit tests still run in
   // fixed simulation steps. Taps stay queued until the next such step.
   const speed = playSpeed(a)

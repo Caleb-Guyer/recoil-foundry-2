@@ -5,7 +5,7 @@ import { sceneLayers, makeWindow, discard } from './world.js'
 self.onmessage = ({ data }) => {
   build(data).catch(() => self.postMessage({ failed: true }))
 }
-async function build({ scene, full, previews, battle }) {
+async function build({ scene, full, previews, battle, reuse }) {
   const art = []
   const crops = {}
   let copies = full && battle && self.createImageBitmap ? [] : undefined
@@ -30,6 +30,9 @@ async function build({ scene, full, previews, battle }) {
         crops[id] = makeWindow(scene, id, art).transferToImageBitmap()
       }
     const layers = full ? art : []
+    // Once the crops are complete the original art can go straight to
+    // battle. Don't clone or discard the transferred bitmaps.
+    if (!full && reuse) copies = art
     const transfers = [...layers.filter(Boolean), ...Object.values(crops)]
     if (copies) transfers.push(...copies.filter(Boolean))
     self.postMessage({ scene, crops, layers, copies }, transfers)
@@ -39,5 +42,5 @@ async function build({ scene, full, previews, battle }) {
     discard(Object.values(crops))
     throw error
   }
-  if (!full) discard(art)
+  if (!full && !reuse) discard(art)
 }

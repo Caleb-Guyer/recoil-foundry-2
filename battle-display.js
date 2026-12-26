@@ -22,11 +22,33 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
   const snapshot = drawSnapshot()
   const pending = []
   let waiting, blockedAt
+  // At 240 Hz a 3–5 ms draw straddles the first refresh after submission.
+  // Present on a consistent beat near the middle of the simulation tick.
+  // Use only existing animation callbacks. Never hold back a late reply,
+  // pointer tracking, or a frame on an ordinary refresh rate.
+  let lastRefresh = -Infinity,
+    fast = 0,
+    due = -Infinity,
+    held
+  function refresh(now) {
+    const span = now - lastRefresh
+    fast = span > 0 && span < 5.1 ? fast + 1 : 0
+    lastRefresh = now
+    if (held && now >= due) flush()
+  }
+  function flush(discard = false) {
+    const frame = held
+    held = undefined
+    if (discard) frame.data.bitmap.close()
+    else present(frame.data, frame.callback)
+  }
   const copying = new Map()
+  const supplied = new Set()
   let crew,
     team = 0
   function stop(e) {
     e?.preventDefault?.()
+    if (held) flush(true)
     worker?.terminate()
     worker = null
     ready = false
@@ -56,12 +78,26 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
     if (data.need != null) {
       // The page and the worker visit different scenes in the menus.
       // Refill a worker miss while the route is still being previewed.
+      supplied.delete(data.need)
       const layers = touchScene(data.need)
       if (layers) share(data.need, layers)
       return
     }
     const presented = pending.shift()
     blockedAt = undefined
+    if (lastRefresh < due && !waiting && !pending.length && data.epoch === epoch) {
+      held = { data, callback: presented }
+      return
+    }
+    present(data, presented)
+    if (waiting) {
+      const next = waiting
+      waiting = undefined
+      if (worker && a.screen === 'play' && current === a.g && level === current.level)
+        draw(next.onPresent)
+    }
+  }
+  function present(data, presented) {
     try {
       if (
         worker &&
@@ -81,14 +117,9 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
     } finally {
       data.bitmap.close()
     }
-    if (waiting) {
-      const next = waiting
-      waiting = undefined
-      if (worker && a.screen === 'play' && current === a.g && level === current.level)
-        draw(next.onPresent)
-    }
   }
   function reset() {
+    if (held) flush(true)
     waiting = blockedAt = undefined
     epoch++
     current = level = undefined
@@ -108,6 +139,7 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
     }
   }
   function draw(onPresent) {
+    if (held) flush()
     if (!ready) return false
     if (current !== a.g || level !== a.g.level || arrival !== a.arrival) {
       waiting = undefined
@@ -150,6 +182,7 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
         team,
         load: density(a.g, a.opts.contrast),
       })
+      due = fast >= 6 && !a.mouse?.active && !pending.length ? lastRefresh + 6.25 : -Infinity
       pending.push(onPresent)
       a.bounds = []
       return true
@@ -159,7 +192,7 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
     }
   }
   async function share(scene, layers, prepared) {
-    if (!worker) {
+    if (!worker || supplied.has(scene)) {
       if (prepared) discard(prepared)
       return
     }
@@ -179,6 +212,7 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
           if (!worker || copying.get(scene) !== copies) return discard(copies)
         }
       worker.postMessage({ scene, layers: copies }, copies.filter(Boolean))
+      supplied.add(scene)
     } catch {
       // A scene evicted while copying can still be built by the worker.
       discard(copies)
@@ -186,6 +220,7 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
       if (copying.get(scene) === copies) copying.delete(scene)
     }
   }
-  share.canTransfer = () => !!worker
-  return { draw, reset, share, preview }
+  share.canTransfer = (scene) => !!worker && !supplied.has(scene)
+  share.has = (scene) => ready && supplied.has(scene)
+  return { draw, reset, share, preview, refresh }
 }

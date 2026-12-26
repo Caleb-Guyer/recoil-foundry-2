@@ -53,7 +53,7 @@ function harness() {
 }
 
 test('Region worker sends complete, independent battle layers without copying on the page', async (t) => {
-  const { battle, region, host, plan } = harness()
+  const { battle, region, host, plan, display } = harness()
   const old = { self: globalThis.self, OffscreenCanvas: globalThis.OffscreenCanvas }
   t.after(() => {
     for (const [key, value] of Object.entries(old)) {
@@ -109,6 +109,26 @@ test('Region worker sends complete, independent battle layers without copying on
   const preview = await run({ ...request, full: false })
   assert.equal(preview.transfers.length, 3)
   assert.equal(attempts, 2)
+  // A background preview job can hand off its originals with no clones
+  // and no full panorama added to the page's six-region cache.
+  const leftover = await run({ scene: 0, full: false, previews: true, reuse: true })
+  assert.equal(attempts, 2)
+  assert.deepEqual(leftover.result.layers, [])
+  const art = leftover.result.copies
+  assert.equal(art.length, 5)
+  assert.ok(art.filter(Boolean).every((b) => !b.closed && leftover.transfers.includes(b)))
+  region.onmessage({ data: leftover.result })
+  assert.equal(touchScene(0), undefined)
+  assert.equal(battle.sent.at(-1).data.layers, art)
+  battle.onmessage({ data: { ready: true } })
+  assert.equal(display.share.has(0), true)
+  const count = region.sent.length
+  plan({ screen: 'play', g: { scene: 0, practice: true, mode: 'play' } })
+  assert.equal(region.sent.length, count, 'battle already owns this panorama')
+  const duplicate = bitmap()
+  await display.share(0, [], [duplicate])
+  assert.equal(duplicate.closed, 1)
+  assert.equal(clones, 0)
 })
 
 test('A prepared scene supersedes a slow refill and releases copies if the worker stops', async () => {

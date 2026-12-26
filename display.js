@@ -3,7 +3,9 @@
 export function frameSeconds(last, now) {
   if (!last) return 1 / 60 + 0.001
   const elapsed = now - last
-  return elapsed > 100 ? 1 / 60 : Math.max(0, elapsed / 1000)
+  // More than four missed ticks is a stall. A 90 ms break in Chrome's
+  // display clock would otherwise jump straight through a five-step burst.
+  return elapsed > 4000 / 60 ? 1 / 60 : Math.max(0, elapsed / 1000)
 }
 
 // An integral-microsecond refresh period (16,666 or 16,667 us) gradually
@@ -70,12 +72,18 @@ export function runFrames(surface, frame, host = globalThis, onGap, asyncCanvas 
   // consumes two pictures in one refresh, then leaves an empty refresh
   // when play resumes. Give both the same window between updates.
   const channel = asyncCanvas && host.MessageChannel ? new host.MessageChannel() : null
-  let queued
+  // A busy browser can deliver every message one refresh late. Keep
+  // one outstanding task and update its timestamp in place, otherwise
+  // every message can be discarded as stale. Hide invalidates the token.
+  let queued,
+    queuedAt,
+    latest,
+    token = 0
   if (channel)
     channel.port1.onmessage = ({ data }) => {
       if (data !== queued) return
       queued = undefined
-      present(data, false)
+      present(latest, false)
     }
 
   function arm(ms) {
@@ -138,8 +146,17 @@ export function runFrames(surface, frame, host = globalThis, onGap, asyncCanvas 
     if (observing || recovery) disarm()
     recovery = false
     if (channel) {
-      queued = now
-      channel.port2.postMessage(now)
+      latest = now
+      if (queued === undefined) {
+        queuedAt = now
+        queued = ++token
+        channel.port2.postMessage(queued)
+      } else if (now - queuedAt >= 24) {
+        // The browser can keep rendering while its message queue is
+        // stalled. Use those real refreshes until the task gets a turn.
+        // Its eventual timestamp is deduplicated by present().
+        present(now, true)
+      }
     } else present(now, false)
     schedule()
   }

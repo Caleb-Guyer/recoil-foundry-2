@@ -1,4 +1,4 @@
-import { rect as r, line as l, disk, canvas, R, random } from './ink.js'
+import { rect as r, line as l, disk, canvas, R, random, workerInk } from './ink.js'
 import { landLayers, drawLand, orb } from './lands.js'
 import { horizon } from './horizon.js'
 import { localLines } from './local-lines.js'
@@ -734,9 +734,10 @@ export function* sceneLayers(s) {
 }
 export const buildScene = (s) => Array.from(sceneLayers(s))
 
-// Allow room for the current region, three tickets and two other stops.
-// The warm-up worker transfers complete layers, never partial backgrounds.
-const maxRegions = 6
+// The page needs the current region, three tickets and two other stops.
+// Battle can also keep the finished layers left over from making preview
+// crops. Bound this by the number of unique landscapes, even after loops.
+const maxRegions = workerInk ? 14 : 6
 export function discard(layers) {
   for (const layer of layers) {
     if (layer?.close) layer.close()

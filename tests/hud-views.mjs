@@ -5,6 +5,7 @@ import { fresh } from '../catalog.js'
 import { text, cream, mint } from '../ink.js'
 import { start, stage } from '../run.js'
 import { damage } from '../sim.js'
+import { motion } from '../areas.js'
 import { fieldOffset } from '../combat-ui.js'
 import { pilotTags } from '../pilot-hud.js'
 import { playfield } from '../view.js'
@@ -16,13 +17,17 @@ const c = createCanvas(512, 288).getContext('2d')
 // Match every lit pixel of the caption, without assuming a fixed placement.
 function caption(word) {
   const dots = []
-  text({ fillRect: (x, y) => dots.push([x, y]) }, word, 0, 0)
+  text({
+    fillRect(x, y, w, h) {
+      for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) dots.push([x + i, y + j])
+    },
+  }, word, 0, 0)
   const width = word.length * 6 - 1
-  return (color, top, bottom) => {
+  return (color, top, bottom, left = 0, right = 512) => {
     const data = c.getImageData(0, top, 512, bottom - top).data
     const rgb = parseInt(color.slice(1), 16)
     for (let y = 0; y <= bottom - top - 7; y++)
-      for (let x = 0; x <= 512 - width; x++) {
+      for (let x = left; x <= right - width; x++) {
         if (
           dots.every(([dx, dy]) => {
             const j = ((y + dy) * 512 + x + dx) * 4
@@ -47,6 +52,13 @@ for (const crew of [1, 2]) {
     caption('Kick')(mint, 14, 27)
     caption('Bombs')(mint, 14, 27)
   }
+  for (const p of g.players) Object.assign(p, { shots: 1, jumps: 1, recoilLift: true })
+  playfield(c, g)
+  for (const p of g.players) {
+    const span = 512 / crew
+    for (const word of ['Move', 'Jump', 'Fire'])
+      caption(word)(cream, 261, 288, p.id * span, (p.id + 1) * span)
+  }
   for (let i = 0; i < 3; i++) stage(g, { job: 'vault', scene: 13, mod: 'spring' })
   playfield(c, g)
   caption('Shoot the red locks')(cream, 0, 14)
@@ -54,6 +66,33 @@ for (const crew of [1, 2]) {
   playfield(c, g)
   caption('Kick the locks')(cream, 0, 14)
   caption('Danger 0')(mint, 261, 288)
+}
+// The letter can be just 34px from a high cog, on either side of it.
+// Render both together, including the highest point of a moving lift.
+for (const crew of [1, 2]) {
+  for (const [job, seed, scene, level, positions] of [
+    ['heist', 7, 8, 12, [28, 256, 474]],
+    ['airlift', 2, 3, 2, [44, 256, 489]],
+  ]) {
+    const g = start(seed, ['rivet', 'rail'].slice(0, crew), fresh(), false, false)
+    g.level = level - 1
+    stage(g, { job, scene })
+    g.foes = []
+    const parcel = g.drops.find((b) => b.kind === 'mail')
+    const key = g.drops.find((b) => b.kind === 'key' && Math.abs(b.x - parcel.x) < 40)
+    if (job === 'airlift') {
+      const lift = g.tiles.find((tile) => tile.keyX === key.x)
+      g.clock = (Math.PI * 1.5 - lift.phase) / 1.7
+      motion(g)
+    }
+    for (const x of positions) {
+      g.cam = Math.round(key.x) - x
+      g.shake = x === 256 ? 4 : 0
+      playfield(c, g)
+      get(cream, 33, 125)
+      mail(crew === 1 ? cream : mint, 33, 125)
+    }
+  }
 }
 for (const team of [false, true]) {
   const g = start(325, team ? ['rivet', 'rail'] : ['rivet'], fresh(), false, false)

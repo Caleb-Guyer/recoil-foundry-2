@@ -215,6 +215,8 @@ test('wall-clock timers alone never play combat during a full display freeze', (
     [1560, false],
   ])
   assert.equal(frameSeconds(10, 1560), 1 / 60)
+  assert.equal(frameSeconds(10, 97.5), 1 / 60)
+  assert.equal(frameSeconds(10, 60), 0.05)
   assert.equal(frameSeconds(10, 44), 0.034)
   assert.equal(frameSeconds(10, 9), 0)
 })
@@ -335,6 +337,7 @@ test('worker frames use the refresh clock and invalidate stale turns on hide and
   d.native()
   d.hidden(true)
   d.hidden(false)
+  d.native(32) // Visibility can resume on the same timeline timestamp.
   channel.shift()()
   assert.equal(d.calls.length, 1)
   d.advance(16)
@@ -358,4 +361,45 @@ test('a backlogged worker clock keeps only the newest timestamp', () => {
   }
   for (const deliver of channel) deliver()
   assert.deepEqual(d.calls, [[32, false]])
+})
+
+test('one delayed turn cannot starve all subsequent worker frames', () => {
+  for (const hz of [60, 240]) {
+    const channel = []
+    const d = display({ channel })
+    for (let i = 1; i <= 18; i++) {
+      d.advance(1000 / hz)
+      d.native()
+      d.render()
+      if (i !== 2) channel.shift()()
+      assert.equal(channel.length, i === 2 ? 1 : 0)
+    }
+    assert.equal(d.calls.length, 17)
+    assert.ok(Math.abs(d.calls.at(-1)[0] - 18000 / hz) < 1e-6)
+  }
+})
+
+test('a blocked task queue cannot freeze play while Chrome still supplies refreshes', () => {
+  for (const hz of [60, 240]) {
+    const channel = []
+    const d = display({ channel })
+    for (const delay of [143.5, 159]) {
+      const start = d.calls.length
+      for (let ms = 0; ms < delay; ms += 1000 / hz) {
+        d.advance(1000 / hz)
+        d.native()
+        d.render()
+      }
+      assert.equal(channel.length, 1)
+      const frames = d.calls.slice(start)
+      assert.ok(frames.length >= Math.floor((delay - 36) * hz / 1000))
+      assert.ok(frames.every(([, recovering]) => recovering))
+      channel.shift()()
+      assert.equal(d.calls.length, start + frames.length, 'no duplicate on recovery')
+      d.advance(1000 / hz)
+      d.native()
+      channel.shift()()
+      assert.equal(d.calls.at(-1)[1], false)
+    }
+  }
 })

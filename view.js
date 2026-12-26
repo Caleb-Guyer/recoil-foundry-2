@@ -174,8 +174,15 @@ function drop(c, b, t, frame) {
       l(c, cx - 9, cy - 5, cx, cy + 1, red, 2)
       l(c, cx, cy + 1, cx + 8, cy - 5, red, 2)
     }
-    const ty = Math.max(top + 17, b.y + 10)
-    caption(c, 'AIR MAIL', clamp(cx, left + 26, left + 485), ty, high ? cream : mint)
+    const key = frame.key
+    const shift = key ? Math.sign(x - key.x) * Math.max(0, 42 - abs(x - key.x)) : 0
+    const tx = clamp(cx + shift, left + 26, left + 485)
+    let ty = Math.max(top + 17, b.y + 10)
+    // Keep the 47px caption clear of the diamond. At the edge of the
+    // screen they share a column, so clear the platform, too.
+    if (key && abs(tx - key.x) < 41 && key.y < ty + 26 && key.y > ty - 18)
+      ty = key.y + 36
+    caption(c, 'AIR MAIL', tx, ty, high ? cream : mint)
   } else if (b.kind === 'heart') {
     disk(c, x, y, 7, dark)
     heart(c, x - 4, y - 4, '#ff4462')
@@ -205,13 +212,22 @@ function drop(c, b, t, frame) {
       // The high platforms leave no room above the pickup for text.
       if (x >= frame.left && x < frame.left + 512 && y + 4 < frame.bottom) {
         const side = b.hoop || frame.elevator || b.y < 74
-        const offset = b.hoop ? (x < 256 ? 37 : -37) : x > frame.cam + 465 ? -28 : 28
-        const tx = side ? x + offset : x
+        let offset = b.hoop ? (x < 256 ? 37 : -37) : x > frame.cam + 465 ? -28 : 28
+        let ty = side ? y - 4 : y - 24
+        if (b === frame.key) {
+          // Point away from the letter. When the outer lane is offscreen
+          // use the unshaken camera so the label won't switch on a hit.
+          offset = 28 * Math.sign(x - frame.mail.x)
+          if (x + offset < frame.cam + 18 || x + offset > frame.cam + 493) {
+            offset = 0
+            ty = b.y + frame.lift < 74 ? b.y + 36 : y - 24
+          }
+        }
         caption(
           c,
           'GET',
-          clamp(tx, frame.left + 11, frame.left + 500),
-          Math.max(frame.top, side ? y - 4 : y - 24),
+          clamp(side ? x + offset : x, frame.left + 11, frame.left + 500),
+          Math.max(frame.top, ty),
         )
       }
     } else cog(c, x, y, gold, b.kind !== 'coin')
@@ -788,6 +804,15 @@ export function playfield(
     bottom: 261 - sy,
     lift: R(g.lift),
     elevator: g.job === 'airlift',
+  }
+  if (frame.elevator || g.job === 'heist') {
+    const mail = g.drops.find((d) => d.kind === 'mail')
+    if (mail && mail.x >= frame.left && mail.x < frame.left + 512) {
+      frame.mail = mail
+      frame.key = g.drops.find(
+        (d) => d.kind === 'key' && (frame.elevator || d.y < 74) && abs(d.x - mail.x) < 65,
+      )
+    }
   }
   if (g.approach) drawFinalApproach(c, g, t, calm)
   for (let b of g.drops) if (b.x > cam - 14 && b.x < cam + 530) drop(c, b, t, frame)

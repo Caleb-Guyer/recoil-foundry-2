@@ -259,6 +259,10 @@ export function text(c, s, x, y, col = cream, size = 1, align = 'left', thick = 
   y = R(y)
   c.fillStyle = col
   if (!thick && Number.isInteger(size)) {
+    // Some GPU backends drop individual one-pixel strokes when touching
+    // rectangles share a Path2D. Use the exact integer bars in battle,
+    // without creating another canvas for the worker to read back.
+    if (workerInk) return letters(c, s, x, y, size)
     // Keep one-off numbers and scrolling strings out of the image cache.
     // Only store an opaque sign after it appears on a second paint.
     if (
@@ -270,22 +274,6 @@ export function text(c, s, x, y, col = cream, size = 1, align = 'left', thick = 
       c.globalAlpha === 1 &&
       canStamp(c)
     ) {
-      if (workerInk && typeof Path2D === 'function') {
-        // Reuse the same pixel outlines when a meter changes color.
-        const key = size + s
-        let path = signs.get(key)
-        if (!path) {
-          path = new Path2D()
-          letters({ fillRect: (x, y, w, h) => path.rect(x, y, w, h) }, s, 0, 0, size)
-          if (signs.size >= 192) signs.delete(signs.keys().next().value)
-          signs.set(key, path)
-        }
-        c.save()
-        c.translate(x, y)
-        c.fill(path)
-        c.restore()
-        return
-      }
       const key = col + size + s
       let img = signs.get(key)
       if (!img && seen.has(key)) {

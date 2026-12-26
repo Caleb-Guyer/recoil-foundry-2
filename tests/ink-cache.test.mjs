@@ -110,3 +110,51 @@ test('Signs keep right alignment, color and scale on a cache hit and bypass it w
       assert.deepEqual(direct.pixels, faded.pixels)
     }
   }))
+
+test('battle text keeps every pixel of the small control and pickup labels', async () => {
+  const scope = globalThis.WorkerGlobalScope
+  const path = globalThis.Path2D
+  try {
+    globalThis.WorkerGlobalScope = class {}
+    globalThis.Path2D = class {
+      constructor() {
+        assert.fail('Touching one-pixel bars can lose strokes in a compound path')
+      }
+    }
+    const worker = await import('../ink.js?battle')
+    assert.ok(worker.workerInk)
+    withImages(() => {
+      const labels = [
+        'GET',
+        'MOVE',
+        'JUMP',
+        'FIRE',
+        'KICK',
+        'SHIELD',
+        'AIR MAIL',
+        'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+        "0123456789 .:/!?-+'> <%,[]*=#()",
+      ]
+      for (const s of labels)
+        for (const size of [1, 2])
+          for (const align of ['left', 'center', 'right']) {
+            const x = { left: 1.2, center: 205.5, right: 409.9 }[align]
+            const actual = new Surface(412, 20)
+            const expected = new Surface(412, 20)
+            expected.globalAlpha = 0.5 // Uncached reference
+            text(expected, s, x, 2.6, ink, size, align)
+            worker.text(actual, s, x, 2.6, ink, size, align)
+            assert.deepEqual(actual.pixels, expected.pixels)
+            assert.equal(actual.draws, 0)
+          }
+      const prompt = new Surface(17, 7)
+      worker.text(prompt, 'GET', 0, 0, ink)
+      for (let y = 1; y <= 5; y++) assert.ok(prompt.pixels.has(y * 17), 'G left edge')
+    })
+  } finally {
+    if (scope === undefined) delete globalThis.WorkerGlobalScope
+    else globalThis.WorkerGlobalScope = scope
+    if (path === undefined) delete globalThis.Path2D
+    else globalThis.Path2D = path
+  }
+})

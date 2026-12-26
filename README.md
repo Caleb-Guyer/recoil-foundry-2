@@ -4,7 +4,7 @@
 
 A solo and local co-op action roguelite aboard a runaway train. Fire down to launch yourself, kick wrecks through a crowd, and stack weapons, mutations and freight as you pick your route.
 
-**Desktop playtest v0.56.0** · Work in progress
+**Desktop playtest v0.57.0** · Work in progress
 
 ## First ride
 
@@ -29,6 +29,8 @@ Progress saves in the browser on this site. Local files and other devices use se
 ## Build and test
 
 Use Node.js 24.4 or newer. Run `npm install`, then `npm run build` to create the standalone **Recoil Foundry 2.html**. Run `npm test` for the automated tests. The [guide](GUIDE.md) includes controls, progression, balancing tools and performance checks.
+
+Run `npm run test:hud` to compare the battle renderer's small text against the pixel font in headless Chrome. Set `CHROME` to use another Chromium executable.
 
 ## Publish an update
 

@@ -213,7 +213,9 @@ The portable test computes each level's timing percentiles with numeric typed ar
 
 The game sends combat snapshots to a dedicated drawing worker when the browser supports it. It keeps the simulation, input, audio and menus on the page. A blocked or unavailable worker uses the same drawing code directly on the page. Snapshots store projectile positions in double precision and keep the original paint, age and owner. Route planning supplies missing background layers to both renderers.
 
-The game warms up both combat renderers and all train liveries before the first trip. It reuses sheets for platforms and enemy rounds. The worker draws small HUD symbols directly and reuses pixel outlines for lettering. When the current region is ready, the next route forecast waits 600 ms so its transfers stay clear of the opening frames.
+The game warms up both combat renderers and all train liveries before the first trip. It reuses sheets for platforms and enemy rounds. The worker draws each letter with integer rectangles to keep thin strokes intact. When the current region is ready, the next route forecast waits 600 ms so its transfers stay clear of the opening frames.
+
+The game keeps one pending frame request and updates its timestamp if a newer refresh arrives. If the browser keeps refreshing but delays that request for 24 ms, the game uses the refresh callbacks directly until the request arrives. On very fast displays such as 240 Hz, early battle pictures wait for a consistent refresh near the middle of the tick. Late frames and mouse aiming bypass this wait.
 
 The page allows up to two combat pictures in flight. If both are late, the next reply sends the newest available pose. Intermediate requests can be superseded, so check completed canvas draws and display intervals when testing. If neither reply arrives within 34 ms of a full queue, the page draws directly until the worker responds. Menu and level changes invalidate old pictures. This never changes the simulation step or effects budget.
 
@@ -308,7 +310,7 @@ This passive verification runs the same recording and control with muted audio o
 
 Normal play uses the display's animation callbacks with full graphics. If one goes missing while the page is visible, the game requests a fresh observation of the canvas. The browser can deliver that observation during its rendering update. It does not change the canvas size, resolution, or art. A timer checks whether a callback is late and never advances combat on its own.
 
-If the browser completely stops rendering, there is no way for a page to display new frames. After a gap over 100 ms, the game accounts for a single tick of elapsed time when rendering resumes. This protects the crew from a burst of unseen movement, shots or damage. Ordinary short-frame catch-up, aim, recoil and the 60 Hz simulation are unchanged. Switching away pauses combat and clears live input.
+If the browser completely stops rendering, there is no way for a page to display new frames. After a gap longer than four ticks (about 67 ms), the game accounts for a single tick of elapsed time when rendering resumes. This protects the crew from a burst of unseen movement, shots or damage. Ordinary short-frame catch-up, aim, recoil and the 60 Hz simulation are unchanged. Switching away pauses combat and clears live input.
 
 ### Test callback recovery
 
@@ -331,7 +333,7 @@ With `TRACE_OUT`, Chrome writes display feedback and the timing marks `rf-hold` 
 
 The title screen gives the browser time to prepare sounds, weapon previews and the first combat sprites. During play, the game forecasts the next three landscapes using a private copy of the route state. A background worker paints them while the fight is still going. Redraws, secret destinations and actual choices take priority. All workers are embedded in the portable file. If workers are unavailable, the normal renderer and synthesizer still work.
 
-Only six full panoramas stay in the cache. Small, separate cutouts keep tickets, event cards and mutation screens ready even after a region leaves the cache. Gun trails now reuse the exact integer offsets of earlier shots. Glyphs use fewer rectangles and the Star Reader reuses its clock face. Combat still advances in fixed 60 Hz steps. Damage, motion, saves, enemy patterns, projectile limits and effects are unchanged.
+The page holds up to six full panoramas. Small, separate cutouts keep tickets, event cards and mutation screens ready. After cutting out the previews, the scenery worker can hand the original layers to the battle worker. It keeps at most one panorama per region across loops. That avoids drawing a landscape from scratch on the first frame of a surprise destination. The 14 sets of layers contain about 47 MiB of uncompressed pixels in total. Actual memory usage depends on the browser.
 
 ### Check a whole Main Line run
 

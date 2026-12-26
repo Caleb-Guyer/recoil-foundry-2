@@ -111,6 +111,47 @@ test('A queued frame captures the reticle and pilots. Only a completed draw coun
   assert.deepEqual(closed, [0])
   assert.equal(completed, 1)
 })
+test('fast displays pace early bitmaps without deferring pointer input or late frames', () => {
+  for (const hz of [60, 120, 144, 240, 360]) {
+    const { display, a, worker, drawn, closed } = harness()
+    worker.ready()
+    a.mouse.active = false
+    const period = 1000 / hz
+    for (let i = 0; i <= 8; i++) display.refresh(period * i)
+    display.draw()
+    worker.send(0)
+    display.refresh(period * 9)
+    assert.equal(drawn.length, hz >= 240 ? 0 : 1)
+    for (let i = 10; i <= 12; i++) display.refresh(period * i)
+    assert.equal(drawn.length, 1)
+    display.draw()
+    for (let i = 13; i <= 16; i++) display.refresh(period * i)
+    worker.send(1)
+    assert.equal(drawn.length, 2)
+    a.mouse.active = true
+    display.draw()
+    worker.send(2)
+    assert.equal(drawn.length, 3)
+    assert.deepEqual(closed, [0, 1, 2])
+  }
+})
+test('a paced bitmap never crosses a reset, worker error or pause', () => {
+  for (const event of ['reset', 'error', 'pause']) {
+    const { display, a, worker, drawn, closed } = harness()
+    worker.ready()
+    a.mouse.active = false
+    for (let i = 0; i <= 8; i++) display.refresh(4 * i)
+    display.draw()
+    worker.send(0)
+    assert.deepEqual(closed, [])
+    if (event === 'reset') display.reset()
+    if (event === 'error') worker.onerror()
+    if (event === 'pause') a.screen = 'pause'
+    display.refresh(40)
+    assert.deepEqual(closed, [0])
+    assert.deepEqual(drawn, [])
+  }
+})
 test('The departure overlay follows the visible frame and skips stale worker replies', () => {
   const order = []
   const { display, worker, drawn } = harness(() => order.push(['overlay', drawn.length]))

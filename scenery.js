@@ -79,7 +79,7 @@ export function sceneryPlanner(host = globalThis, share) {
       if (!full && !previews) continue
       active = true
       const request = { scene, full, previews }
-      if (full && share?.canTransfer?.()) request.battle = true
+      if (full && share?.canTransfer?.(scene)) request.battle = true
       worker.postMessage(request)
       return
     }
@@ -88,7 +88,9 @@ export function sceneryPlanner(host = globalThis, share) {
     const scene = ids.find((s) => !hasPreviews(s))
     if (scene != null) {
       active = true
-      worker.postMessage({ scene, full: false, previews: true })
+      const request = { scene, full: false, previews: true }
+      if (share?.canTransfer?.(scene)) request.reuse = true
+      worker.postMessage(request)
     }
   }
   if (host.Worker && host.OffscreenCanvas?.prototype.transferToImageBitmap) {
@@ -110,7 +112,7 @@ export function sceneryPlanner(host = globalThis, share) {
             // A synchronous draw may have filled the cache while we waited.
             // storeScene closes duplicate layers, so use the surviving owner.
             share?.(scene, touchScene(scene), copies)
-          }
+          } else if (copies) share(scene, layers, copies)
           if (Object.keys(crops).length) {
             if (!hasPreviews(scene)) addPreviews(scene, crops)
             else discard(Object.values(crops))
@@ -162,15 +164,19 @@ export function sceneryPlanner(host = globalThis, share) {
       return
     }
     cancelWait()
+    const playing = a.screen === 'play' && g?.mode === 'play'
+    const inBattle = playing && share?.has?.(current)
     function plan() {
       forecast = undefined
       const wanted = wantedScenes(a, g)
-      queue = [...new Set(wanted)].filter((s) => Number.isInteger(s) && scenes[s])
+      queue = [...new Set(wanted)].filter(
+        (s) => Number.isInteger(s) && scenes[s] && !(inBattle && s === current),
+      )
       next()
     }
     // Don't start several panorama transfers on the first playable frame.
     // A route change cancels the forecast. Missing art is always urgent.
-    if (a.screen === 'play' && g?.mode === 'play' && touchScene(current)) {
+    if (playing && (touchScene(current) || inBattle)) {
       share?.(current)
       forecast = host.setTimeout(plan, 600)
     } else plan()
