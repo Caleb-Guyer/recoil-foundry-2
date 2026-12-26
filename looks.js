@@ -25,12 +25,28 @@ export const marks = ['Stripes', 'Bolt', 'Star', 'Skull', 'Heart', 'Wings']
 export const skies = [
   'Sundown', 'Moonrise', 'Aurora', 'High noon',
   'Sky Loom', 'Bell forge', 'Star Mint', 'Downpour', 'Eclipse',
+  'Starfall', 'Dragonfall', 'High choir', 'Fox Shrine',
 ]
+// All four pieces use the helmet's single unlock. Store a separate dial for
+// each slot. Zero follows the outfit, including on pre-mixer wardrobes.
+export const sets = [
+  { hat: 13, sky: 9 }, { hat: 14, sky: 10 }, { hat: 15, sky: 11 }, { hat: 16, sky: 12 },
+]
+export const finishes = ['Match suit', 'Original', ...sets.map(v => hats[v.hat])]
+export const channels = { 'Gun skin': 'weapon', 'Muzzle': 'flash', 'Kick trail': 'trail' }
+export function finishId(raw, field) {
+  const n = raw?.[field]
+  if (!n) return raw?.hat >= 13 && raw.hat <= 16 && Number.isInteger(raw.hat) ? raw.hat : 0
+  return sets[n - 2]?.hat || 0
+}
 export const trinkets = [
   'None', 'Red wing', 'Buzz saw', 'Orrery', 'Rock bit', 'Quill', 'Firebox',
   'Moth wing', 'Toll bell', 'Halo', 'Chequer',
 ]
-const fields = { hat: hats, shell: colors, visor: colors, scarf: colors, mark: marks, trinket: trinkets }
+const fields = {
+  hat: hats, shell: colors, visor: colors, scarf: colors, mark: marks, trinket: trinkets,
+  weapon: finishes, flash: finishes, trail: finishes,
+}
 const index = (i, length) => (Number.isInteger(i) && i >= 0 && i < length ? i : 0)
 const part = (raw, key) => index(raw?.[key], fields[key].length)
 
@@ -46,16 +62,17 @@ export function resolveLook(id, raw, sky = 0) {
   sky = index(sky, skies.length)
   const hat = part(raw, 'hat'), mark = part(raw, 'mark')
   const trinket = part(raw, 'trinket')
+  const weapon = finishId(raw, 'weapon')
   const shell = colors[part(raw, 'shell')].ramp
   const visor = colors[part(raw, 'visor')].ramp
   const scarf = colors[part(raw, 'scarf')].ramp
   const slot = sky * 2 + id
   const last = recent[slot]
-  if (last && last.hat === hat && last.mark === mark && last.shell === shell &&
+  if (last && last.hat === hat && last.weapon === weapon && last.mark === mark && last.shell === shell &&
       last.visor === visor && last.scarf === scarf && last.trinket === trinket) return last
-  const key = [id, ...Object.values(cleanLook(raw))].join('/')
-  const featured = !!(id || hat || mark || shell || visor || scarf || trinket)
-  return (recent[slot] = { id, key, hat, mark, shell, visor, scarf, sky, featured, trinket })
+  const key = [id, hat, part(raw, 'shell'), part(raw, 'visor'), part(raw, 'scarf'), mark, trinket, weapon].join('/')
+  const featured = !!(id || hat || mark || shell || visor || scarf || trinket || weapon)
+  return (recent[slot] = { id, key, hat, mark, shell, visor, scarf, sky, featured, trinket, weapon })
 }
 
 export function wardrobe(raw) {

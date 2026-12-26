@@ -4,7 +4,7 @@
 
 A solo and local co-op action roguelite aboard a runaway train. Fire down to launch yourself, kick wrecks through a crowd, and stack weapons, mutations and freight as you pick your route.
 
-**Desktop playtest v0.65.0** · Work in progress
+**Desktop playtest v0.66.0** · Work in progress
 
 ## First ride
 
@@ -14,9 +14,9 @@ On a fresh save, press **X** on Easy to choose your own weapon and core. You can
 
 Open **Skins** to paint three outfits for each pilot. Pick a helmet, armor, visor, scarf and shoulder patch. Choose **Title pilot** and **Scenery** to design the opening shot. Press **B** to preview it and **Enter** in the shop to save.
 
-In **Skins → Rewards**, preview twelve extra skins, ten animated accessories and five title scenes. Every boss has its own prize. Take a secret detour to earn its scenery, or try chaining six kills to unlock Jackrabbit. Both pilots share your collection.
+In **Skins → Rewards**, preview twelve extra skins, ten animated accessories and nine unlockable title scenes. Every boss has its own prize. Take a secret detour to earn its scenery, or try chaining six kills to unlock Jackrabbit. Both pilots share your collection.
 
-Start a loop or beat Overtime to earn your first animated **Mythic** set. Each one includes a moving portrait, a pilot skin, matching finishes for all eight weapons and its own muzzle flashes and kick trails. Press **X** on the Mythic tab to see each gun in action.
+Start a loop or beat Overtime to earn your first animated **Mythic** set. Each one adds a moving portrait, a new title scene, a pilot skin, finishes for all eight weapons, muzzle flashes and kick trails. Pick any outfit, open **Gun + FX** and mix the pieces you like. Press **X** to try another gun and choose **Scenery** in the shop to change the backdrop.
 
 Each of the 14 regions has its own music. Listen for the extra instruments as a fight heats up, or watch the forge hammer in the Kilns strike in time.
 

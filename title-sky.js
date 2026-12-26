@@ -1,5 +1,9 @@
 import { canvas, rect as r, random, R } from './ink.js'
-import { landscapes } from './prize-skies.js'
+import { landscapes as prizes } from './prize-skies.js'
+import { cosmicSkies } from './cosmic-skies.js'
+import { spiritSkies } from './spirit-skies.js'
+
+const landscapes = { ...prizes, ...cosmicSkies, ...spiritSkies }
 
 // The canyon and sky share a single static plate. Develop that plate once
 // per light setting so the moving locomotive, pilot and signs keep their inks.
@@ -72,10 +76,10 @@ export function backdrop(scene, sky, canyon) {
   }))
 }
 
-export function movingSky(c, sky, t) {
+export function movingSky(c, sky, t, framing = 0) {
   const art = landscapes[sky]
   if (!art) return false
-  art[1](c, t)
+  art[1](c, t, framing)
   return true
 }
 

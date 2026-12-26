@@ -4,11 +4,11 @@ import { poster } from './poster.js'
 import { coverLook } from './title.js'
 import { logo } from './logo.js'
 import { drawHero, drawWeapon, muzzlePose, pilotHelmet } from './actors.js'
-import { signatureFlash } from './signature-fx.js'
+import { signatureFlash, signatureWake } from './signature-fx.js'
 import { guns } from './catalog.js'
-import { outfit, resolveLook, colors, skies } from './looks.js'
-import { collections, rewards, previewReward } from './cosmetics.js'
-import { parts, skinRows, designName } from './fitting.js'
+import { outfit, resolveLook, colors, skies, channels, finishes, finishId } from './looks.js'
+import { collections, rewards, previewReward, canMix } from './cosmetics.js'
+import { parts, skinRows, finishRows, designName } from './fitting.js'
 
 const seats = [mint, gold]
 const weapons = Object.keys(guns)
@@ -27,7 +27,8 @@ function plate(c) {
 function header(c, a, pilot) {
   for (let i = 0; i < 3; i++)
     for (let j = 0; j < 12; j++) r(c, 18 + i * 5 - Math.floor(j / 4), 12 + j, 3, 1, seats[pilot])
-  type(c, a.screen === 'rewards' ? 'Rewards' : 'Paint shop', 39, 13, cream)
+  const title = a.screen === 'rewards' ? 'Rewards' : a.screen === 'finishes' ? 'Gun + FX' : 'Paint shop'
+  type(c, title, 39, 13, cream)
   for (let i = 0; i < 2; i++) {
     const x = 154 + i * 41, key = 'pilot' + (i + 1)
     r(c, x, 8, 38, 20, i === pilot ? seats[i] : panel)
@@ -124,15 +125,21 @@ function row(c, a, label, i, fit, look) {
   const { pilot, rack } = fit
   const y = 45 + i * 19 + (i >= 2 ? 3 : 0) + (i >= 8 ? 3 : 0)
   const hot = i === a.cursor
-  if (label === 'Rewards') {
+  if (label === 'Gun + FX' || label === 'Rewards') {
+    const mix = label === 'Gun + FX'
+    const x = mix ? 13 : 112, w = mix ? 95 : 124
     const n = a.newRewards.length
-    r(c, 13, 234, 223, 22, hot ? sun : panel)
-    r(c, 13, 234, 3, 22, hot ? cream : mint)
-    type(c, 'Rewards', 22, 240, hot ? ink : cream)
-    if (n) text(c, n + ' new', 104, 242, hot ? ink : mint)
-    text(c, fit.owned.size + '/' + rewards.length, 208, 242, hot ? ink : fog, 1, 'right')
-    for (let j = 0; j < 4; j++) r(c, 226 - j, 245 - j, 1, j * 2 + 1, hot ? ink : sun)
-    bound(a, i, 13, 234, 223, 22)
+    r(c, x, 234, w, 22, hot ? sun : panel)
+    r(c, x, 234, 3, 22, hot ? cream : mix ? sun : mint)
+    type(c, label, x + 9, 240, hot ? ink : cream)
+    if (mix) {
+      if (!canMix(fit.owned)) lock(c, x + 81, 245, hot ? ink : fog, hot ? sun : panel)
+      else for (let j = 0; j < 4; j++) r(c, x + 86 - j, 245 - j, 1, j * 2 + 1, hot ? ink : sun)
+    } else {
+      const tag = n ? n + ' new' : fit.owned.size + '/' + rewards.length
+      text(c, tag, 230, 242, hot ? ink : n ? mint : fog, 1, 'right')
+    }
+    bound(a, i, x, 234, w, 22)
     return
   }
   if (hot) {
@@ -167,34 +174,87 @@ function lock(c, x, y, ink, bg) {
 
 // Cycle every finish on the selected set, even if the player hasn't
 // unlocked that weapon yet. This never changes a loadout or a saved suit.
-function armStand(c, a, hat, gun, t) {
-  const { weapon = 0, pilot } = a.fitting
-  const age = t ? t % 1.4 : 1
+function displayGun(c, pilot, gun, t, weapon, flare, compact) {
+  // Slow the shot down on the bench. Reduced motion holds the first
+  // pose so even the muzzle can be inspected without a flashing light.
+  const age = compact ? (t ? t % 1.4 : 1) : (t % 1.2) * 0.4
   const kick = Math.round(3 * Math.max(0, 1 - age / 0.19))
-  const dual = gun === 'twin', zoom = dual ? 2 : 3
-  r(c, 14, 153, 224, 57, panel)
-  r(c, 14, 153, 224, 1, a.hoverKey === 'KeyX' ? cream : rule)
+  const dual = gun === 'twin'
+  const zoom = compact ? (dual ? 2 : 3) : (dual || gun === 'maul' || gun === 'saw' ? 3 : 4)
   c.save()
-  c.translate(dual ? 78 : 47, 182)
+  if (compact) c.translate(dual ? 78 : 47, 182)
+  else c.translate(dual ? 126 : 126 - zoom * 10, 167)
   c.scale(zoom, zoom)
   c.save()
   c.rotate(-kick * 0.034)
-  drawWeapon(c, gun, t, kick, false, hat)
+  drawWeapon(c, gun, t, kick, false, weapon)
   c.restore()
   if (age < 0.12) {
     const pose = { x: -1, y: -2, gun, fireAnim: kick / 3 }
     for (let i = 0; i < (dual ? 2 : 1); i++) {
       const { x, y, angle } = muzzlePose(pose, t, i)
-      signatureFlash(c, hat, pilot, x, y, angle, age / 0.12, dual ? 0 : 1)
+      signatureFlash(c, flare, pilot, x, y, angle, age / 0.12, compact && !dual ? 1 : 0)
     }
   }
   c.restore()
+}
+
+function armStand(c, a, hat, gun, t) {
+  const { weapon = 0, pilot } = a.fitting
+  r(c, 14, 153, 224, 57, panel)
+  r(c, 14, 153, 224, 1, a.hoverKey === 'KeyX' ? cream : rule)
+  displayGun(c, pilot, gun, t, hat, hat, true)
   text(c, 'Weapon ' + (weapon + 1) + '/' + weapons.length, 183, 169, fog, 1, 'center')
   type(c, guns[gun][0], 183, 183, cream, 'center')
   bound(a, null, 14, 153, 224, 57, 'KeyX')
 }
 
-function rewardList(c, a, fit, item, gun, t) {
+function finishBench(c, a, look, gun, t) {
+  const { pilot, rack, weapon = 0 } = a.fitting
+  const color = seats[pilot]
+  text(c, 'Slot ' + 'ABC'[rack.slots[pilot]], 146, 15, color, 1, 'right')
+  r(c, 14, 33, 224, 1, rule)
+  finishRows.forEach((label, i) => {
+    const y = 48 + i * 25, hot = i === a.cursor
+    if (hot) r(c, 14, y - 11, 224, 23, sun)
+    text(c, label, 19, y - 3, hot ? ink : fog)
+    bound(a, i, 14, y - 9, 68, 19, 'ArrowRight')
+    choice(c, a, i, y, finishes[look[channels[label]]], hot)
+  })
+  r(c, 14, 116, 224, 139, panel)
+  const hover = a.hoverKey === 'KeyX'
+  r(c, 14, 116, 224, 1, hover ? cream : rule)
+  text(c, 'Test gun ' + (weapon + 1) + '/' + weapons.length, 21, 122, hover ? cream : fog)
+  text(c, guns[gun][0], 230, 122, color, 1, 'right')
+  displayGun(c, pilot, gun, t, finishId(look, 'weapon'), finishId(look, 'flash'), false)
+  bound(a, null, 14, 116, 224, 82, 'KeyX')
+
+  // A separate strip keeps the wake visible behind the pilot rather
+  // than the gun. Both previews use the same effects as a live ride.
+  r(c, 14, 199, 224, 56, '#191932')
+  r(c, 14, 198, 224, 1, rule)
+  r(c, 14, 252, 224, 2, rule)
+  for (let x = 22 - Math.round(t * 186) % 28; x < 232; x += 28)
+    if (x > 14) r(c, x, 252, 4, 2, fog)
+  const trail = finishId(look, 'trail')
+  c.save()
+  c.translate(160 + Math.round(11 * Math.sin(t * 4)), 234)
+  c.scale(2, 2)
+  for (let j = 10; j >= 0; j--) {
+    const age = (j + t * 14 % 1) / 11
+    c.globalAlpha = (1 - age) * 0.85
+    signatureWake(c, trail, pilot, -15 - age * 46, 0, age)
+  }
+  c.globalAlpha = 1
+  drawHero(c, { id: pilot, look, gun, x: 0, vx: 248, ground: true, dash: 0.1 }, t)
+  c.restore()
+  footer(c, a, [
+    ['arrows', 'Change'], ['KeyQ', 'Pilot'], ['KeyX', 'Gun'], ['KeyR', 'Match'],
+    ['KeyB', 'Title'], ['Escape', 'Cancel'], ['Enter', 'Apply'],
+  ])
+}
+
+function rewardList(c, a, fit, item, sky, gun, t) {
   const { owned, tab, highlights } = fit
   for (const [i, group] of collections.entries()) {
     const x = 14 + i * 57, hot = i === tab
@@ -226,7 +286,7 @@ function rewardList(c, a, fit, item, gun, t) {
   }
   const has = owned.has(item.key)
   if (group.weapons) armStand(c, a, item.value, gun, t)
-  const source = item.source || (group.weapons ? 'Mythic set' : 'Challenge')
+  const source = item.source || (group.weapons ? '+ ' + skies[sky] + ' scene' : 'Challenge')
   let progress = ''
   if (item.target > 1 && !has) progress = ' ' + item.progress(a.prof) + '/' + item.target
   r(c, 14, 216, 224, 1, rule)
@@ -242,14 +302,16 @@ function rewardList(c, a, fit, item, gun, t) {
 
 export function skins(c, a) {
   const fit = a.fitting, { rack, pilot } = fit
+  const mixing = a.screen === 'finishes'
   const item = a.screen === 'rewards' && collections[fit.tab].items[a.cursor]
   const t = a.opts.calm || a.reduceMotion ? 0 : a.t
   const { look, sky } = item ? previewReward(fit, item) : { look: outfit(rack, pilot), sky: rack.sky }
   if (fit.preview) {
-    const cover = item ? resolveLook(pilot, look, sky) : coverLook(rack)
+    const cover = item || mixing ? resolveLook(pilot, look, sky) : coverLook(rack)
     poster(c, t, 1, cover)
     logo(c, 25, 23, 1)
-    type(c, item ? 'Back to rewards' : 'Back to skins', cover.featured ? 172 : 256, 258, cream, 'center')
+    const back = item ? 'Back to rewards' : mixing ? 'Back to gun + FX' : 'Back to skins'
+    type(c, back, cover.featured ? 172 : 256, 258, cream, 'center')
     bound(a, null, 0, 0, 512, 288, 'Escape')
     return
   }
@@ -257,16 +319,17 @@ export function skins(c, a) {
   c.translate(53, -28)
   poster(c, t, 0, resolveLook(pilot, look, sky), false)
   c.restore()
-  const gun = item && collections[fit.tab].weapons ? weapons[fit.weapon || 0] : 'rivet'
+  const gun = mixing || (item && collections[fit.tab].weapons) ? weapons[fit.weapon || 0] : 'rivet'
   runner(c, pilot, look, gun, t)
   face ??= canvas(272, 260, plate)
   c.drawImage(face, 0, 0)
   header(c, a, pilot)
-  if (item) return rewardList(c, a, fit, item, gun, t)
+  if (item) return rewardList(c, a, fit, item, sky, gun, t)
+  if (mixing) return finishBench(c, a, look, gun, t)
   for (const y of [33, 74, 191]) r(c, 16, y, 216, 1, rule)
   skinRows.forEach((label, i) => row(c, a, label, i, fit, look))
   footer(c, a, [
     ['arrows', 'Change'], ['KeyQ', 'Pilot'], ['KeyX', 'Shuffle'], ['KeyR', 'Reset'],
-    ['KeyB', 'Title'], ['Escape', 'Cancel'], ['Enter', skinRows[a.cursor] === 'Rewards' ? 'Open' : 'Save'],
+    ['KeyB', 'Title'], ['Escape', 'Cancel'], ['Enter', ['Rewards', 'Gun + FX'].includes(skinRows[a.cursor]) ? 'Open' : 'Save'],
   ])
 }

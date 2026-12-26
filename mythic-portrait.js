@@ -318,10 +318,10 @@ export function mythicCoat(c, p, { shell, hat, visor, scarf }) {
 
 // Draw the signature mechanism in the same 3:4 local axes as the title
 // pistol. The thumb and knuckles below the rail are shared by all four.
-export function mythicBarrel(p, bar, { shell: s, hat, visor, scarf }, a) {
+export function mythicBarrel(p, bar, { shell: s, weapon, visor, scarf }, a) {
   const v = visor || mint, f = scarf || rose
-  const accent = hat === 15 ? brass : f
-  const base = hat === 16 ? pearl : s
+  const accent = weapon === 15 ? brass : f
+  const base = weapon === 16 ? pearl : s
   const lift = R(3 * sin(a))
   p(ink, 0, -11, 11, -21, 53, -21, 65, -13, 75, -13, 75, 11, 42, 17, 0, 16)
   p(base[2], 4, -9, 12, -17, 52, -17, 65, -9, 69, 8, 41, 12, 4, 12)
@@ -344,7 +344,7 @@ export function mythicBarrel(p, bar, { shell: s, hat, visor, scarf }, a) {
   bar(base[1], 121, -12, 17, 23)
   bar(base[4], 121, -12, 17, 7)
   bar(accent[4], 137, -10, 4, 21)
-  if (hat === 13) {
+  if (weapon === 13) {
     const circle = (col, radius) => {
       const xy = []
       for (let j = 0; j < 24; j++) xy.push(107 + cos(j * PI / 12) * radius, -3 + sin(j * PI / 12) * radius)
@@ -361,7 +361,7 @@ export function mythicBarrel(p, bar, { shell: s, hat, visor, scarf }, a) {
     p(v[3], 76, -5 - tilt, 89, -5 - tilt, 140, tilt + 3, 132, tilt + 4)
     p(v[5], 85, -5 - tilt, 93, -4 - tilt, 120, 1 + tilt, 114, tilt)
     star(p, 107 + R(24 * cos(a)), -2 + R(12 * sin(a)), 7, v[5])
-  } else if (hat === 14) {
+  } else if (weapon === 14) {
     const jaw = R(6 * Math.max(0, sin(a - 1)) ** 2)
     p(ink, 68, -29, 108, -19, 132, -20, 148, -13, 148, 14 + jaw, 134, 21 + jaw, 111, 10, 92, 5)
     p(brass[4], 77, -23, 103, -16, 112, -6, 96, -10)
@@ -374,7 +374,7 @@ export function mythicBarrel(p, bar, { shell: s, hat, visor, scarf }, a) {
     for (const x of [124, 137]) p(pearl[4], x, -3, x + 6, -3, x + 2, 7)
     p(s[2], 112, 8, 141, 11 + jaw, 145, 11 + jaw, 135, 17 + jaw)
     jewel(p, 102, -1, 5, 5, v)
-  } else if (hat === 15) {
+  } else if (weapon === 15) {
     feather(p, 102, -8, 64, -34 + lift, 10, brass)
     feather(p, 101, -5, 49, -27 + lift, 12, pearl)
     feather(p, 99, -4, 56, -8 - lift, 9, pearl)

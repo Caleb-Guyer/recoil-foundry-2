@@ -69,7 +69,8 @@ import { drawTrack } from './track.js'
 import { world } from './world.js'
 import { drawShots, drawHostiles } from './shot-art.js'
 import { drawHero, drawFoe, muzzlePose } from './actors.js'
-import { mythic, signatureFlash, signatureWake } from './signature-fx.js'
+import { mythic, signatureFlash, signatureWake, standardFlash } from './signature-fx.js'
+import { finishId } from './looks.js'
 import { drawDeck, drawPlatform } from './train.js'
 import { drawMarshal, drawLoop } from './marshal.js'
 import { drawBoss, drawBaron, drawTwins } from './boss.js'
@@ -550,25 +551,16 @@ export function shoulderRoom(g, p, shake = 0) {
 }
 
 function flash(c, x, y, angle, u, tint, p, g, load) {
-  if (mythic(p?.look?.hat)) {
-    const other = g.players[1 - p.id]
-    // A crossing can put a partner directly against either muzzle.
-    // Ease the flare down before their outline reaches it.
-    if (other?.hp) {
-      const dx = x - other.x, dy = y - other.y
-      load = Math.max(load, clamp(1.25 - (dx * dx + dy * dy) / 1200, 0, 1))
-    }
-    return signatureFlash(c, p.look.hat, p.id, x, y, angle, u, load)
+  const flare = finishId(p?.look, 'flash')
+  if (!flare) return standardFlash(c, x, y, angle, u, tint)
+  const other = g.players[1 - p.id]
+  // A crossing can put a partner directly against either muzzle.
+  // Ease the flare down before their outline reaches it.
+  if (other?.hp) {
+    const dx = x - other.x, dy = y - other.y
+    load = Math.max(load, clamp(1.25 - (dx * dx + dy * dy) / 1200, 0, 1))
   }
-  x = R(x)
-  y = R(y)
-  const scale = 1 - 0.77 * u
-  for (const i of [-2, -1, 0, 1, 2]) {
-    const length = (i ? (Math.abs(i) === 2 ? 6 : 9) : 17) * scale
-    const a = angle + i * 0.36
-    l(c, x, y, x + cos(a) * length, y + sin(a) * length, i ? tint : cream, 2)
-  }
-  roundSprite(c, x, y, R(4 * scale), cream)
+  signatureFlash(c, flare, p.id, x, y, angle, u, load)
 }
 
 // The patrol warning layer is in world coordinates. Keep an entire label
@@ -768,12 +760,8 @@ function fx(c, f, g, load = 0, sparks = f.n) {
     c.globalAlpha *= 0.62 * (1 - u)
     // Dash trails use the two seat colors. Leave mutation trails alone.
     const id = col === gold ? 1 : col === mint ? 0 : -1
-    const hat = g.players[id]?.look?.hat
-    if (mythic(hat)) signatureWake(c, hat, id, x, y, u, load)
-    else if (col === gold) {
-      r(c, x - 4, y - 6, 9, 4, col)
-      r(c, x - 4, y + 2, 9, 4, col)
-    } else roundSprite(c, x, y, 5, col)
+    if (id >= 0) signatureWake(c, finishId(g.players[id]?.look, 'trail'), id, x, y, u, load)
+    else roundSprite(c, x, y, 5, col)
     c.globalAlpha = 1
   }
   if (f.type === 'muzzle') {

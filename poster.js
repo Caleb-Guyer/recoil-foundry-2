@@ -6,6 +6,8 @@ import { backdrop, tintSky, movingSky } from './title-sky.js'
 import { costume, behindHelmet, crown, apertures, twinLenses, patch } from './portrait-art.js'
 import { prizeHelmet, prizeJacket, backMount } from './prize-art.js'
 import { mythicHead, mythicBarrel, mythicCoat } from './mythic-portrait.js'
+import { liveries } from './cosmetics.js'
+import { colors } from './looks.js'
 
 const ink = '#121327'
 // Scan-convert the key art on the game's own pixel grid. All points are
@@ -695,6 +697,23 @@ function part(x, y, w, h, paint) {
     paint(b)
   })
 }
+
+// An independent gun keeps the same palette as its gameplay sprite.
+// Matching sets keep the original hand-painted title colors.
+function finish(look, suit) {
+  const weapon = look?.weapon ?? (suit.hat >= 13 ? suit.hat : 0)
+  if (!weapon) return null
+  if (weapon === suit.hat) return { ...suit, weapon }
+  const paint = liveries.find(v => v.look.hat === weapon)?.look
+  if (!paint) return null
+  return {
+    weapon,
+    shell: colors[paint.shell].ramp,
+    visor: colors[paint.visor].ramp,
+    scarf: colors[paint.scarf].ramp,
+  }
+}
+
 // Keep only the current costume for each seat. Changing the weather,
 // scrubbing the intro or alternating pilots never rebuilds these layers.
 const portraits = []
@@ -703,23 +722,25 @@ function prepare(look) {
   const last = portraits[id]
   if (last && last.key === look?.key) return last
   const suit = costume(look)
+  const barrel = finish(look, suit)
   const enamel = suit.second ? suit.shell : look?.shell
   const coat = part(210, 202, 170, 86, (b) => jacket(b, suit, enamel))
   const scarf = part(238, 192, 104, 50, (b) => {
     collar(b, suit.scarf)
     knot(b, suit.scarf)
   })
-  // Only the current outfit for each seat owns a strip. Paint its poses
-  // lazily so sliding past an outfit in the shop costs just one cel.
-  if (suit.hat >= 13)
-    return (portraits[id] = { key: look.key, coat, scarf, cloth: suit.scarf, suit, poses: [] })
-  const head = part(232, 90, 138, 131, (b) => helmet(b, suit))
-  const gun = part(288, 186, 154, 109, (b) => rivet(b, suit))
-  const glass = part(311, 155, 44, 26, (b) => {
+  // Animate the helmet and weapon independently. A stock part keeps
+  // one plate across every cel of the other part's animation.
+  const head = suit.hat >= 13 ? null : part(232, 90, 138, 131, (b) => helmet(b, suit))
+  const gun = barrel ? null : part(288, 186, 154, 109, (b) => rivet(b, suit))
+  const glass = head && part(311, 155, 44, 26, (b) => {
     if (suit.second) apertures((color, ...v) => shape(b, color, ...v), '#fffbe3')
     else visor(b, '#fffbe3')
   })
-  return (portraits[id] = { key: look?.key, coat, head, scarf, gun, glass, cloth: suit.scarf })
+  return (portraits[id] = {
+    key: look?.key, coat, head, scarf, gun, glass, cloth: suit.scarf, suit, barrel,
+    gunY: gun ? 186 : 174, poses: head && gun ? null : [],
+  })
 }
 
 // The back mounts sit under both scarf tails. Their short loops are shared
@@ -733,13 +754,14 @@ function mount(c, id, t) {
   c.drawImage(layer, 212, 96)
 }
 
-function motion({ poses, suit }, t) {
+function motion(layer, t) {
+  const { poses, suit } = layer
   const frame = Math.floor(t * 12) & 15
   if (poses[frame]) return poses[frame]
   const phase = frame * Math.PI / 8
-  const head = part(232, 90, 148, 131, b =>
+  const head = layer.head || part(232, 90, 148, 131, b =>
     mythicHead(b, (col, ...xy) => shape(b, col, ...xy), suit, phase))
-  const gun = part(288, 174, 164, 121, b => rivet(b, suit, phase))
+  const gun = layer.gun || part(288, 174, 164, 121, b => rivet(b, layer.barrel, phase))
   return (poses[frame] = { head, gun })
 }
 
@@ -764,7 +786,7 @@ export function portrait(c, t, look) {
   c.restore()
   c.drawImage(scarf, 238, 192)
   c.restore()
-  c.drawImage(gun, 288 + R(Math.sin(breath - 0.7)), (glass ? 186 : 174) - R(2 * Math.cos(breath - 0.74) + glance))
+  c.drawImage(gun, 288 + R(Math.sin(breath - 0.7)), layer.gunY - R(2 * Math.cos(breath - 0.74) + glance))
 }
 
 function steam(c, t) {
@@ -821,11 +843,11 @@ export function poster(c, t, wide = 0, look, showPanel = true) {
   const slide = R(((t * 52 + 32) % 64) - 32)
   // In the shop the overhead rail occupies the left of the sky. Nudge
   // unlockable landmarks clear of the runner without moving the bridge.
-  const crop = !showPanel && look?.sky >= 4 ? 16 : 0
+  const crop = !showPanel && look?.sky >= 4 && look.sky !== 12 ? 16 : 0
   c.drawImage(backdrop(scene, look?.sky || 0, canyon), x + crop, y - 64)
   c.save()
   c.translate(x + crop, y)
-  if (!movingSky(c, look?.sky || 0, t)) {
+  if (!movingSky(c, look?.sky || 0, t, showPanel ? wide : 1)) {
     wind(c, t)
     birds(c, t)
   }

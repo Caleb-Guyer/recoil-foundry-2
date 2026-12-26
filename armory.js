@@ -17,7 +17,8 @@ import {
   rules,
 } from './catalog.js'
 import { drawHero, drawWeapon, muzzlePose } from './actors.js'
-import { mythic, signatureFlash } from './signature-fx.js'
+import { signatureFlash } from './signature-fx.js'
+import { finishId } from './looks.js'
 import { freightItems } from './freight.js'
 import { freightIcon } from './freight-art.js'
 import { mutantArt } from './mutant-art.js'
@@ -55,7 +56,8 @@ function picker(c, a, core, pilot, title, t) {
     if (hot) blade(c, 11, y, 185, step - 1)
     c.globalAlpha = open || hot ? 1 : 0.55
     if (core) drawCore(c, id, 33, cy - 1, t)
-    else at(c, id === 'twin' ? 34 : 24, cy - 1, 1, () => drawWeapon(c, id, t, 0, false, a.opts.looks?.[pilot]?.hat))
+    else at(c, id === 'twin' ? 34 : 24, cy - 1, 1, () =>
+      drawWeapon(c, id, t, 0, false, finishId(a.opts.looks?.[pilot], 'weapon')))
     c.globalAlpha = 1
     type(c, (core ? cores : guns)[id][0], core ? 50 : 54, cy - 6, col)
     if (!open) lock(c, 164, cy - 6, col, hot ? sun : ink)
@@ -117,10 +119,11 @@ function range(c, id, pilot, buddy, t, look) {
   const angle = id === 'forge' ? -0.29 : -0.12
   const pose = { id: pilot, look, ground: true, vx: 0, gun: id, angle, fireAnim: strength }
   at(c, x, y, 4, () => {
-    if (mythic(look?.hat) && age < burst * cd && shot < 0.076) {
+    const flare = finishId(look, 'flash')
+    if (flare && age < burst * cd && shot < 0.076) {
       pose.x = pose.y = 0
       const muzzle = muzzlePose(pose, t)
-      signatureFlash(c, look.hat, pilot, muzzle.x, muzzle.y, muzzle.angle, shot / 0.076)
+      signatureFlash(c, flare, pilot, muzzle.x, muzzle.y, muzzle.angle, shot / 0.076)
     }
     drawHero(c, pose, t)
   })

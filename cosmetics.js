@@ -1,7 +1,7 @@
 import { allJobs, canHunt, loopBosses } from './catalog.js'
 import { guardianNames } from './guardians.js'
 import { clearCount, loopRank } from './difficulty.js'
-import { hats, trinkets, skies, outfit } from './looks.js'
+import { hats, trinkets, skies, outfit, sets, channels } from './looks.js'
 
 // Keys are stable across sorting, career imports and the two pilot seats.
 const names = { hat: hats, trinket: trinkets, sky: skies }
@@ -79,9 +79,15 @@ export const collections = [
   },
 ]
 export const rewards = collections.flatMap(group => group.items)
+export const mythicTab = collections.findIndex(group => group.weapons)
+export const canMix = owned => collections[mythicTab].items.some(item => owned.has(item.key))
+const dials = Object.values(channels)
 export const earned = p => new Set(rewards.filter(v => v.progress(p) >= v.target).map(v => v.key))
 
 export function allowed(owned, field, value) {
+  const set = field === 'sky' ? sets.find(v => v.sky === value)
+    : dials.includes(field) ? sets[value - 2] : null
+  if (set) return !!owned?.has('hat' + set.hat)
   return !rewards.some(v => v.part === field && v.value === value) || !!owned?.has(field + value)
 }
 
@@ -91,7 +97,7 @@ export function enforce(rack, owned) {
   if (!allowed(owned, 'sky', rack.sky)) rack.sky = 0
   for (const suits of rack.suits)
     for (const suit of suits)
-      for (const part of ['hat', 'trinket'])
+      for (const part of ['hat', 'trinket', ...dials])
         if (!allowed(owned, part, suit[part])) suit[part] = 0
   return rack
 }
@@ -111,14 +117,19 @@ export function previewReward(fit, item) {
   const raw = outfit(fit.rack, id)
   const look = item.part === 'hat' ? { ...raw, ...liveries.find(v => v.look.hat === item.value).look }
     : item.part === 'trinket' ? { ...raw, trinket: item.value } : raw
+  const set = item.part === 'hat' && sets.find(v => v.hat === item.value)
+  if (set) {
+    for (const key of dials) look[key] = 0
+    return { id, look, sky: set.sky }
+  }
   return { id, look, sky: item.part === 'sky' ? item.value : fit.rack.sky }
 }
 
 export function applyReward(fit, item) {
   if (!fit.owned.has(item.key)) return false
   const { id, look, sky } = previewReward(fit, item)
-  if (item.part === 'sky') fit.rack.sky = sky
-  else Object.assign(outfit(fit.rack, id), look)
+  if (item.part === 'sky' || id === fit.rack.cover) fit.rack.sky = sky
+  if (item.part !== 'sky') Object.assign(outfit(fit.rack, id), look)
   return true
 }
 

@@ -1,4 +1,5 @@
 import { evolutions, evolved } from './evolutions.js'
+import { finishId } from './looks.js'
 import { cream, mint, text, rect as r, disk } from './ink.js'
 import { clearCount, difficulties } from './difficulty.js'
 import {
@@ -389,7 +390,7 @@ function mastery(c, a) {
     bound(a, i, 9, y, 161, 25, 'hover')
   }
   at(c, id === 'twin' ? 439 : 412, 70, 3, () =>
-    drawWeapon(c, id, clock(a), 0, false, a.opts.looks?.[a.wardrobe?.cover ?? 0]?.hat))
+    drawWeapon(c, id, clock(a), 0, false, finishId(a.opts.looks?.[a.wardrobe?.cover ?? 0], 'weapon')))
   type(c, 'Starter parts', 198, 54, sun)
   text(
     c,

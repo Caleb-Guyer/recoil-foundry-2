@@ -1,11 +1,12 @@
 import { allowed, liveries } from './cosmetics.js'
-import { colors, hats, marks, skies, trinkets, cleanLook, outfit } from './looks.js'
+import { colors, hats, marks, skies, trinkets, cleanLook, outfit, finishes, channels } from './looks.js'
 
 export const parts = {
   Helmet: ['hat', hats], Armor: ['shell', colors], Visor: ['visor', colors],
   Scarf: ['scarf', colors], Patch: ['mark', marks], Accessory: ['trinket', trinkets],
 }
-export const skinRows = ['Outfit', 'Design', ...Object.keys(parts), 'Title pilot', 'Scenery', 'Rewards']
+export const skinRows = ['Outfit', 'Design', ...Object.keys(parts), 'Title pilot', 'Scenery', 'Gun + FX', 'Rewards']
+export const finishRows = Object.keys(channels)
 
 const designs = [
   ['Factory', 0, 0, 0, 0, 0],
@@ -72,6 +73,9 @@ export function editSkin(fit, row, key, dir) {
       const i = match(raw)
       const start = i < 0 && dir < 0 ? 0 : i
       Object.assign(raw, designs[choose(start, designs.length, 'design')]?.look)
+    } else if (channels[row]) {
+      const field = channels[row]
+      raw[field] = choose(raw[field], finishes.length, field)
     } else if (parts[row]) {
       const [field, values] = parts[row]
       raw[field] = choose(raw[field], values.length, field)

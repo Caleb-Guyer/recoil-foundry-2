@@ -489,6 +489,7 @@ function makePilot(id, look = {}, dye = 0) {
   return {
     key: look.key,
     mythic: mythic ? hat : 0,
+    weapon: look.weapon || 0,
     pack: accessory(look.trinket),
     clothBase: (2 * dye + id) * 8,
     light, face, shade,
@@ -795,7 +796,7 @@ export function drawHero(c, p, t, lit = false, shoulder = 0, helmets = null, pre
   c.save()
   c.translate(grip, 2 + bob)
   c.rotate(barrel)
-  if (!hasMutation(p, 'arsenal')) drawWeapon(c, p.gun, t, shooting, flash, skin.mythic)
+  if (!hasMutation(p, 'arsenal')) drawWeapon(c, p.gun, t, shooting, flash, skin.weapon)
   c.restore()
   if (!helmets && high) head()
   skin.hand(c, hand - 3, 1 + bob, flash)

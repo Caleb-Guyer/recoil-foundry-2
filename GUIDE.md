@@ -68,16 +68,26 @@ Career backups carry your progress toward rewards. Outfits and title selections 
 
 ### Mythic sets
 
-On the **Mythic** tab, press **X** or click the weapon to cycle through all eight finishes. Each set follows its helmet, so you can repaint the armor and add accessories while keeping the matching gun, muzzle flash and kick trail. Previewing a gun leaves your loadout alone.
+On the **Mythic** tab, press **X** or click the weapon to cycle through all eight guns. Previewing a gun leaves your loadout alone. **Try on** fits the whole set to the selected outfit. If you're editing the title pilot, it also selects the matching scene.
 
-| Set | How to earn it | Signature details |
-| --- | --- | --- |
-| Paradox | Choose Loop after a win | Orbiting rings and a gravity lens at the muzzle |
-| Wyrmfire | Finish a return trip on any difficulty | Dragon crest and forked flames |
-| Seraph | Beat Overtime | Winged halo and feathered flashes |
-| Ninefold | Finish a return trip on Overtime | Fox mask, dancing tails and curling wisps |
+| Set | How to earn it | Signature details | Title scene |
+| --- | --- | --- | --- |
+| Paradox | Choose Loop after a win | Orbiting rings and a gravity lens at the muzzle | Starfall, a black hole above floating ruins |
+| Wyrmfire | Finish a return trip on any difficulty | Dragon crest and forked flames | Dragonfall, a fire-breathing dragon over erupting mountains |
+| Seraph | Beat Overtime | Winged halo and feathered flashes | High choir, a winged gate above a cloud city |
+| Ninefold | Finish a return trip on Overtime | Fox mask, dancing tails and curling wisps | Fox Shrine, a moonlit gate with floating lanterns |
 
 Both Express and Main Line count, solo or in co-op. For Ninefold, win on Overtime, choose Loop and win again on that ride. Older saves get credit for recorded Overtime clears, return-trip bosses and active loops. A previous Conductor kill counts toward Wyrmfire. Older boss logs did not record the difficulty of the loop.
+
+### Mixing gun skins and effects
+
+Once you own a Mythic set, choose any outfit and open **Gun + FX** in the paint shop. Each pilot can save a different mix in each of their three slots.
+
+- Change **Gun skin**, **Muzzle** and **Kick trail** independently. **Match suit** follows the helmet. **Original** keeps that part in the factory style. A named finish stays on when you change your helmet or design.
+- Press **X** to test another gun. **R** on keyboard or **LB** on controller resets all three choices to **Match suit** for the current pilot.
+- Press **Enter** or **A** to apply the mix, then save in the shop. **Esc** or the controller's **B** button cancels the mix.
+
+Change **Scenery** separately to pair any earned background with any outfit. **Title pilot** determines whose weapon and outfit appear on the title. Previously earned Mythic sets include their new scenes and finishes automatically.
 
 ## Reading a fight
 

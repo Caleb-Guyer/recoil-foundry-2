@@ -31,9 +31,9 @@ import { cores } from './cores.js'
 import { start, choose, extra, reroll, claim, claimHeirloom, canLoop, loopRide } from './run.js'
 import { fresh, guns, mods, allJobs as jobs, loopBosses, companions, unlocked, blank, pick } from './catalog.js'
 import { step } from './sim.js'
-import { wardrobe, equipped, dress } from './looks.js'
-import { skinRows, editSkin } from './fitting.js'
-import { collections, earned, enforce, applyReward, updateRewards } from './cosmetics.js'
+import { wardrobe, equipped, dress, channels, outfit } from './looks.js'
+import { skinRows, finishRows, editSkin } from './fitting.js'
+import { collections, earned, enforce, applyReward, updateRewards, canMix, mythicTab } from './cosmetics.js'
 export const gunList = Object.keys(guns)
 export const timeText = (t) =>
   Math.floor(t / 60) + '.' + String(Math.floor(t % 60)).padStart(2, '0')
@@ -385,6 +385,8 @@ export function choices(a) {
       ]
     case 'skins':
       return skinRows
+    case 'finishes':
+      return finishRows
     case 'rewards':
       return collections[a.fitting.tab].items
     case 'finals':
@@ -575,7 +577,7 @@ export function act(a, key, index) {
     return
   }
   if (s === 'draft' && Number.isInteger(index) && g.m[g.choices[index]?.id]) return
-  if ((s === 'skins' || s === 'rewards') && a.fitting.preview) {
+  if ((s === 'skins' || s === 'rewards' || s === 'finishes') && a.fitting.preview) {
     a.fitting.preview = false
     a.bounds = []
     click(a)
@@ -602,6 +604,20 @@ export function act(a, key, index) {
     ok = key === 'Enter' || key === 'Space' || key === 'click'
   const sideways =
     key === 'ArrowLeft' || key === 'KeyA' ? -1 : key === 'ArrowRight' || key === 'KeyD' ? 1 : 0
+  if (s === 'finishes') {
+    const fit = a.fitting
+    if (back || ok) {
+      if (back) fit.rack = fit.beforeFX
+      delete fit.beforeFX
+      open(a, 'skins', skinRows.indexOf(back ? 'Gun + FX' : 'Design'))
+    } else if (key === 'KeyX') fit.weapon = ((fit.weapon || 0) + 1) % gunList.length
+    else if (key === 'KeyR') {
+      const look = outfit(fit.rack, fit.pilot)
+      for (const field of Object.values(channels)) look[field] = 0
+    } else if (!editSkin(fit, row, key, sideways)) return
+    click(a)
+    return
+  }
   if (s === 'rewards') {
     const fit = a.fitting
     if (back) open(a, 'skins', fit.from)
@@ -622,8 +638,27 @@ export function act(a, key, index) {
     return
   }
   if (s === 'skins') {
+    const mix = row === 'Gun + FX'
+    if (sideways && (mix || row === 'Rewards')) {
+      a.cursor = skinRows.indexOf(mix ? 'Rewards' : 'Gun + FX')
+      click(a)
+      return
+    }
+    if (mix && ok) {
+      const fit = a.fitting
+      if (canMix(fit.owned)) {
+        fit.beforeFX = fit.rack
+        fit.rack = wardrobe(fit.rack)
+        open(a, 'finishes')
+      } else {
+        fit.from = k
+        rewardPage(a, mythicTab)
+      }
+      click(a)
+      return
+    }
     const empty = row === 'Accessory' && !collections[1].items.some(item => a.owned.has(item.key))
-    if ((row === 'Rewards' && (ok || sideways)) || (empty && sideways)) {
+    if ((row === 'Rewards' && ok) || (empty && sideways)) {
       a.fitting.from = k
       const unread = collections.findIndex(v => v.items.some(item => a.newRewards.includes(item.key)))
       rewardPage(a, empty ? 1 : unread < 0 ? a.fitting.tab : unread)

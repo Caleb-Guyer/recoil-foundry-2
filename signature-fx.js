@@ -1,4 +1,4 @@
-import { canStamp, cream, rect as r, R } from './ink.js'
+import { canStamp, cream, mint, gold, line, roundSprite, rect as r, R } from './ink.js'
 import { seat } from './combat-ui.js'
 import { spriteSheet, stamp } from './sprite-sheet.js'
 
@@ -74,7 +74,20 @@ function paint(c, hat, id) {
   }
 }
 
+export function standardFlash(c, x, y, angle, age, tint) {
+  x = R(x)
+  y = R(y)
+  const scale = 1 - 0.77 * age
+  for (const i of [-2, -1, 0, 1, 2]) {
+    const length = (i ? (Math.abs(i) === 2 ? 6 : 9) : 17) * scale
+    const a = angle + i * 0.36
+    line(c, x, y, x + Math.cos(a) * length, y + Math.sin(a) * length, i ? tint : cream, 2)
+  }
+  roundSprite(c, x, y, R(4 * scale), cream)
+}
+
 export function signatureFlash(c, hat, id, x, y, angle, age, load = 0) {
+  if (!hat) return standardFlash(c, x, y, angle, age, seat({ id }))
   c.save()
   c.translate(R(x), R(y))
   c.rotate(angle)
@@ -92,7 +105,13 @@ export function signatureFlash(c, hat, id, x, y, angle, age, load = 0) {
 
 // Reuse the dash's one or two stripes. The oldest pixels dissolve from
 // the center. Avoid any free-standing glints that could read as bullets.
-export function signatureWake(c, hat, id, x, y, age, load) {
+export function signatureWake(c, hat, id, x, y, age, load = 0) {
+  if (!hat) {
+    if (!id) return roundSprite(c, x, y, 5, mint)
+    r(c, x - 4, y - 6, 9, 4, gold)
+    r(c, x - 4, y + 2, 9, 4, gold)
+    return
+  }
   const tint = seat({ id })
   const [rim, core] = flares[hat - 13]
   const size = R(4 - 2 * age - load)

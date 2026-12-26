@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { blank, coreKeys, guns } from '../catalog.js'
 import { newcomer } from '../onboarding.js'
-import { act, choices, model, tick } from '../session.js'
+import { act, choices, model, tick, save } from '../session.js'
 import { render } from '../ui.js'
 
 const { createCanvas } = createRequire(import.meta.url)('@napi-rs/canvas')
@@ -261,6 +261,56 @@ for (const pad of [false, true]) {
 }
 tap(null, 'Escape')
 assert.ok(moving.equals(trainAt(0.32)), 'Canceled fitting leaked into the menu')
+
+// Sample the actual frames rather than the text of a selected option.
+const sample = (x, y, w, h) => Buffer.from(c.getImageData(x, y, w, h).data).toString('base64')
+Object.assign(a.prof, { loopRank: 3, difficultyClears: 4 })
+save(a)
+click(a, 'Skins')
+const scenes = new Set()
+for (let i = 9; i <= 12; i++) {
+  act(a, 'pick:' + i, choices(a).indexOf('Scenery'))
+  a.t = 0.1
+  render(c, a)
+  tap(null, 'KeyB')
+  const sky = () => sample(4, 97, 168, 96)
+  scenes.add(sky())
+  const still = sky()
+  a.t = 0.75
+  render(c, a)
+  assert.notEqual(still, sky(), 'Still Mythic sky ' + i)
+  a.opts.calm = true
+  render(c, a)
+  const calm = sky()
+  a.t = 2.1
+  render(c, a)
+  assert.equal(calm, sky(), 'Reduced motion ignored ' + i)
+  a.opts.calm = false
+  tap(null, 'Escape')
+}
+assert.equal(scenes.size, 4)
+tap('Gun + FX', 'click')
+for (const pilot of [0, 1]) {
+  a.padHints = !!pilot
+  a.t = 1.201
+  tap(null, 'pilot' + (pilot + 1))
+  for (const [label, area] of [
+    ['Gun skin', [58, 140, 88, 52]],
+    ['Muzzle', [148, 140, 83, 52]],
+    ['Kick trail', [30, 206, 75, 42]],
+  ]) {
+    const samples = new Set()
+    for (let n = 0; n < 5; n++) {
+      tap(label, 'ArrowRight')
+      samples.add(sample(...area))
+    }
+    assert.equal(samples.size, 5, 'Indistinguishable ' + label + ' styles')
+  }
+  tap(null, 'KeyR')
+  for (let i = 0; i < 8; i++) tap(null, 'KeyX')
+}
+tap(null, 'Enter')
+tap(null, 'Escape')
 console.log(
-  'Title checks passed. Difficulty, gear, practice, resume, reduced motion, 600 scarf frames, 120 train frames, both paint shops, 32 Mythic weapons and four skies.',
+  'Title checks passed. Difficulty, gear, practice, resume, reduced motion, 600 scarf frames, 120 train frames, both paint shops, 32 Mythic weapons, mixed effects and Mythic skies.',
 )

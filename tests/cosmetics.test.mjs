@@ -206,7 +206,7 @@ test('earned gear combines with a repainted skin and title scene on a saved seco
   act(a, 'Enter')
   const b = model()
   assert.deepEqual(b.opts.looks[0], cleanLook())
-  assert.deepEqual(b.opts.looks[1], { hat: 11, shell: 10, visor: 11, scarf: 10, mark: 2, trinket: 7 })
+  assert.deepEqual(b.opts.looks[1], { ...cleanLook(), hat: 11, shell: 10, visor: 11, scarf: 10, mark: 2, trinket: 7 })
   const cover = coverLook(b.wardrobe)
   assert.equal(cover.id, 1)
   assert.equal(cover.sky, 6)
