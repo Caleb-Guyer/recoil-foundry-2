@@ -28,6 +28,23 @@ export function clearCount(profile) {
   return Number.isInteger(n) && n >= 0 && n <= difficulties.length ? n : 0
 }
 export const highestUnlocked = (profile) => Math.min(clearCount(profile), difficulties.length - 1)
+// 1 boarded a return trip, 2 cleared it, 3 cleared it on Overtime.
+// A Hard loop win plus a separate Overtime clear is still only rank 2.
+export function loopRank(profile, ride) {
+  const n = profile?.loopRank
+  let rank = Number.isInteger(n) && n >= 0 && n <= 3 ? n : 0
+  // Only legacy careers need reconstruction from the return-only bosses.
+  // New careers wait until the crew survives the entire final encounter.
+  if (n === undefined) {
+    const log = profile?.defeated
+    const defeated = key => Number.isSafeInteger(log?.[key]) && log[key] > 0
+    if (defeated('conductor')) rank = 2
+    else if (defeated('kestrel') || defeated('kiln')) rank = 1
+  }
+  if (!ride?.practice && Number.isSafeInteger(ride?.loop) && ride.loop > 0)
+    rank = Math.max(rank, ride.loop === 1 ? 1 : ride.difficulty === 3 ? 3 : 2)
+  return rank === 3 && clearCount(profile) !== 4 ? 2 : rank
+}
 export const rulesFor = (g) => difficulties[g.difficulty] || difficulties[g.challenge ? 3 : 2]
 
 export function finishDifficulty(g) {

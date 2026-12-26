@@ -1,7 +1,7 @@
 // Optional. With @napi-rs/canvas installed, run node tests/title-views.mjs.
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { blank, coreKeys } from '../catalog.js'
+import { blank, coreKeys, guns } from '../catalog.js'
 import { newcomer } from '../onboarding.js'
 import { act, choices, model, tick } from '../session.js'
 import { render } from '../ui.js'
@@ -237,9 +237,30 @@ for (const pad of [false, true]) {
     tap(null, 'Escape')
   }
   assert.equal(skies.size, 4)
+  tap('Rewards', 'click')
+  tap(null, 'tab3')
+  const weapons = new Set(), rack = structuredClone(a.fitting.rack)
+  for (let i = 0; i < 4; i++) {
+    a.cursor = i
+    for (const id of Object.keys(guns)) {
+      a.t = 0.4
+      render(c, a)
+      checkBounds(a)
+      const crop = () => Buffer.from(c.getImageData(16, 154, 116, 56).data).toString('base64')
+      const still = crop()
+      assert.ok(!weapons.has(still), 'Repeated weapon ' + i + ' ' + id)
+      weapons.add(still)
+      a.t = 1.401
+      render(c, a)
+      assert.notEqual(crop(), still, 'Missing shot ' + i + ' ' + id)
+      tap(null, 'KeyX')
+    }
+  }
+  assert.deepEqual(a.fitting.rack, rack)
+  tap(null, 'Escape')
 }
 tap(null, 'Escape')
 assert.ok(moving.equals(trainAt(0.32)), 'Canceled fitting leaked into the menu')
 console.log(
-  'Title checks passed. Difficulty, gear, practice, resume, reduced motion, 600 scarf frames, 120 train frames, both paint shops and four skies.',
+  'Title checks passed. Difficulty, gear, practice, resume, reduced motion, 600 scarf frames, 120 train frames, both paint shops, 32 Mythic weapons and four skies.',
 )

@@ -3,12 +3,15 @@ import { ink, panel, rule, fog, sun, type, bound, footer } from './panels.js'
 import { poster } from './poster.js'
 import { coverLook } from './title.js'
 import { logo } from './logo.js'
-import { drawHero, pilotHelmet } from './actors.js'
+import { drawHero, drawWeapon, muzzlePose, pilotHelmet } from './actors.js'
+import { signatureFlash } from './signature-fx.js'
+import { guns } from './catalog.js'
 import { outfit, resolveLook, colors, skies } from './looks.js'
 import { collections, rewards, previewReward } from './cosmetics.js'
 import { parts, skinRows, designName } from './fitting.js'
 
 const seats = [mint, gold]
+const weapons = Object.keys(guns)
 let face
 function plate(c) {
   for (let y = 0; y < 260; y++) {
@@ -36,12 +39,12 @@ function header(c, a, pilot) {
 
 // The small pilot runs on the overhead rail. Use the real articulated sprite,
 // including its feet, recoil pose, fluttering scarf and the permanent seat light.
-function runner(c, pilot, look, t) {
+function runner(c, pilot, look, gun, t) {
   const distance = Math.round(t * 88)
   c.save()
   c.translate(322, 34)
   c.scale(2, 2)
-  drawHero(c, { id: pilot, look, ground: true, x: distance, vx: 88, gun: 'rivet', angle: -0.08 }, t)
+  drawHero(c, { id: pilot, look, ground: true, x: distance, vx: 88, gun, angle: -0.08 }, t)
   c.restore()
   r(c, 263, 54, 111, 7, ink)
   r(c, 263, 54, 109, 2, cream)
@@ -162,20 +165,49 @@ function lock(c, x, y, ink, bg) {
   r(c, x + 3, y, 1, 2, bg)
 }
 
-function rewardList(c, a, fit, item) {
+// Cycle every finish on the selected set, even if the player hasn't
+// unlocked that weapon yet. This never changes a loadout or a saved suit.
+function armStand(c, a, hat, gun, t) {
+  const { weapon = 0, pilot } = a.fitting
+  const age = t ? t % 1.4 : 1
+  const kick = Math.round(3 * Math.max(0, 1 - age / 0.19))
+  const dual = gun === 'twin', zoom = dual ? 2 : 3
+  r(c, 14, 153, 224, 57, panel)
+  r(c, 14, 153, 224, 1, a.hoverKey === 'KeyX' ? cream : rule)
+  c.save()
+  c.translate(dual ? 78 : 47, 182)
+  c.scale(zoom, zoom)
+  c.save()
+  c.rotate(-kick * 0.034)
+  drawWeapon(c, gun, t, kick, false, hat)
+  c.restore()
+  if (age < 0.12) {
+    const pose = { x: -1, y: -2, gun, fireAnim: kick / 3 }
+    for (let i = 0; i < (dual ? 2 : 1); i++) {
+      const { x, y, angle } = muzzlePose(pose, t, i)
+      signatureFlash(c, hat, pilot, x, y, angle, age / 0.12, dual ? 0 : 1)
+    }
+  }
+  c.restore()
+  text(c, 'Weapon ' + (weapon + 1) + '/' + weapons.length, 183, 169, fog, 1, 'center')
+  type(c, guns[gun][0], 183, 183, cream, 'center')
+  bound(a, null, 14, 153, 224, 57, 'KeyX')
+}
+
+function rewardList(c, a, fit, item, gun, t) {
   const { owned, tab, highlights } = fit
   for (const [i, group] of collections.entries()) {
-    const x = 14 + i * 76, hot = i === tab
+    const x = 14 + i * 57, hot = i === tab
     const n = group.items.filter(v => owned.has(v.key)).length
     const fresh = group.items.some(v => a.newRewards.includes(v.key))
-    const color = hot ? mint : panel
-    r(c, x, 36, 73, 17, color)
-    text(c, group.name + ' ' + n + '/' + group.items.length, x + 36, 41, hot ? ink : cream, 1, 'center')
-    if (fresh || a.hoverKey === 'tab' + i) r(c, x, 53, 73, 2, fresh ? mint : sun)
-    bound(a, null, x, 35, 75, 20, 'tab' + i)
+    if (hot) text(c, n + '/' + group.items.length, 142, 15, fog, 1, 'right')
+    r(c, x, 36, 53, 17, hot ? mint : panel)
+    text(c, group.name, x + 26, 41, hot ? ink : group.weapons ? sun : cream, 1, 'center')
+    if (fresh || a.hoverKey === 'tab' + i) r(c, x, 53, 53, 2, fresh ? mint : sun)
+    bound(a, null, x, 35, 56, 20, 'tab' + i)
   }
-  const items = collections[tab].items
-  const h = Math.floor(157 / items.length)
+  const group = collections[tab], items = group.items
+  const h = group.weapons ? 23 : Math.floor(157 / items.length)
   for (const [i, v] of items.entries()) {
     const hot = v === item, has = owned.has(v.key)
     const y = 57 + i * h + Math.floor(h / 2)
@@ -193,7 +225,8 @@ function rewardList(c, a, fit, item) {
     bound(a, i, 14, 57 + i * h, 224, h)
   }
   const has = owned.has(item.key)
-  const source = item.source || 'Challenge'
+  if (group.weapons) armStand(c, a, item.value, gun, t)
+  const source = item.source || (group.weapons ? 'Mythic set' : 'Challenge')
   let progress = ''
   if (item.target > 1 && !has) progress = ' ' + item.progress(a.prof) + '/' + item.target
   r(c, 14, 216, 224, 1, rule)
@@ -201,7 +234,8 @@ function rewardList(c, a, fit, item) {
   text(c, has ? 'Unlocked' : 'Locked', 234, 224, has ? mint : sun, 1, 'right')
   text(c, item.goal, 18, 240, cream)
   footer(c, a, [
-    ['arrows', 'Tab'], ['KeyQ', 'Pilot'], ['KeyB', 'Preview'], ['Escape', 'Back'],
+    ['arrows', 'Tab'], ['KeyQ', 'Pilot'], ...(group.weapons ? [['KeyX', 'Gun']] : []),
+    ['KeyB', 'Preview'], ['Escape', 'Back'],
     ['Enter', has ? 'Try on' : 'Locked', has ? sun : fog],
   ])
 }
@@ -223,11 +257,12 @@ export function skins(c, a) {
   c.translate(53, -28)
   poster(c, t, 0, resolveLook(pilot, look, sky), false)
   c.restore()
-  runner(c, pilot, look, t)
+  const gun = item && collections[fit.tab].weapons ? weapons[fit.weapon || 0] : 'rivet'
+  runner(c, pilot, look, gun, t)
   face ??= canvas(272, 260, plate)
   c.drawImage(face, 0, 0)
   header(c, a, pilot)
-  if (item) return rewardList(c, a, fit, item)
+  if (item) return rewardList(c, a, fit, item, gun, t)
   for (const y of [33, 74, 191]) r(c, 16, y, 216, 1, rule)
   skinRows.forEach((label, i) => row(c, a, label, i, fit, look))
   footer(c, a, [

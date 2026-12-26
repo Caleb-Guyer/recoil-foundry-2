@@ -27,7 +27,7 @@ function select(a, label, key = 'Enter') {
 test('all fifteen bosses have a distinct reward and records survive career merges', () => {
   const ids = [...allBosses, 'ripper', 'ringer', 'midas']
   assert.equal(earned(fresh()).size, 0)
-  assert.equal(new Set(rewards.map(v => v.key)).size, 23)
+  assert.equal(new Set(rewards.map(v => v.key)).size, 27)
   for (const id of ids) {
     const p = fresh()
     p.defeated[id] = 1

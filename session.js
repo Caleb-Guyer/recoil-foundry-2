@@ -1,5 +1,5 @@
 import { bossFight, readyCrew, fightTotals, reconcileAttempt } from './boss-checkpoint.js'
-import { difficulties, validDifficulty, clearCount, highestUnlocked, rulesFor } from './difficulty.js'
+import { difficulties, validDifficulty, clearCount, highestUnlocked, rulesFor, loopRank } from './difficulty.js'
 import { newcomer, atDeparture } from './onboarding.js'
 import { takeSpecimen } from './specimens.js'
 import { heirlooms } from './heirlooms.js'
@@ -282,7 +282,7 @@ export function model() {
   // but never turn it into an unlock for a tier the crew has not cleared.
   if (a.check) {
     if (!validDifficulty(g.difficulty)) {
-      g.difficulty = g.challenge ? 3 : g.bossAssist === false ? highestUnlocked(a.prof) : 0
+      g.difficulty = g.challenge ? 3 : g.bossAssist === false ? Math.min(2, highestUnlocked(a.prof)) : 0
     }
     g.challenge = g.difficulty === 3
     delete g.bossAssist
@@ -297,6 +297,7 @@ export function model() {
   a.prof.parts = a.prof.parts.filter((id) => mods[id])
   if (!a.prof.mastery || typeof a.prof.mastery !== 'object') a.prof.mastery = {}
   a.prof.sidings = visitedSidings(a.prof, a.check)
+  a.prof.loopRank = loopRank(prefs?.prof, a.check)
   a.owned = earned(a.prof)
   const seen = Array.isArray(prefs?.seenRewards) ? prefs.seenRewards : []
   a.newRewards = [...a.owned].filter(k => !seen.includes(k))
@@ -607,7 +608,9 @@ export function act(a, key, index) {
     else if (key === 'KeyB') fit.preview = true
     else if (key === 'KeyQ') fit.pilot = 1 - fit.pilot
     else if (key === 'pilot1' || key === 'pilot2') fit.pilot = Number(key === 'pilot2')
-    else if (sideways || /^tab[012]$/.test(key)) {
+    else if (key === 'KeyX' && collections[fit.tab].weapons)
+      fit.weapon = ((fit.weapon || 0) + 1) % gunList.length
+    else if (sideways || /^tab[0-3]$/.test(key)) {
       const n = collections.length
       rewardPage(a, sideways ? (fit.tab + sideways + n) % n : Number(key.at(-1)))
     } else if (ok) {

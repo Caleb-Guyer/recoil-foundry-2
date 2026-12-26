@@ -1,5 +1,7 @@
 import { resolveLook } from './looks.js'
 import { trophyFaces, ornaments } from './pilot-regalia.js'
+import { drawMythic } from './mythic-arms.js'
+import { mythicFaces, mythicInk, pilotTrim } from './mythic-pilots.js'
 import { hasMutation } from './mutations.js'
 import { canStamp, canvas } from './ink.js'
 import { spriteSheet, stamp } from './sprite-sheet.js'
@@ -418,7 +420,10 @@ function accessory(index) {
 
 // Distinct gauntlet inlays carry the outfit onto the trigger arm. A
 // glowing porthole, furnace grate or jewel uses the chosen lens color.
-const inlays = ['AYA YYY', 'UCL UJJ', 'Y#Y #Y#', 'C#C J#J', 'LCC JCn', 'AYY YYn', 'ALA YCY', 'O#O FFF']
+const inlays = [
+  'AYA YYY', 'UCL UJJ', 'Y#Y #Y#', 'C#C J#J', 'LCC JCn', 'AYY YYn', 'ALA YCY', 'O#O FFF',
+  'jWp iCj', 'lfl ulu', 'qeq kqk', 'ehh xet',
+]
 function gauntlet(hand, id, style, enamel) {
   const rows = hand.trim().split(/\s+/)
   const x = id ? 2 : 1
@@ -426,6 +431,20 @@ function gauntlet(hand, id, style, enamel) {
   rows[2] = rows[2].slice(0, x) + a + rows[2].slice(x + 3)
   rows[3] = rows[3].slice(0, x) + b + rows[3].slice(x + 3)
   return plate(rows.join(' '), enamel)
+}
+
+function animatedHelmet(hat, id, enamel, rim) {
+  const faces = mythicFaces(hat, id)
+  const paired = { ...enamel, ...pilotTrim(hat, id) }
+  const frames = []
+  return (c, x, y, lit, _blink, pressure, t = 0) => {
+    const frame = floor(t * 10) & 7
+    const key = lit ? frame + 8 : frame
+    const paint = (frames[key] ??= helmet(faces[frame], lit ? paired : enamel, rim))
+    // Keep the pilot's outline colored even on a hit. The gauntlets,
+    // trinket, weapon and armor already flash white together.
+    paint(c, x, y, lit, false, pressure)
+  }
 }
 
 function makePilot(id, look = {}, dye = 0) {
@@ -454,28 +473,32 @@ function makePilot(id, look = {}, dye = 0) {
   const shade = id ? cloth.B : cloth.R
   const accent = { O: light, F: face, R: shade }
   const top = crowns[id][hat]
+  const mythic = hat >= 13 && hat <= 16
   const facePlate = trophyFaces[hat - 5]?.[id]
   const pixels = top
     ? top + ' ' + art.helmet.trim().split(/\s+/).slice(id ? 7 : 4).join(' ')
     : facePlate || art.helmet
   const enamel = { ...metal, ...lens, ...accent, A: brass.a, Y: brass.y, e: '#79413d', E: '#bc7247' }
-  if (facePlate) {
+  if (facePlate || mythic) {
     enamel.U = shell?.[4] || (id ? brass.a : paints.w)
     enamel.H = shell?.[5] || paints.w
     if (id && !shell) Object.assign(enamel, { n: brass.r, b: brass.o, s: brass.y })
   }
+  if (mythic) Object.assign(enamel, mythicInk, { S: shell?.[3] || (id ? brass.y : paints.s) })
+  const rim = id ? '#ff9c3c' : '#53e3fc'
   return {
     key: look.key,
+    mythic: mythic ? hat : 0,
     pack: accessory(look.trinket),
     clothBase: (2 * dye + id) * 8,
     light, face, shade,
-    helmet: helmet(pixels, enamel, id ? '#ff9c3c' : '#53e3fc'),
-    rise: (facePlate || top) && !id ? 2 : 0,
+    helmet: mythic ? animatedHelmet(hat, id, enamel, rim) : helmet(pixels, enamel, rim),
+    rise: (facePlate || top || mythic) && !id ? 2 : 0,
     // Center the marshal's wide brim around the original eye apertures.
-    brim: hat === 5 ? 2 - id : 0,
+    brim: hat === 5 ? 2 - id : mythic ? 1 - id : 0,
     body: plate(art.body, metal),
     foot: plate(art.foot, metal),
-    hand: facePlate ? gauntlet(art.hand, id, hat - 5, enamel) : plate(art.hand, metal),
+    hand: facePlate || mythic ? gauntlet(art.hand, id, hat - 5, enamel) : plate(art.hand, metal),
     knotX: mark ? -11 : -8,
     knot: plate(badge(art.knot, mark), { ...cloth, O: scarf?.[5] || (id ? '#b8f8ff' : '#ffc26a'), F: light }),
   }
@@ -604,7 +627,8 @@ const flywheel = plate(`
 
 // The grip is (0,0), facing right. The armory can show the same moving parts
 // as the in-game weapons without needing a player or a target.
-export function drawWeapon(c, gun, t, kick = 0, flash = false) {
+export function drawWeapon(c, gun, t, kick = 0, flash = false, hat = 0) {
+  if (hat >= 13 && hat <= 16) return drawMythic(c, gun, t, kick, flash, hat)
   const y = gun === 'forge' ? -5 : gun === 'scatter' || gun === 'swarm' ? -4 : -3
   c.save()
   c.imageSmoothingEnabled = false
@@ -738,12 +762,13 @@ export function drawHero(c, p, t, lit = false, shoulder = 0, helmets = null, pre
   }
 
   function head() {
-    skin.helmet(c, headX - skin.brim, headY - skin.rise, lit, flash || (p.inv && floor(t * 14) % 2), pressure)
-    if (second) {
+    skin.helmet(c, headX - skin.brim, headY - skin.rise, lit, flash || (p.inv && floor(t * 14) % 2), pressure, t)
+    // Animated visors carry their own moving highlights.
+    if (second && !skin.mythic) {
       if ((t + 1) % 4.4 > 4.31 || dash) {
         for (const dx of [9, 14]) rect(c, '#', headX + dx, headY + 10, 3, 1)
       }
-    } else {
+    } else if (!skin.mythic) {
       // A tiny aperture moves inside the visor and briefly narrows on recoil.
       const squint = shooting > 1 || dash || (t + (p.id || 0)) % 4.4 > 4.31
       if (squint) rect(c, '#', headX + 8, headY + 6, 7, 1)
@@ -770,7 +795,7 @@ export function drawHero(c, p, t, lit = false, shoulder = 0, helmets = null, pre
   c.save()
   c.translate(grip, 2 + bob)
   c.rotate(barrel)
-  if (!hasMutation(p, 'arsenal')) drawWeapon(c, p.gun, t, shooting, flash)
+  if (!hasMutation(p, 'arsenal')) drawWeapon(c, p.gun, t, shooting, flash, skin.mythic)
   c.restore()
   if (!helmets && high) head()
   skin.hand(c, hand - 3, 1 + bob, flash)

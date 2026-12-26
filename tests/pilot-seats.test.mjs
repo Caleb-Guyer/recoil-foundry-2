@@ -32,6 +32,19 @@ test('No shoulder lean against the screen edge, in solo play or next to a downed
   }
 })
 
+test('wide Mythic helmets lean off the edge unless a partner needs room', () => {
+  for (const hat of [13, 14, 15, 16]) {
+    const p = Object.freeze({ id: 0, x: 108, y: 110, hp: 1, look: { hat } })
+    const q = Object.freeze({ ...p, id: 1, x: 604 })
+    const g = { cam: 100, players: [p, q] }
+    assert.equal(shoulderRoom(g, p), 6)
+    assert.equal(shoulderRoom(g, q), -6)
+    assert.equal(shoulderRoom(g, p, 2), 4)
+    g.players[1] = { ...q, x: p.x }
+    assert.deepEqual(g.players.map(v => shoulderRoom(g, v)), [-2, 7])
+  }
+})
+
 test('A single pixel of drift cannot swap stacked helmets or badges back and forth', () => {
   const players = [0, 1].map((id) => ({ id, hp: 5, x: 304, y: 32 }))
   const g = { players, cam: 0, lift: 0 }

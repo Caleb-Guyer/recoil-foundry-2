@@ -47,6 +47,7 @@ export const fresh = () => ({
   chain: 0,
   wins: 0,
   difficultyClears: 0,
+  loopRank: 0,
   score: 0,
   furthest: 0,
   runs: 0,

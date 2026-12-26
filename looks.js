@@ -19,6 +19,7 @@ export const colors = [
 export const hats = [
   'Classic', 'Slipstream', 'Alley cat', 'Goggles', 'Mohawk',
   'Dust devil', 'Abyss', 'Hornet', 'Ironclad', 'Wisp', 'Last call', 'Regent', 'Jackrabbit',
+  'Paradox', 'Wyrmfire', 'Seraph', 'Ninefold',
 ]
 export const marks = ['Stripes', 'Bolt', 'Star', 'Skull', 'Heart', 'Wings']
 export const skies = [

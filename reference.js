@@ -388,7 +388,8 @@ function mastery(c, a) {
     text(c, compact(n), 145, y + 8, hot ? ink : n ? mint : fog, 1, 'right')
     bound(a, i, 9, y, 161, 25, 'hover')
   }
-  at(c, id === 'twin' ? 439 : 412, 70, 3, () => drawWeapon(c, id, clock(a)))
+  at(c, id === 'twin' ? 439 : 412, 70, 3, () =>
+    drawWeapon(c, id, clock(a), 0, false, a.opts.looks?.[a.wardrobe?.cover ?? 0]?.hat))
   type(c, 'Starter parts', 198, 54, sun)
   text(
     c,

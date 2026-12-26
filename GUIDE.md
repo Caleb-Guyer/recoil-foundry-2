@@ -44,7 +44,7 @@ Your browser remembers the outfits alongside your options. You can change them b
 
 ### Earning cosmetics
 
-Select **Rewards** at the bottom of the paint shop. Switch between **Skins**, **Gear** and **Scenes** with left and right. Up and down preview each item and show its goal. Press **B** on a keyboard or **RB** on a controller for a full title preview, even for locked rewards. **Try on** applies an earned reward to your draft. Save from the shop to keep it.
+Select **Rewards** at the bottom of the paint shop. Switch between **Skins**, **Gear**, **Scenes** and **Mythic** with left and right. Up and down preview each item and show its goal. Press **B** on a keyboard or **RB** on a controller for a full title preview, even for locked rewards. **Try on** applies an earned reward to your draft. Save from the shop to keep it.
 
 Each of the 15 bosses awards one skin or accessory. Both pilots can wear it, including in the same fight. Use **Design** to load a complete outfit or **Helmet** to keep your own paint. Accessories fit every skin. Practice fights give no career rewards.
 
@@ -65,6 +65,19 @@ Collect a winged key high above the train and take its secret ticket when offere
 | Clear Hard | Eclipse scene |
 
 Career backups carry your progress toward rewards. Outfits and title selections stay in the local browser. Earlier careers get credit for recorded wins, challenge milestones and secret guardians. Older saves did not track perfect boss legs or every detour. A route recorded in a current checkpoint also counts.
+
+### Mythic sets
+
+On the **Mythic** tab, press **X** or click the weapon to cycle through all eight finishes. Each set follows its helmet, so you can repaint the armor and add accessories while keeping the matching gun, muzzle flash and kick trail. Previewing a gun leaves your loadout alone.
+
+| Set | How to earn it | Signature details |
+| --- | --- | --- |
+| Paradox | Choose Loop after a win | Orbiting rings and a gravity lens at the muzzle |
+| Wyrmfire | Finish a return trip on any difficulty | Dragon crest and forked flames |
+| Seraph | Beat Overtime | Winged halo and feathered flashes |
+| Ninefold | Finish a return trip on Overtime | Fox mask, dancing tails and curling wisps |
+
+Both Express and Main Line count, solo or in co-op. For Ninefold, win on Overtime, choose Loop and win again on that ride. Older saves get credit for recorded Overtime clears, return-trip bosses and active loops. A previous Conductor kill counts toward Wyrmfire. Older boss logs did not record the difficulty of the loop.
 
 ## Reading a fight
 

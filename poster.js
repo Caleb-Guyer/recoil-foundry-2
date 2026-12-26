@@ -5,6 +5,7 @@ import { evening, freight, nearBank } from './departure.js'
 import { backdrop, tintSky, movingSky } from './title-sky.js'
 import { costume, behindHelmet, crown, apertures, twinLenses, patch } from './portrait-art.js'
 import { prizeHelmet, prizeJacket, backMount } from './prize-art.js'
+import { mythicHead, mythicBarrel, mythicCoat } from './mythic-portrait.js'
 
 const ink = '#121327'
 // Scan-convert the key art on the game's own pixel grid. All points are
@@ -425,7 +426,8 @@ function jacket(c, suit, enamel) {
   p(enamel?.[3] || '#acc5c5', 248, 262, 258, 250, 274, 244, 290, 249, 300, 263, 284, 257, 264, 256)
   p(enamel?.[5] || '#fff3c1', 262, 250, 274, 244, 289, 249, 298, 260, 286, 253)
   p('#ed7957', 290, 252, 301, 264, 301, 272, 294, 264)
-  if (suit.hat >= 5) prizeJacket(c, p, suit)
+  if (suit.hat >= 13) mythicCoat(c, p, suit)
+  else if (suit.hat >= 5) prizeJacket(c, p, suit)
   if (suit.mark) return patch(c, p, suit)
   p(ink, 247, 279, 263, 266, 275, 266, 282, 271, 282, 277, 264, 273, 251, 282)
   p(suit.scarf?.[3] || '#df5342', 252, 277, 264, 268, 275, 268, 279, 272, 264, 270)
@@ -556,7 +558,7 @@ function knot(c, cloth) {
 
 // Rivet gun. Author on its own axes, then align the metalwork and the
 // glove to a 3:4 pitch without rotating or interpolating the sprite.
-function rivet(c, suit) {
+function rivet(c, suit, phase) {
   const navy = '#2d2f4b',
     violet = '#474b6b',
     steel = '#7996b1',
@@ -633,6 +635,7 @@ function rivet(c, suit) {
   p(violet, 65, 34, 67, 19, 73, 14, 80, 14, 82, 17, 72, 25, 70, 34)
   p(steel, 67, 23, 67, 19, 73, 14, 80, 14, 81, 16, 74, 18)
   bar(orange, 89, 32, 13, 3)
+  if (phase != null) mythicBarrel(p, bar, suit, phase)
 }
 
 // A short section of the coal car stays in frame through the full sway.
@@ -702,11 +705,15 @@ function prepare(look) {
   const suit = costume(look)
   const enamel = suit.second ? suit.shell : look?.shell
   const coat = part(210, 202, 170, 86, (b) => jacket(b, suit, enamel))
-  const head = part(232, 90, 138, 131, (b) => helmet(b, suit))
   const scarf = part(238, 192, 104, 50, (b) => {
     collar(b, suit.scarf)
     knot(b, suit.scarf)
   })
+  // Only the current outfit for each seat owns a strip. Paint its poses
+  // lazily so sliding past an outfit in the shop costs just one cel.
+  if (suit.hat >= 13)
+    return (portraits[id] = { key: look.key, coat, scarf, cloth: suit.scarf, suit, poses: [] })
+  const head = part(232, 90, 138, 131, (b) => helmet(b, suit))
   const gun = part(288, 186, 154, 109, (b) => rivet(b, suit))
   const glass = part(311, 155, 44, 26, (b) => {
     if (suit.second) apertures((color, ...v) => shape(b, color, ...v), '#fffbe3')
@@ -726,8 +733,20 @@ function mount(c, id, t) {
   c.drawImage(layer, 212, 96)
 }
 
+function motion({ poses, suit }, t) {
+  const frame = Math.floor(t * 12) & 15
+  if (poses[frame]) return poses[frame]
+  const phase = frame * Math.PI / 8
+  const head = part(232, 90, 148, 131, b =>
+    mythicHead(b, (col, ...xy) => shape(b, col, ...xy), suit, phase))
+  const gun = part(288, 174, 164, 121, b => rivet(b, suit, phase))
+  return (poses[frame] = { head, gun })
+}
+
 export function portrait(c, t, look) {
-  const { coat, head, scarf, gun, glass, cloth } = prepare(look)
+  const layer = prepare(look)
+  const { coat, scarf, glass, cloth } = layer
+  const { head, gun } = layer.poses ? motion(layer, t) : layer
   // The breath leads the weight of the gauntlet. Every few breaths
   // the pilot lifts their head to follow the passing engine.
   const breath = t * 2.42
@@ -741,11 +760,11 @@ export function portrait(c, t, look) {
   c.save()
   c.translate(R(2 * glance + Math.sin(breath) * 0.8), R(-Math.cos(breath - 0.35) - 2 * glance))
   c.drawImage(head, 232, 90)
-  reflection(c, glass, ((t + 4.25) % 5.19) / 0.7)
+  if (glass) reflection(c, glass, ((t + 4.25) % 5.19) / 0.7)
   c.restore()
   c.drawImage(scarf, 238, 192)
   c.restore()
-  c.drawImage(gun, 288 + R(Math.sin(breath - 0.7)), 186 - R(2 * Math.cos(breath - 0.74) + glance))
+  c.drawImage(gun, 288 + R(Math.sin(breath - 0.7)), (glass ? 186 : 174) - R(2 * Math.cos(breath - 0.74) + glance))
 }
 
 function steam(c, t) {

@@ -1,5 +1,5 @@
 import { fresh, mods, guns, regular, allBosses as bosses } from './catalog.js'
-import { clearCount } from './difficulty.js'
+import { clearCount, loopRank } from './difficulty.js'
 import { visitedSidings } from './sidings.js'
 
 // Career backups contain only achievements and counters, never live world state.
@@ -23,8 +23,9 @@ export function mergeCareer(prof, data) {
     next = { ...prof }
   // A legacy win counts once. Combining careers cannot skip a difficulty.
   next.difficultyClears = Math.max(clearCount(prof), clearCount(source))
+  next.loopRank = Math.max(loopRank(prof), loopRank(source))
   for (let [k, v] of Object.entries(fresh())) {
-    if (k === 'difficultyClears' || typeof v !== 'number' || !sane(source[k])) continue
+    if (k === 'difficultyClears' || k === 'loopRank' || typeof v !== 'number' || !sane(source[k])) continue
     if (k === 'bestTime' || k === 'expressTime') {
       if (source[k] > 0) next[k] = Math.min(next[k] || Infinity, source[k])
     } else next[k] = Math.max(next[k], Math.floor(source[k]))
@@ -33,7 +34,7 @@ export function mergeCareer(prof, data) {
   next.sidings = { ...visitedSidings(prof), ...visitedSidings(source) }
   for (const k of [...Object.keys(regular), ...bosses, 'ripper', 'ringer', 'midas']) {
     const n = source.defeated?.[k]
-    if (sane(n) && n >= 1) next.defeated[k] = Math.max(next.defeated[k] || 0, Math.floor(n))
+    if (Number.isSafeInteger(n) && n >= 1) next.defeated[k] = Math.max(next.defeated[k] || 0, n)
   }
   next.mastery = { ...prof.mastery }
   for (const id of Object.keys(guns))

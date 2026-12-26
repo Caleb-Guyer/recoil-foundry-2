@@ -1,5 +1,6 @@
 import { hasMutation, pods, reflection, ventPoint } from './mutations.js'
 import { drawWeapon } from './actors.js'
+import { accent } from './signature-fx.js'
 import { fieldOffset, seat, ink, rule } from './combat-ui.js'
 import { leftSeat } from './pilot-hud.js'
 import { R, rect as r, line, disk, roundSprite, clamp, cream, gold } from './ink.js'
@@ -51,7 +52,8 @@ function profile(c, p, kick, t) {
     r(c, x + 12, -2, 4, 5, ink)
     r(c, x + 13, -1, 2, 3, tone)
   }
-  r(c, x + end - 2, 0, 2, 1, cream)
+  // In a dense volley the muzzle keeps its enamel on the narrow profile.
+  r(c, x + end - 2, 0, 2, 1, accent(p.look?.hat) || cream)
 }
 
 function arsenal(c, g, p, t, pressure) {
@@ -82,7 +84,7 @@ function arsenal(c, g, p, t, pressure) {
     c.rotate(Math.atan2(dy, d * dx))
     if (fade < 0.96) {
       c.globalAlpha = alpha * space * (1 - fade)
-      drawWeapon(c, p.gun, t, kick)
+      drawWeapon(c, p.gun, t, kick, false, p.look?.hat)
     }
     if (fade > 0.04) {
       c.globalAlpha = alpha * fade * (0.22 + 0.55 * space)

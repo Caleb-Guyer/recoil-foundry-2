@@ -1,6 +1,6 @@
 import { allJobs, canHunt, loopBosses } from './catalog.js'
 import { guardianNames } from './guardians.js'
-import { clearCount } from './difficulty.js'
+import { clearCount, loopRank } from './difficulty.js'
 import { hats, trinkets, skies, outfit } from './looks.js'
 
 // Keys are stable across sorting, career imports and the two pilot seats.
@@ -68,6 +68,15 @@ export const collections = [
       reward('sky', 8, 'Finish a run on Hard', clearCount, 3),
     ],
   },
+  {
+    name: 'Mythic', weapons: true,
+    items: [
+      reward('hat', 13, 'Start a loop after a win', p => +(loopRank(p) >= 1)),
+      reward('hat', 14, 'Finish a full loop', p => +(loopRank(p) >= 2)),
+      reward('hat', 15, 'Beat Overtime', p => +(clearCount(p) === 4)),
+      reward('hat', 16, 'Finish a loop on Overtime', p => +(loopRank(p) === 3 && clearCount(p) === 4)),
+    ],
+  },
 ]
 export const rewards = collections.flatMap(group => group.items)
 export const earned = p => new Set(rewards.filter(v => v.progress(p) >= v.target).map(v => v.key))
@@ -92,6 +101,7 @@ export function enforce(rack, owned) {
 export const liveries = [
   [5, 4, 5, 3, 2], [6, 7, 8, 5, 0], [7, 5, 12, 2, 5], [8, 2, 4, 3, 1],
   [9, 10, 7, 8, 3], [10, 9, 5, 1, 0], [11, 5, 11, 10, 2], [12, 1, 12, 7, 4],
+  [13, 2, 8, 10, 2], [14, 3, 5, 4, 1], [15, 1, 5, 8, 5], [16, 10, 7, 12, 4],
 ].map(([hat, shell, visor, scarf, mark]) => ({
   name: hats[hat], look: { hat, shell, visor, scarf, mark },
 }))

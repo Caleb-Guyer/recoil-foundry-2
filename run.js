@@ -243,6 +243,7 @@ export function loopRide(g) {
   if (!canLoop(g)) return false
   g.origin ??= { seed: g.seed, intro: g.intro, firstStops: g.firstStops, rematch: g.rematch }
   g.loop = (g.loop || 0) + 1
+  g.profile.loopRank = Math.max(1, g.profile.loopRank || 0)
   g.pursuers = [...new Set([...g.path.map(t => t.job).filter(id => midbosses.includes(id)),
     ...(g.pursuers || [])])]
   const last = g.firstBoss
@@ -1100,6 +1101,8 @@ export function complete(g) {
         record(g, 'longWins')
         profile.bestTime = Math.min(profile.bestTime || Infinity, g.time)
       }
+    } else if (!g.practice) {
+      profile.loopRank = Math.max(profile.loopRank || 0, g.difficulty === 3 ? 3 : 2)
     }
     g.mode = 'win'
     sound(g, 'win')

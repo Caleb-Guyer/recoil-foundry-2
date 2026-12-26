@@ -69,6 +69,7 @@ import { drawTrack } from './track.js'
 import { world } from './world.js'
 import { drawShots, drawHostiles } from './shot-art.js'
 import { drawHero, drawFoe, muzzlePose } from './actors.js'
+import { mythic, signatureFlash, signatureWake } from './signature-fx.js'
 import { drawDeck, drawPlatform } from './train.js'
 import { drawMarshal, drawLoop } from './marshal.js'
 import { drawBoss, drawBaron, drawTwins } from './boss.js'
@@ -528,19 +529,37 @@ export function machine(c, g, e, t, pads, prompts) {
 }
 // Lean into free space only while helmets overlap. Use the same
 // left/right tie break as the HUD and protect a pilot against a wall.
-export function shoulderRoom(g, p) {
+export function shoulderRoom(g, p, shake = 0) {
   const other = g.players[1 - p.id]
+  const x = R(p.x) - R(g.cam)
+  // Keep the outer moving parts of a wide helmet on the train. Ease
+  // off as a partner approaches so the two faces can still lean apart.
+  if (mythic(p.look?.hat) && p.hp && (x < 22 || x > 490)) {
+    const screen = x + shake
+    const edge = clamp(screen, 14, 498) - screen
+    const space = other?.hp ? Math.max(abs(p.x - other.x), abs(p.y - other.y) * 1.5) : 36
+    if (edge && space > 18) return R(clamp(edge, -7, 7) * clamp((space - 18) / 18, 0, 1))
+  }
   if (!other?.hp || other === p || !p.hp) return 0
   const dx = R(other.x) - R(p.x)
   const sign = p.id === leftSeat(g) ? -1 : 1
   const space = clamp(14 + sign * dx, 0, 14) * clamp((16 - abs(p.y - other.y)) / 8, 0, 1)
-  const x = R(p.x) - R(g.cam)
   const edge = sign < 0 ? x : 512 - x
   const offset = R(Math.min(space / 2, Math.max(0, edge - 6)))
   return offset ? sign * offset : 0
 }
 
-function flash(c, x, y, angle, u, tint) {
+function flash(c, x, y, angle, u, tint, p, g, load) {
+  if (mythic(p?.look?.hat)) {
+    const other = g.players[1 - p.id]
+    // A crossing can put a partner directly against either muzzle.
+    // Ease the flare down before their outline reaches it.
+    if (other?.hp) {
+      const dx = x - other.x, dy = y - other.y
+      load = Math.max(load, clamp(1.25 - (dx * dx + dy * dy) / 1200, 0, 1))
+    }
+    return signatureFlash(c, p.look.hat, p.id, x, y, angle, u, load)
+  }
   x = R(x)
   y = R(y)
   const scale = 1 - 0.77 * u
@@ -747,8 +766,11 @@ function fx(c, f, g, load = 0, sparks = f.n) {
   }
   if (f.type === 'trail') {
     c.globalAlpha *= 0.62 * (1 - u)
-    // One mint streak and two gold streaks follow the dash path.
-    if (col === gold) {
+    // Dash trails use the two seat colors. Leave mutation trails alone.
+    const id = col === gold ? 1 : col === mint ? 0 : -1
+    const hat = g.players[id]?.look?.hat
+    if (mythic(hat)) signatureWake(c, hat, id, x, y, u, load)
+    else if (col === gold) {
       r(c, x - 4, y - 6, 9, 4, col)
       r(c, x - 4, y + 2, 9, 4, col)
     } else roundSprite(c, x, y, 5, col)
@@ -759,10 +781,10 @@ function fx(c, f, g, load = 0, sparks = f.n) {
     if (!p) flash(c, x, y, n, u, gold)
     else if (p.hp && cos(p.angle - n) > 0.65) {
       const front = muzzlePose(p, g.clock)
-      flash(c, front.x, front.y, front.angle, u, seat(p))
+      flash(c, front.x, front.y, front.angle, u, seat(p), p, g, load)
       if (p.gun === 'twin') {
         const rear = muzzlePose(p, g.clock, true)
-        flash(c, rear.x, rear.y, rear.angle, u, seat(p))
+        flash(c, rear.x, rear.y, rear.angle, u, seat(p), p, g, load)
       }
     }
   }
@@ -863,7 +885,7 @@ export function playfield(
     const pilots = () => {
       for (const p of g.players)
         if (p.hp)
-          at(c, p.x, p.y, 1, () => drawHero(c, p, t, pair, shoulderRoom(g, p), null, load))
+          at(c, p.x, p.y, 1, () => drawHero(c, p, t, pair, shoulderRoom(g, p, sx), null, load))
     }
     entrance(c, g, arrival, machine, pilots, sy)
     c.restore()
@@ -1114,7 +1136,7 @@ export function playfield(
   const helmets = close ? [] : null
   for (const p of pilots) {
     if (!p.hp || (!pair && p.inv && floor(t * 18) % 2)) c.globalAlpha = 0.48
-    at(c, p.x, p.y, 1, () => drawHero(c, p, t, pair && p.hp > 0, shoulderRoom(g, p), helmets, load))
+    at(c, p.x, p.y, 1, () => drawHero(c, p, t, pair && p.hp > 0, shoulderRoom(g, p, sx), helmets, load))
     c.globalAlpha = 1
   }
   if (helmets) for (const paint of helmets) paint()
