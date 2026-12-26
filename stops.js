@@ -417,7 +417,7 @@ function ticket(c, a, i, t, shared, bonus, hint) {
   if (pinned) stamp(c, 'Pin', x + 5, hint || link ? 69 : 42, mint)
   if (growth) stamp(c, 'Evolve', x + 107, 42, sun)
   const pilot = !taken && ticketPilot(g, b.id)
-  if (pilot) pilotHelmet(c, pilot.id, x + 140, growth ? 73 : 52)
+  if (pilot) pilotHelmet(c, pilot.id, x + 140, growth ? 73 : 52, pilot.look)
   if (hot && !taken) blade(c, x, 90, 156, 24)
   // Leave the selection stripe clear without moving the title on hover.
   const shift = Math.max(0, Math.ceil((measure(mod[0]) - 116) / 2))

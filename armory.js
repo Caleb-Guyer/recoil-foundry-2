@@ -105,7 +105,7 @@ function cycle(c, a, cy, y, h) {
   bound(a, null, 350, y, 153, h, 'ArrowRight')
 }
 
-function range(c, id, pilot, buddy, t) {
+function range(c, id, pilot, buddy, t, look) {
   const [, , cd, recoil, , pellets, speed, spread] = guns[id]
   const x = buddy ? 352 : 321,
     y = pilot ? 95 : 93,
@@ -115,7 +115,7 @@ function range(c, id, pilot, buddy, t) {
     strength = Math.max(0, 1 - shot / 0.16) * Math.min(1, recoil / 145)
   const angle = id === 'forge' ? -0.29 : -0.12
   at(c, x, y, 4, () =>
-    drawHero(c, { id: pilot, ground: true, vx: 0, gun: id, angle, fireAnim: strength }, t),
+    drawHero(c, { id: pilot, look, ground: true, vx: 0, gun: id, angle, fireAnim: strength }, t),
   )
   const start = x + 76
   // One short burst, then enough breathing room to inspect the gun.
@@ -254,7 +254,7 @@ export function garage(c, a) {
   const k = p ? a.starter : pool[roll],
     t = a.opts.calm ? 0 : a.t
   const buddy = s.mail && a.opts.pup
-  stage(c, ranges.arm[a.cursor], t, () => range(c, id, p, buddy, t))
+  stage(c, ranges.arm[a.cursor], t, () => range(c, id, p, buddy, t, a.opts.looks?.[p]))
   picker(c, a, false, p, 'Choose a gun', t)
   side(c, a, 'KeyQ', a.totalLegs === 10 ? 'Express   10 legs' : 'Main Line   24 legs', 352, 11)
   bound(a, null, 347, 0, 165, 36, 'KeyQ')
@@ -368,6 +368,7 @@ function demo(c, a, id, pilot, second, t) {
   const flying = id === 'cr_wing'
   const p = {
     id: pilot,
+    look: a.opts.looks?.[pilot],
     hp: 1,
     core: id,
     second: second ? a.cores[pilot] : null,

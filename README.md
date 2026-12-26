@@ -4,13 +4,15 @@
 
 A solo and local co-op action roguelite aboard a runaway train. Fire down to launch yourself, kick wrecks through a crowd, and stack weapons, mutations and freight as you pick your route.
 
-**Desktop playtest v0.62.0** · Work in progress
+**Desktop playtest v0.63.0** · Work in progress
 
 ## First ride
 
 Press any key, click the game or press a controller button to open the menu. Choose **Ride solo** or **Local co-op**, then press **Enter** on Easy. Use the arrow keys to navigate menus and **Esc** to pause.
 
 On a fresh save, press **X** on Easy to choose your own weapon and core. You can move or fire as soon as you depart to skip the launch animation.
+
+Open **Skins** to paint three outfits for each pilot. Pick a helmet, armor, visor, scarf and shoulder patch. Choose **Title pilot** and **Scenery** to design the opening shot. Press **B** to preview it and **Enter** in the shop to save.
 
 Each of the 14 regions has its own music. Listen for the extra instruments as a fight heats up, or watch the forge hammer in the Kilns strike in time.
 

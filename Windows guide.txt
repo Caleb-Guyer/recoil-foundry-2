@@ -1,6 +1,8 @@
-RECOIL FOUNDRY 2    /    WINDOWS    /    0.62.0
+RECOIL FOUNDRY 2    /    WINDOWS    /    0.63.0
 
 Press any key, click the game or press a controller button to open the menu.
+Skins lets you paint both pilots and change the title scene.
+Press Q to switch pilots, B to preview the title and Enter to save in the shop.
 Pick Ride solo or Local co-op, then press Enter on Easy.
 Use A/D to move, W to jump and hold F to fire. P2 uses the arrows and K.
 The goal is at the top. Esc shows controls, gear and the optional job.

@@ -318,6 +318,11 @@ export function book(c, a) {
   footer(c, a, [...items, ['KeyX', 'Fusions', mint], back])
 }
 
+function previewLook(a, id) {
+  const pilot = a.g?.players[id]
+  return pilot ? pilot.look : a.opts.looks?.[id]
+}
+
 function ranksPage(c, a) {
   const p = a.prof,
     current = rank(p)
@@ -326,7 +331,10 @@ function ranksPage(c, a) {
   c.translate(-249, -27)
   world(c, 0, 0, t, a.opts.calm)
   c.restore()
-  at(c, 85, 91, 3, () => drawHero(c, { id: 0, gun: 'rivet', ground: true, vx: 0, angle: -0.12 }, t))
+  const look = previewLook(a, 0)
+  at(c, 85, 91, 3, () =>
+    drawHero(c, { id: 0, look, gun: 'rivet', ground: true, vx: 0, angle: -0.12 }, t),
+  )
   r(c, 0, 121, 178, 139, ink)
   r(c, 0, 121, 178, 2, sun)
   r(c, 178, 38, 334, 222, panel)
@@ -579,12 +587,11 @@ export function directions(c, a) {
   for (const [j, col] of ['Action', 'Pilot 1', 'Pilot 2', 'Pad'].entries()) {
     const tint = j === 1 ? mint : j === 2 ? sun : cream
     if (j === 1 || j === 2) {
+      const id = j - 1
+      const gun = id ? 'scatter' : 'rivet'
+      const look = previewLook(a, id)
       at(c, columns[j] + 10, 52, 1, () =>
-        drawHero(
-          c,
-          { gun: j === 1 ? 'rivet' : 'scatter', id: j - 1, ground: true, vx: 0, angle: -0.17 },
-          0,
-        ),
+        drawHero(c, { gun, id, look, ground: true, vx: 0, angle: -0.17 }, 0),
       )
     }
     type(c, col, columns[j] + (j === 1 || j === 2 ? 40 : 0), 46, tint)

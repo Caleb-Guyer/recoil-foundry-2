@@ -909,7 +909,7 @@ function draw(c, g, p, t, s) {
       for (let row = -24; row < 26; row += 3) c.rect(-30, row, 60, 2)
       c.clip()
       c.globalAlpha = 0.4
-      drawHero(c, d.pose, t)
+      drawHero(c, p.look ? { ...d.pose, look: p.look } : d.pose, t)
       c.restore()
       c.globalAlpha = 0.62
       for (let j = 0; j < 3; j++) {

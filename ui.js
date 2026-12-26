@@ -5,6 +5,7 @@ import { rect as r, cream, dark } from './ink.js'
 import { battle } from './battle.js'
 import { bound } from './panels.js'
 import { title } from './title.js'
+import { skins } from './skins.js'
 import { garage, engine } from './armory.js'
 import { radio, salvage, draft } from './stops.js'
 import { book, ledger, records, journal, posters, directions } from './reference.js'
@@ -17,6 +18,9 @@ export function render(c, a) {
     case 'title':
     case 'replace':
       title(c, a, bound)
+      break
+    case 'skins':
+      skins(c, a)
       break
     case 'finals':
       finals(c, a)

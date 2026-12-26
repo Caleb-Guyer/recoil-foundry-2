@@ -24,11 +24,29 @@ On Easy, press X for **Choose gear** if you want to pick your own loadout, try E
 
 This 52nd desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
 
+## Skins
+
+Open **Skins** on the main menu. Each pilot gets three outfits, A through C. The selected slot is the one you wear. Start with a design or change each part yourself. The runner above the portrait shows how the colors and helmet look in motion. Everything in the shop is available from the first ride.
+
+| In the paint shop | Keyboard | Controller |
+| --- | --- | --- |
+| Select a row and change it | Up or down, then left or right | D-pad |
+| Switch pilots | Q | Y |
+| Shuffle this outfit | X | X |
+| Restore this outfit's factory colors and parts | R | LB |
+| Preview the opening shot | B | RB |
+| Save both pilots and the title | Enter | A |
+| Discard changes | Esc | B |
+
+Set **Title pilot** to choose who appears on the main menu and **Scenery** to choose the sky. A custom outfit or P2 also brings the pilot into the opening shot. Factory P1 keeps the original wide view of the train. Press any key to return from the preview.
+
+Your browser remembers the outfits alongside your options. You can change them before continuing a ride. Your loadout, stats, hitboxes and checkpoint stay the same.
+
 ## Reading a fight
 
 On the return loop, leave the Kestrel’s filled red circle before the barbs close. The open mint circles mark kick targets. Jump above the bright crest of the Kiln King's wave. The Conductor's warning changes as the train clears the last pilot in its path.
 
-P1 has a cyan dome and P2 has twin orange exhausts. After the opening lessons, the pilot numbers return when a move calls for them. Watch for short arrows and timed inputs near your helmet. Two slashes show kick charges and the segmented bar beside the core icon shows its cooldown. Press Esc to check your gear, scrap and clock during a boss fight.
+P1 keeps a cyan outline and P2 keeps an orange outline and twin exhausts, even in matching outfits. After the opening lessons, the pilot numbers return when a move calls for them. Watch for short arrows and timed inputs near your helmet. Two slashes show kick charges and the segmented bar beside the core icon shows its cooldown. Press Esc to check your gear, scrap and clock during a boss fight.
 
 Crowded volleys automatically shorten their trails around both pilots. Primary fire stays bright while secondary rounds shrink and distant effects settle into the background. Red danger markers and mint counter windows keep their full strength. The renderer combines sparks from simultaneous impacts without changing the hits.
 

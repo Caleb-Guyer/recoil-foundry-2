@@ -2,6 +2,8 @@ import { rect as r, line, disk, random, canvas, R } from './ink.js'
 import { drawBoss } from './boss.js'
 import { insertCut } from './scanline.js'
 import { evening, freight, nearBank } from './departure.js'
+import { backdrop, tintSky } from './title-sky.js'
+import { costume, behindHelmet, crown, apertures, twinLenses, patch } from './portrait-art.js'
 
 const ink = '#121327'
 // Scan-convert the key art on the game's own pixel grid. All points are
@@ -295,14 +297,11 @@ function shade(c) {
 function visor(c, color) {
   shape(c, color, 311, 168, 321, 161, 345, 155, 355, 155, 353, 171, 344, 176, 319, 181, 312, 178)
 }
-function helmet(c) {
+function helmet(c, suit) {
   const p = (col, ...v) => shape(c, col, ...v)
-  const navy = '#29304c',
-    slate = '#495578',
-    blue = '#7693a9',
-    steel = '#b8cdcc'
-  const ivory = '#fff6d4',
-    sand = '#ffc07b'
+  const [navy, slate, blue, steel, ivory, gloss] = suit.shell
+  const sand = '#ffc07b'
+  behindHelmet(p, suit)
   p(
     ink,
     257,
@@ -361,7 +360,7 @@ function helmet(c) {
     170,
   )
   p(ivory, 275, 155, 278, 139, 296, 129, 324, 124, 339, 127, 349, 136, 352, 145, 308, 160)
-  p('#ffffff', 288, 139, 300, 130, 327, 125, 339, 128, 347, 136, 320, 133)
+  p(gloss, 288, 139, 300, 130, 327, 125, 339, 128, 347, 136, 320, 133)
   p(sand, 332, 126, 340, 127, 349, 136, 353, 145, 349, 144, 344, 134)
   p(blue, 261, 167, 264, 150, 275, 136, 292, 129, 281, 139, 278, 152, 289, 159, 289, 169)
   p(slate, 261, 167, 263, 153, 274, 141, 270, 154, 275, 165)
@@ -381,13 +380,17 @@ function helmet(c) {
   p(navy, 296, 164, 308, 151, 336, 143, 352, 144, 354, 150, 320, 157)
   p(slate, 298, 162, 308, 152, 337, 143, 351, 144, 332, 148)
   p(blue, 304, 156, 308, 152, 335, 144, 336, 146)
-  p('#13565e', 305, 167, 317, 160, 345, 154, 355, 154, 353, 174, 346, 180, 317, 186, 308, 181)
-  visor(c, '#1cb6aa')
-  p('#43ffcf', 316, 166, 343, 157, 355, 156, 353, 170, 331, 175, 320, 174)
-  p('#c4ffde', 330, 163, 345, 158, 355, 157, 354, 165, 337, 169)
-  p('#ffffff', 340, 161, 354, 158, 354, 161, 342, 164)
-  p('#aaffda', 319, 166, 322, 165, 327, 174, 324, 175)
-  p('#174153', 310, 177, 315, 181, 348, 175, 344, 180, 318, 185, 309, 182)
+  if (suit.second) twinLenses(p, suit.visor)
+  else {
+    const v = suit.visor
+    p(v?.[1] || '#13565e', 305, 167, 317, 160, 345, 154, 355, 154, 353, 174, 346, 180, 317, 186, 308, 181)
+    visor(c, v?.[2] || '#1cb6aa')
+    p(v?.[3] || '#43ffcf', 316, 166, 343, 157, 355, 156, 353, 170, 331, 175, 320, 174)
+    p(v?.[4] || '#c4ffde', 330, 163, 345, 158, 355, 157, 354, 165, 337, 169)
+    p(v?.[5] || '#ffffff', 340, 161, 354, 158, 354, 161, 342, 164)
+    p(v?.[4] || '#aaffda', 319, 166, 322, 165, 327, 174, 324, 175)
+    p(v?.[0] || '#174153', 310, 177, 315, 181, 348, 175, 344, 180, 318, 185, 309, 182)
+  }
   // The ear guard and paired vents are in shadow.
   p(ink, 253, 170, 263, 163, 278, 161, 289, 166, 293, 185, 281, 197, 266, 197, 254, 188)
   p(navy, 257, 172, 264, 166, 277, 164, 286, 168, 289, 184, 278, 194, 265, 193, 257, 186)
@@ -399,9 +402,10 @@ function helmet(c) {
   for (let i = 0; i < 3; i++) line(c, 295 + i * 4, 189 - i, 298 + i * 4, 197 - i, navy, 2)
   line(c, 336, 191, 341, 190, sand, 2)
   r(c, 288, 149, 2, 2, blue)
+  crown(c, p, suit)
 }
 
-function jacket(c) {
+function jacket(c, suit, enamel) {
   const p = (col, ...v) => shape(c, col, ...v)
   p(ink, 211, 288, 229, 244, 245, 234, 272, 205, 311, 203, 334, 214, 356, 250, 378, 288)
   p('#34253f', 226, 284, 248, 237, 272, 224, 301, 234, 327, 282)
@@ -412,18 +416,19 @@ function jacket(c) {
   p(ink, 266, 274, 312, 231, 328, 240, 305, 288, 264, 288)
   p('#38314b', 277, 272, 312, 235, 322, 241, 294, 288, 272, 288)
   p('#773f4b', 297, 258, 312, 238, 321, 242, 311, 255)
-  // Ivory pauldron over the pilot's rear shoulder
+  // The pauldron catches more reflected light than the helmet.
   p(ink, 231, 288, 239, 263, 254, 246, 274, 240, 293, 246, 307, 267, 305, 288)
-  p('#333451', 236, 288, 242, 265, 256, 250, 274, 244, 290, 249, 303, 268, 301, 288)
-  p('#5d6a89', 242, 274, 245, 264, 256, 250, 274, 244, 290, 249, 300, 263, 285, 260, 257, 265)
-  p('#acc5c5', 248, 262, 258, 250, 274, 244, 290, 249, 300, 263, 284, 257, 264, 256)
-  p('#fff3c1', 262, 250, 274, 244, 289, 249, 298, 260, 286, 253)
+  p(enamel?.[1] || '#333451', 236, 288, 242, 265, 256, 250, 274, 244, 290, 249, 303, 268, 301, 288)
+  p(enamel?.[2] || '#5d6a89', 242, 274, 245, 264, 256, 250, 274, 244, 290, 249, 300, 263, 285, 260, 257, 265)
+  p(enamel?.[3] || '#acc5c5', 248, 262, 258, 250, 274, 244, 290, 249, 300, 263, 284, 257, 264, 256)
+  p(enamel?.[5] || '#fff3c1', 262, 250, 274, 244, 289, 249, 298, 260, 286, 253)
   p('#ed7957', 290, 252, 301, 264, 301, 272, 294, 264)
+  if (suit.mark) return patch(c, p, suit)
   p(ink, 247, 279, 263, 266, 275, 266, 282, 271, 282, 277, 264, 273, 251, 282)
-  p('#df5342', 252, 277, 264, 268, 275, 268, 279, 272, 264, 270)
+  p(suit.scarf?.[3] || '#df5342', 252, 277, 264, 268, 275, 268, 279, 272, 264, 270)
   line(c, 243, 285, 253, 283, '#96606a', 2)
 }
-function collar(c) {
+function collar(c, cloth) {
   const p = (col, ...v) => shape(c, col, ...v)
   p(
     ink,
@@ -451,7 +456,7 @@ function collar(c) {
     225,
   )
   p(
-    '#91223a',
+    cloth?.[1] || '#91223a',
     249,
     211,
     257,
@@ -474,7 +479,7 @@ function collar(c) {
     221,
   )
   p(
-    '#e53235',
+    cloth?.[3] || '#e53235',
     251,
     210,
     257,
@@ -496,18 +501,21 @@ function collar(c) {
     274,
     214,
   )
-  p('#ff5733', 260, 200, 267, 197, 292, 208, 306, 211, 335, 205, 331, 211, 310, 217, 288, 215)
-  p('#ff9940', 315, 210, 336, 205, 333, 209)
-  p('#5e203a', 266, 212, 292, 223, 305, 225, 284, 225)
-  p('#ff6338', 304, 231, 322, 222, 313, 229)
-  p('#aa2136', 251, 210, 263, 204, 271, 208, 259, 219)
+  p(cloth?.[4] || '#ff5733', 260, 200, 267, 197, 292, 208, 306, 211, 335, 205, 331, 211, 310, 217, 288, 215)
+  p(cloth?.[5] || '#ff9940', 315, 210, 336, 205, 333, 209)
+  p(cloth?.[0] || '#5e203a', 266, 212, 292, 223, 305, 225, 284, 225)
+  p(cloth?.[4] || '#ff6338', 304, 231, 322, 222, 313, 229)
+  p(cloth?.[2] || '#aa2136', 251, 210, 263, 204, 271, 208, 259, 219)
 }
 // The tails move in the wind, but the fold tucked under the collar stays put.
-function ribbon(c, t) {
+function ribbon(c, t, cloth) {
   const gust = Math.sin(t * 2.1) + 0.5 * Math.sin(t * 3.9)
   const phase = 5.5 * t + gust
   const anchor = 254
   function tail(tip, front) {
+    const shadow = front ? cloth?.[2] || '#c82036' : cloth?.[1] || '#a31d36'
+    const light = front ? cloth?.[4] || '#ff4a2c' : cloth?.[3] || '#e22b35'
+    const rim = front ? cloth?.[5] || '#ff923e' : cloth?.[4] || '#ff5434'
     let prevY, prevBottom
     for (let x = anchor; x >= tip; x--) {
       const d = (anchor - x) / (anchor - tip)
@@ -526,9 +534,9 @@ function ribbon(c, t) {
       prevY = y
       prevBottom = y + height - 1
       r(c, x, y - 2, 1, height + 4, ink)
-      r(c, x, y, 1, height, front ? '#c82036' : '#a31d36')
-      r(c, x, y, 1, Math.ceil(height * 0.53), front ? '#ff4a2c' : '#e22b35')
-      r(c, x, y, 1, Math.min(height, front ? 2 : 1), front ? '#ff923e' : '#ff5434')
+      r(c, x, y, 1, height, shadow)
+      r(c, x, y, 1, Math.ceil(height * 0.53), light)
+      r(c, x, y, 1, Math.min(height, front ? 2 : 1), rim)
     }
   }
   tail(216 + R(2 * gust), false)
@@ -536,16 +544,16 @@ function ribbon(c, t) {
 }
 
 // A fold over the jacket brings both tails into the wrap.
-function knot(c) {
-  shape(c, '#a31d36', 239, 214, 250, 208, 260, 210, 264, 216, 256, 224, 250, 223, 239, 219)
-  shape(c, '#5e203a', 245, 216, 254, 218, 261, 212, 258, 221, 255, 223)
-  shape(c, '#e53235', 241, 211, 247, 207, 254, 206, 259, 209, 253, 216, 246, 215)
-  shape(c, '#ff5733', 241, 211, 247, 207, 254, 206, 247, 210)
+function knot(c, cloth) {
+  shape(c, cloth?.[1] || '#a31d36', 239, 214, 250, 208, 260, 210, 264, 216, 256, 224, 250, 223, 239, 219)
+  shape(c, cloth?.[0] || '#5e203a', 245, 216, 254, 218, 261, 212, 258, 221, 255, 223)
+  shape(c, cloth?.[3] || '#e53235', 241, 211, 247, 207, 254, 206, 259, 209, 253, 216, 246, 215)
+  shape(c, cloth?.[4] || '#ff5733', 241, 211, 247, 207, 254, 206, 247, 210)
 }
 
 // Rivet gun. Author on its own axes, then align the metalwork and the
 // glove to a 3:4 pitch without rotating or interpolating the sprite.
-function rivet(c) {
+function rivet(c, suit) {
   const navy = '#2d2f4b',
     violet = '#474b6b',
     steel = '#7996b1',
@@ -589,9 +597,9 @@ function rivet(c) {
   p(steel, 0, -8, 10, -17, 49, -17, 43, -12, 12, -12)
   p(white, 8, -15, 11, -17, 40, -17, 37, -15)
   p(ink, 2, -3, 31, -3, 36, 2, 29, 13, 2, 13)
-  bar('#197b80', 5, 0, 22, 10)
-  bar('#27e4bc', 5, 0, 23, 5)
-  bar('#adffda', 5, 0, 15, 2)
+  bar(suit.visor?.[1] || '#197b80', 5, 0, 22, 10)
+  bar(suit.visor?.[3] || '#27e4bc', 5, 0, 23, 5)
+  bar(suit.visor?.[4] || '#adffda', 5, 0, 15, 2)
   bar(ink, 39, -5, 21, 16)
   for (let i = 0; i < 3; i++) bar(violet, 42 + i * 6, -2, 3, 8)
   bar(ink, 67, -11, 12, 24)
@@ -681,17 +689,31 @@ function part(x, y, w, h, paint) {
     paint(b)
   })
 }
-let coat, head, scarf, gun, glass
-function portrait(c, t) {
-  coat ??= part(210, 202, 170, 86, jacket)
-  head ??= part(252, 119, 108, 102, helmet)
-  scarf ??= part(238, 192, 104, 50, (b) => {
-    collar(b)
-    knot(b)
+// Keep only the current costume for each seat. Changing the weather,
+// scrubbing the intro or alternating pilots never rebuilds these layers.
+const portraits = []
+function prepare(look) {
+  const id = look?.id || 0
+  const last = portraits[id]
+  if (last && last.key === look?.key) return last
+  const suit = costume(look)
+  const enamel = suit.second ? suit.shell : look?.shell
+  const coat = part(210, 202, 170, 86, (b) => jacket(b, suit, enamel))
+  const head = part(232, 90, 130, 131, (b) => helmet(b, suit))
+  const scarf = part(238, 192, 104, 50, (b) => {
+    collar(b, suit.scarf)
+    knot(b, suit.scarf)
   })
-  gun ??= part(288, 186, 154, 109, rivet)
-  glass ??= part(311, 155, 44, 26, (b) => visor(b, '#fffbe3'))
+  const gun = part(288, 186, 154, 109, (b) => rivet(b, suit))
+  const glass = part(311, 155, 44, 26, (b) => {
+    if (suit.second) apertures((color, ...v) => shape(b, color, ...v), '#fffbe3')
+    else visor(b, '#fffbe3')
+  })
+  return (portraits[id] = { key: look?.key, coat, head, scarf, gun, glass, cloth: suit.scarf })
+}
 
+export function portrait(c, t, look) {
+  const { coat, head, scarf, gun, glass, cloth } = prepare(look)
   // The breath leads the weight of the gauntlet. Every few breaths
   // the pilot lifts their head to follow the passing engine.
   const breath = t * 2.42
@@ -699,11 +721,11 @@ function portrait(c, t) {
   const glance = Math.min(1, Math.max(0, 2 * Math.sin(t * 1.21 - 0.8) - 0.95))
   c.save()
   c.translate(0, shoulder)
-  ribbon(c, t)
+  ribbon(c, t, cloth)
   c.drawImage(coat, 210, 202)
   c.save()
   c.translate(R(2 * glance + Math.sin(breath) * 0.8), R(-Math.cos(breath - 0.35) - 2 * glance))
-  c.drawImage(head, 252, 119)
+  c.drawImage(head, 232, 90)
   reflection(c, glass, ((t + 4.25) % 5.19) / 0.7)
   c.restore()
   c.drawImage(scarf, 238, 192)
@@ -743,7 +765,7 @@ function cinders(c, t) {
 let scene, bridge, panel, rocks
 // Wide shot and menu share the same painted layers. Travel back to
 // the menu on the pixel grid so the train never jumps off its rail.
-export function poster(c, t, wide = 0) {
+export function poster(c, t, wide = 0, look, showPanel = true) {
   scene ??= canvas(720, 352, (b) => {
     b.translate(0, 64)
     sky(b)
@@ -763,7 +785,7 @@ export function poster(c, t, wide = 0) {
   // A span is 64 pixels wide. Keep it passing beneath the locomotive
   // at the wheel speed even after the camera reaches the menu.
   const slide = R(((t * 52 + 32) % 64) - 32)
-  c.drawImage(scene, x, y - 64)
+  c.drawImage(backdrop(scene, look?.sky || 0, canyon), x, y - 64)
   c.save()
   c.translate(x, y)
   wind(c, t)
@@ -777,7 +799,11 @@ export function poster(c, t, wide = 0) {
   tender(c, t)
   drawBoss(
     c,
-    { health: 1, wind: 0, open: 0.08 + 0.08 * Math.sin(t * 2), speed: 0, flash: 0, preview: true },
+    {
+      health: 1, wind: 0, open: 0.08 + 0.08 * Math.sin(t * 2), speed: 0, flash: 0,
+      // The shop frames the stack closer to the right edge.
+      preview: true, drift: showPanel ? 84 : 38,
+    },
     t,
   )
   steam(c, t)
@@ -789,15 +815,17 @@ export function poster(c, t, wide = 0) {
     r(c, x, y, u < 0.5 ? 1 : 3, 1, u < 0.42 ? '#ffea94' : '#ff864b')
   }
   c.restore()
+  tintSky(c, look?.sky || 0, t, wide)
   if (wide) nearBank(c, t, wide)
-  c.drawImage(panel, -R(280 * wide * wide), 0)
-  if (wide === 1) return
+  if (showPanel) c.drawImage(panel, -R(280 * wide * wide), 0)
+  if (wide === 1 && !look?.featured) return
   c.save()
   c.globalAlpha *= 1 - wide
   cinders(c, t)
   c.restore()
   c.save()
-  c.translate(R(28 * wide), R(216 * wide))
-  portrait(c, t)
+  if (look?.featured) c.translate(R(133 * wide), R(11 * wide))
+  else c.translate(R(28 * wide), R(216 * wide))
+  portrait(c, t, look)
   c.restore()
 }

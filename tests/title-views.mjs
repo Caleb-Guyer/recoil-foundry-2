@@ -15,7 +15,7 @@ Object.defineProperty(globalThis, 'localStorage', {
   value: { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) },
 })
 
-const rows = ['Ride solo', 'Local co-op', 'Career', 'Controls', 'Options']
+const rows = ['Ride solo', 'Local co-op', 'Career', 'Skins', 'Controls', 'Options']
 const saved = ['Continue', ...rows]
 const tiers = ['Easy', 'Normal', 'Hard', 'Overtime']
 function check(a, labels, screen = 'title') {
@@ -26,6 +26,17 @@ function check(a, labels, screen = 'title') {
     screen === 'title' ? ['KeyX'] : screen === 'difficulty' ? ['Enter', 'Escape'] : ['Escape']
   if (screen === 'difficulty' && a.cursor === 0) shortcuts.push(newcomer(a.prof) ? 'KeyX' : 'KeyQ')
   assert.equal(a.bounds.length, labels.length + shortcuts.length)
+  checkBounds(a)
+  for (const i of labels.keys()) {
+    assert.ok(
+      a.bounds.some((b) => b.i === i && b.key === 'click'),
+      labels[i],
+    )
+  }
+  for (const shortcut of shortcuts)
+    assert.ok(a.bounds.some((b) => b.i === null && b.key === shortcut))
+}
+function checkBounds(a) {
   for (const [j, b] of a.bounds.entries()) {
     const { x, y, w, h } = b
     assert.ok(
@@ -39,14 +50,6 @@ function check(a, labels, screen = 'title') {
       )
     }
   }
-  for (const i of labels.keys()) {
-    assert.ok(
-      a.bounds.some((b) => b.i === i && b.key === 'click'),
-      labels[i],
-    )
-  }
-  for (const shortcut of shortcuts)
-    assert.ok(a.bounds.some((b) => b.i === null && b.key === shortcut))
 }
 function click(a, label) {
   const names = choices(a)
@@ -59,6 +62,7 @@ function click(a, label) {
 const a = model()
 for (const [label, dest] of [
   ['Career', 'records'],
+  ['Skins', 'skins'],
   ['Controls', 'controls'],
   ['Options', 'options'],
   ['Boss practice', 'finals'],
@@ -83,7 +87,7 @@ for (const [label, dest] of [
     }
   }
   act(a, 'Escape')
-  if (['records', 'controls', 'options'].includes(dest)) assert.equal(rows[a.cursor], label)
+  if (['records', 'skins', 'controls', 'options'].includes(dest)) assert.equal(rows[a.cursor], label)
 }
 
 // Launch and save an actual ride so a new model has to read the checkpoint.
@@ -200,6 +204,42 @@ for (let frame = 0; frame < 120; frame++) {
   assert.ok(margin().equals(sky), 'Smoke clipped at title edge')
 }
 assert.ok(moving.equals(trainAt(0.32)), 'Title train inherited another animation phase')
+
+// A dye must reach the animated portrait itself, not just the swatch outline.
+click(a, 'Skins')
+const portrait = () => Buffer.from(c.getImageData(270, 68, 220, 192).data).toString('base64')
+function tap(label, key) {
+  const index = label ? choices(a).indexOf(label) : null
+  const target = a.bounds.find(b => b.i === index && b.key === key)
+  assert.ok(target, 'Missing ' + label + ' ' + key)
+  act(a, key, index)
+  render(c, a)
+  checkBounds(a)
+}
+for (const pad of [false, true]) {
+  a.padHints = pad
+  render(c, a)
+  tap(null, pad ? 'pilot2' : 'pilot1')
+  for (const part of ['Armor', 'Visor', 'Scarf']) {
+    const shots = new Set()
+    for (let i = 0; i < 13; i++) {
+      tap(part, 'pick:' + i)
+      shots.add(portrait())
+    }
+    assert.equal(shots.size, 13, 'Missing ' + part + ' dye')
+  }
+  tap('Title pilot', pad ? 'pick:1' : 'pick:0')
+  const skies = new Set()
+  for (let i = 0; i < 4; i++) {
+    tap('Scenery', 'ArrowRight')
+    tap(null, 'KeyB')
+    skies.add(Buffer.from(c.getImageData(0, 100, 200, 100).data).toString('base64'))
+    tap(null, 'Escape')
+  }
+  assert.equal(skies.size, 4)
+}
+tap(null, 'Escape')
+assert.ok(moving.equals(trainAt(0.32)), 'Canceled fitting leaked into the menu')
 console.log(
-  'Title checks passed. Difficulty locks, fresh ride, gear selection, practice, replacement, resume, reduced motion, 600 scarf frames and 120 train frames.',
+  'Title checks passed. Difficulty, gear, practice, resume, reduced motion, 600 scarf frames, 120 train frames, both paint shops and four skies.',
 )

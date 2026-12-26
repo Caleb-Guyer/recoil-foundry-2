@@ -31,6 +31,8 @@ import { cores } from './cores.js'
 import { start, choose, extra, reroll, claim, claimHeirloom, canLoop, loopRide } from './run.js'
 import { fresh, guns, mods, allJobs as jobs, loopBosses, companions, unlocked, blank, pick } from './catalog.js'
 import { step } from './sim.js'
+import { wardrobe, equipped, dress } from './looks.js'
+import { skinRows, editSkin } from './fitting.js'
 export const gunList = Object.keys(guns)
 export const timeText = (t) =>
   Math.floor(t / 60) + '.' + String(Math.floor(t % 60)).padStart(2, '0')
@@ -65,7 +67,8 @@ function store(a, k, data, { encoded = false } = {}) {
   }
 }
 export function save(a) {
-  store(a, '', { prof: a.prof, opts: a.opts })
+  const { looks, ...opts } = a.opts
+  store(a, '', { prof: a.prof, opts, wardrobe: a.wardrobe })
   if (a.g) a.g.dirty = false
 }
 // Most departures are replaced by the next ticket before anyone uses the
@@ -143,6 +146,7 @@ function restore(a) {
   let g = (a.g = JSON.parse(JSON.stringify(a.check)))
   g.profile = a.prof
   a.difficulty = g.difficulty
+  dress(g, a.opts.looks)
   if (g.mode === 'play' && bossFight(g)) {
     if (g.guardian) {
       g.guardian.assist = g.difficulty === 0
@@ -284,6 +288,8 @@ export function model() {
   }
   delete a.opts.rivalPace
   delete a.opts.bossAssist
+  a.wardrobe = wardrobe(prefs?.wardrobe)
+  a.opts.looks = equipped(a.wardrobe)
   if (!Number.isInteger(a.opts.pup) || a.opts.pup > companions(a.prof.mail) || a.opts.pup < 0)
     a.opts.pup = 0
   if (!Array.isArray(a.prof.parts)) a.prof.parts = []
@@ -365,9 +371,12 @@ export function choices(a) {
         'Ride solo',
         'Local co-op',
         'Career',
+        'Skins',
         'Controls',
         'Options',
       ]
+    case 'skins':
+      return skinRows
     case 'finals':
       return practiceBosses.map((id) => jobs[id][0])
     case 'signal':
@@ -495,6 +504,7 @@ function launch(
     ...kit, starter: part, difficulty: a.difficulty,
   }))
   if (g.rematch && g.rematch === a.opts.rematch) a.opts.rematch = null
+  dress(g, a.opts.looks)
   g.starter = part
   g.pup = pup
   g.startPup = pup
@@ -512,6 +522,7 @@ function enterPractice(a, job, recording = null) {
   a.two = g.players.length === 2
   if (!midbosses.includes(g.job)) a.drillAttempt = (a.drillAttempt ?? (recording ? 0 : -1)) + 1
   else a.earlyAttempt = recording && recording !== a.lastFinal ? (a.earlyAttempt || 0) + 1 : 0
+  dress(g, a.opts.looks)
   a.practiceStart = JSON.stringify(g)
   a.g = g
   open(a, 'play')
@@ -539,6 +550,12 @@ export function act(a, key, index) {
     return
   }
   if (s === 'draft' && Number.isInteger(index) && g.m[g.choices[index]?.id]) return
+  if (s === 'skins' && a.fitting.preview) {
+    a.fitting.preview = false
+    a.bounds = []
+    click(a)
+    return
+  }
   if (Number.isInteger(index)) a.cursor = index
   if (s === 'draft' && (key === 'ArrowUp' || key === 'KeyW') && sidingOffer(g)) {
     g.boardSiding = !g.boardSiding
@@ -560,6 +577,19 @@ export function act(a, key, index) {
     ok = key === 'Enter' || key === 'Space' || key === 'click'
   const sideways =
     key === 'ArrowLeft' || key === 'KeyA' ? -1 : key === 'ArrowRight' || key === 'KeyD' ? 1 : 0
+  if (s === 'skins') {
+    if (back || key === 'Enter' || key === 'Space') {
+      if (!back) {
+        a.wardrobe = a.fitting.rack
+        a.opts.looks = equipped(a.wardrobe)
+        save(a)
+      }
+      a.fitting = null
+      open(a, ...a.ret)
+      click(a, back ? 'select' : 'pickup')
+    } else if (editSkin(a.fitting, row, key, sideways)) click(a)
+    return
+  }
   const pilotKey =
     s === 'pause' &&
     (key === 'pilot1' ||
@@ -890,6 +920,7 @@ export function act(a, key, index) {
     } else {
       a.tab = 0
       a.ret = ['title', k]
+      if (row === 'Skins') a.fitting = { pilot: a.wardrobe.cover, rack: wardrobe(a.wardrobe) }
       open(a, row === 'Career' ? 'records' : row.toLowerCase())
     }
     click(a)
@@ -980,6 +1011,7 @@ export function act(a, key, index) {
       return
     }
     if (k === 1 && loopRide(g)) {
+      dress(g, a.opts.looks)
       a.lastFinal = null
       open(a, 'play')
       checkpoint(a)

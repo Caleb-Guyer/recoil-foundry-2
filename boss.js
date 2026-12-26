@@ -215,7 +215,7 @@ const forge = (() => {
     }
     for (let i = 0; i < 16; i++) {
       const p = cycle(t * (1.2 + (i % 4) * 0.31) + i * 0.61)
-      const x = 44 + Math.round((i % 9) + p * p * (17 + i * 4)),
+      const x = 44 + Math.round((i % 9) + p * p * Math.min(17 + i * 4, drift)),
         y = -1 - Math.round(p * (23 + i))
       line(p < 0.4 ? gold : orange, x, y, x + Math.round(2 * p), y - 1)
     }
@@ -861,7 +861,7 @@ const forge = (() => {
     }
     const heat = dead ? blood : wind > 0.45 || Math.sin(t * 18) > 0.25 ? gold : orange
     pix.fill(0)
-    if (!dead) exhaust(t, wind, health, b.preview ? 84 : 99)
+    if (!dead) exhaust(t, wind, health, b.preview ? (b.drift ?? 84) : 99)
     bogie(b.preview ? -t * rate : theta)
     stack()
     cabin(heat, health)

@@ -172,11 +172,12 @@ export function finals(c, a) {
   bound(a, null, 304, 190, 208, 27, 'KeyQ')
   for (let i = 0; i < 2; i++) {
     const x = 226 + i * 145,
-      active = i === 0 || a.practiceDuo
+      active = i === 0 || a.practiceDuo,
+      look = a.opts.looks?.[i]
     c.save()
     if (!active) c.globalAlpha = 0.65
     at(c, x, 234, 1, () =>
-      drawHero(c, { gun: kit.guns[i], vx: 0, ground: true, angle: -0.22, id: i }, t),
+      drawHero(c, { id: i, look, gun: kit.guns[i], vx: 0, ground: true, angle: -0.22 }, t),
     )
     text(c, 'P' + (i + 1) + ' ' + guns[kit.guns[i]][0], x + 27, 224, cream)
     text(c, cores[kit.cores[i]][0], x + 27, 238, i ? sun : mint)
@@ -372,7 +373,7 @@ function pilot(c, a, p, y, height, t, intro) {
   c.restore()
   // Both sizes need room for 18 pixels of scarf and 25 of spinning flywheel.
   at(c, 208, center, 2, () =>
-    drawHero(c, { id: p.id, gun: p.gun, vx: 0, ground: true, angle: -0.21 }, t),
+    drawHero(c, { id: p.id, look: p.look, gun: p.gun, vx: 0, ground: true, angle: -0.21 }, t),
   )
   for (let i = 0; i < height; i++) {
     const x = 271 - Math.floor(i / 5)
@@ -561,9 +562,10 @@ export function confirmQuit(c, a) {
   world(c, g.scene, g.cam, g.clock, true)
   drawDeck(c, g.cam, g.clock, g.scene)
   r(c, 0, 0, 512, 288, 'rgba(18,19,39,.38)')
-  const gun = g.players[0].gun
+  const { id, gun, look } = g.players[0]
+  const angle = Math.PI - portraitAngle(gun)
   at(c, 396, 204, 4, () =>
-    drawHero(c, { gun, vx: 0, ground: true, angle: Math.PI - portraitAngle(gun) }, titleTime(a)),
+    drawHero(c, { id, look, gun, vx: 0, ground: true, angle }, titleTime(a)),
   )
   rail(c, 272, 260)
   heading(c, 'Paused', scenes[g.scene] + '  /  ' + jobs[g.job][0])
@@ -726,6 +728,7 @@ export function end(c, a) {
         c,
         {
           id: p.id,
+          look: p.look,
           gun: p.gun,
           vx: 0,
           ground: true,

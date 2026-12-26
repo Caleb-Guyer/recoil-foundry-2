@@ -1,3 +1,4 @@
+import { resolveLook } from './looks.js'
 import { hasMutation } from './mutations.js'
 import { canStamp, canvas } from './ink.js'
 import { spriteSheet, stamp } from './sprite-sheet.js'
@@ -157,23 +158,21 @@ const brass = {
 // Anchor the wave at the collar. Stretch it with speed instead of
 // repeating the sprite, so the two blue tails only split once.
 const cloth = spriteSheet(28, 24, 256, 16)
-function scarf(c, second, lean, y, frame, stretch, lift) {
+function scarf(c, skin, second, lean, y, frame, stretch, lift) {
   if (!canStamp(c) || c.globalAlpha !== 1 || !Number.isInteger(lean) || !Number.isInteger(y))
-    return paintScarf(c, second, lean, y, frame, stretch, lift)
-  const key = (((second ? 8 : 0) + frame) * 9 + stretch) * 5 + lift + 2
+    return paintScarf(c, skin, second, lean, y, frame, stretch, lift)
+  const key = ((skin.clothBase + frame) * 9 + stretch) * 5 + lift + 2
   let plate = cloth.get(key)
   if (!plate) {
-    plate = cloth.make(key, 28, 24, (b) => paintScarf(b, second, 26, 12, frame, stretch, lift))
+    plate = cloth.make(key, 28, 24, (b) => paintScarf(b, skin, second, 26, 12, frame, stretch, lift))
   }
   stamp(c, plate, lean - 26, y - 12)
 }
-function paintScarf(c, second, lean, y, frame, stretch, lift) {
+function paintScarf(c, skin, second, lean, y, frame, stretch, lift) {
   const length = 14 + stretch
   const phase = (frame * PI) / 4
   const gap = 3.2 + 0.6 * sin(phase)
-  const light = second ? brass.t : paints.o
-  const face = second ? brass.h : paints.f
-  const shade = second ? brass.B : paints.R
+  const { light, face, shade } = skin
   for (let i = 0; i <= length; i++) {
     const x = lean - 4 - i
     const d = i / length
@@ -205,28 +204,24 @@ function paintScarf(c, second, lean, y, frame, stretch, lift) {
   }
 }
 
-const crew = [
+const pilots = [
   {
-    helmet: helmet(
-      `
+    helmet: `
     .....#######.....
     ...##Mwwwwwa##...
     ..#Mwwwwwwwwwa#..
     .#mwwwMssbb####..
     .#mwwsb##nnnnnb#.
     ##bssn#nn#######.
-    #nsbn##kmmMMMMMM#
-    #bmmb##kmmmmmmmm#
-    #nkkb##kkkmmmmmM#
+    #nsbn##JCCLLLLLL#
+    #bmmb##JCCCCCCCC#
+    #nkkb##JJJCCCCCL#
     .##nnbs#########.
     ..##ksMwwwwwwa#..
     ....#skmmmmms#...
     .....########....
   `,
-      paints,
-      '#53e3fc',
-    ),
-    body: plate(`
+    body: `
     ..#########..
     .#Mmmnbswws#.
     #mk#nn#sMmsb#
@@ -234,32 +229,31 @@ const crew = [
     #xx#nxs#xx##.
     .##xbMmmn#...
     ..#######....
-  `),
-    foot: plate(`
+  `,
+    foot: `
     .###...
     #sws##.
     #bMmsw#
     #nkkkb#
     #######
-  `),
-    knot: plate(`
+  `,
+    knot: `
     ..###########.
     .#fooffffffff#
     #foffrrRrrrR#.
     .#rR########..
-  `),
-    hand: plate(`
+  `,
+    hand: `
     .####..
     #Mwws#.
     #wmsb##
     #msbnx#
     .#kkx#.
     ..###..
-  `),
+  `,
   },
   {
-    helmet: helmet(
-      `
+    helmet: `
     ..####.....####.....
     ..#ay#.....#ay#.....
     ..#yo#.....#yo#.....
@@ -270,18 +264,14 @@ const crew = [
     #oo##o##############
     #y#nn##Dhhhhhhhhh##.
     #y#bs##D###########.
-    #o#nn##D#waa##waa#..
-    #oo##y#D#zyy##zyy#..
+    #o#nn##D#WLL##WLL#..
+    #oo##y#D#JCC##JCC#..
     .#oyyy############..
     .#royyoo#oy#oy#yo#..
     ..######ooyyyyyo#...
     ........########....
   `,
-      brass,
-      '#ff9c3c',
-    ),
-    body: plate(
-      `
+    body: `
     .############.
     #ayyo#Bhhyyao#
     #yo#r#hBB#yyor#
@@ -290,30 +280,21 @@ const crew = [
     .##ooyyyyyo#...
     ...########....
   `,
-      brass,
-    ),
-    foot: plate(
-      `
+    foot: `
     #####...
     #yyo###.
     #ooyyay#
     #nnbboo#
     ########
   `,
-      brass,
-    ),
-    knot: plate(
-      `
+    knot: `
     ..############..
     ##tthhhhhhhht##.
     #hhhBBBBBBBBBh#.
     .#BBBD########..
     ..###...........
   `,
-      brass,
-    ),
-    hand: plate(
-      `
+    hand: `
     .#####..
     #ayyy#..
     #yyoor#.
@@ -321,10 +302,152 @@ const crew = [
     .#nnnx#.
     ..####..
   `,
-      brass,
-    ),
   },
 ]
+
+// Six rows above P1's brow and seven above P2's. The eye ports and chin
+// stay in place, and both crowns fit under P2's original ceiling.
+const crowns = [
+  [
+    null,
+    `
+    ####.............
+    #OOO###..........
+    .#FFFaa######....
+    .#MFRRbwMwwwa#...
+    .#Mwss#wwwwwwa#..
+    .#mssMMssbb####..`,
+    `
+    ...##......##....
+    ..#Mw#....#wa#...
+    ..#wOF####FOw#...
+    ..#wFFMwwwFFa#...
+    .#MRbwwwwwwwRs#..
+    .#mwwwMssbb####..`,
+    `
+    ......####.####..
+    .....#aaya#yaay#.
+    ...###WCCk#WCCk#.
+    ..#EE#CCJk#CCJk#.
+    .#Eee#yyyy#yyyy#.
+    .#mww##########..`,
+    `
+    ..###..######....
+    ..#OO##OOFFFF##..
+    ...#FFFFFRRRRF#..
+    ..##RRR#####RR#..
+    ..#Mwwwwwwwwwa#..
+    .#mwwwMssbb####..`,
+  ],
+  [
+    null,
+    `
+    ####.......####.....
+    #OaY###....#AY#.....
+    .#oYYoa##..#Yo#.....
+    ###Foyyy####oo###...
+    #aY#FRR#aaaaaaayy#..
+    .#oao##oyyyyyyyyy##.
+    #royyyoyyyyyyyyaayy#`,
+    `
+    ..##..........##....
+    ..#A#........#A#....
+    .#YFa#......#aFY#...
+    .#YFFY######YFFY#...
+    .#oRRYaaaaaaYRRyy#..
+    .#oyyyyoyyyyyyyyy##.
+    #royyyoyyyyyyyyaayy#`,
+    `
+    ..####..####.####...
+    ..#AY#.#aaya#yaay#..
+    ..#Yo###WLLJ#WLLJ#..
+    .##ooEE#CCJJ#CCJJ#..
+    .#aEEee#yyyy#yyyy#..
+    .#eee##############.
+    #royyyoyyyyyyyyaayy#`,
+    `
+    ..###.#####..###....
+    ..#OO#OOFFF##AY#....
+    ...#FFFFFRRF#Yo#....
+    ..####RRR###Roo##...
+    .#AY#aaaaaa#Yaayy#..
+    .#oyyyyoyyyyyyyyy##.
+    #royyyoyyyyyyyyaayy#`,
+  ],
+]
+
+// The tiny enamel patch hangs from the rear shoulder. Bake it into
+// the knot so it stays attached through a lean and needs no new pass.
+const patches = [
+  null,
+  '...OO ..OO. .FFFO ..FF. .FF..',
+  '..O.. .OOO. OOOOO .FFF. F...F',
+  '.OOO. OOOOO F#F#F FFFFF .F.F.',
+  '.O.O. OOOOO FFFFF .FFF. ..F..',
+  'O...O OO.OO .OFO. ..F.. .....',
+]
+function badge(knot, mark) {
+  if (!mark) return knot
+  const rows = knot.trim().split(/\s+/).map(row => '...' + row)
+  const patch = ['.#####.', ...patches[mark].split(' ').map(row => '#' + row.replaceAll('.', '#') + '#')]
+  for (const [i, line] of patch.entries()) rows[i + 2] = line + (rows[i + 2]?.slice(7) || '')
+  return rows.join(' ')
+}
+
+function makePilot(id, look = {}, dye = 0) {
+  const art = pilots[id]
+  const { shell, visor, scarf, hat, mark } = look
+  const metal = { ...(id ? brass : paints) }
+  if (shell) {
+    const [n, b, s, base, light, high] = shell
+    if (id) Object.assign(metal, { n, b, s, y: base, a: light, o: s, r: b, h: light, B: b, D: n })
+    else Object.assign(metal, { n, b, s, w: base, a: light, m: light, M: high, k: b })
+  }
+  // The visor and helmet share some stock colors. Separate their
+  // pixels so they can be repainted independently.
+  const lens = visor
+    ? { J: visor[2], C: visor[3], L: visor[4], W: visor[5] }
+    : id
+      ? { J: brass.z, C: brass.y, L: brass.a, W: brass.w }
+      : { J: paints.k, C: paints.m, L: paints.M, W: paints.w }
+  const cloth = { ...(id ? brass : paints) }
+  if (scarf) {
+    if (id) Object.assign(cloth, { t: scarf[4], h: scarf[3], B: scarf[2], D: scarf[1] })
+    else Object.assign(cloth, { o: scarf[4], f: scarf[3], r: scarf[2], R: scarf[1] })
+  }
+  const light = id ? cloth.t : cloth.o
+  const face = id ? cloth.h : cloth.f
+  const shade = id ? cloth.B : cloth.R
+  const accent = { O: light, F: face, R: shade }
+  const top = crowns[id][hat]
+  const pixels = top
+    ? top + ' ' + art.helmet.trim().split(/\s+/).slice(id ? 7 : 4).join(' ')
+    : art.helmet
+  const enamel = { ...metal, ...lens, ...accent, A: brass.a, Y: brass.y, e: '#79413d', E: '#bc7247' }
+  return {
+    key: look.key,
+    clothBase: (2 * dye + id) * 8,
+    light, face, shade,
+    helmet: helmet(pixels, enamel, id ? '#ff9c3c' : '#53e3fc'),
+    rise: top && !id ? 2 : 0,
+    body: plate(art.body, metal),
+    foot: plate(art.foot, metal),
+    hand: plate(art.hand, metal),
+    knotX: mark ? -11 : -8,
+    knot: plate(badge(art.knot, mark), { ...cloth, O: scarf?.[5] || (id ? '#b8f8ff' : '#ffc26a'), F: light }),
+  }
+}
+
+const crew = [makePilot(0), makePilot(1)]
+const custom = []
+function pilotSkin(id, raw) {
+  if (!raw) return crew[id]
+  const look = resolveLook(id, raw)
+  if (custom[id]?.key !== look.key)
+    custom[id] = makePilot(id, look, look.scarf ? raw.scarf : 0)
+  return custom[id]
+}
+
 const guns = {
   rivet: plate(`
     ..#######....###.
@@ -507,14 +630,15 @@ export function muzzlePose(p, t, rear = false) {
 }
 
 // Reuse the same silhouettes on equipment that belongs to just one pilot.
-export function pilotHelmet(c, id, x, y) {
-  crew[id].helmet(c, x - (id ? 10 : 8), y - (id ? 8 : 6), true, false)
+export function pilotHelmet(c, id, x, y, look) {
+  const skin = pilotSkin(id, look)
+  skin.helmet(c, x - (id ? 10 : 8), y - (id ? 8 : 6) - skin.rise, true, false)
   if (!id) rect(c, 'w', x + 5, y, 2, 1)
 }
 
 export function drawHero(c, p, t, lit = false, shoulder = 0, helmets = null, pressure = 0) {
   const second = p.id === 1
-  const skin = crew[second ? 1 : 0]
+  const skin = pilotSkin(second ? 1 : 0, p.look)
   const angle = p.angle || 0
   const flash = p.flash > 0
   const { face, aim, shooting, dash, running, step, plant, bob, up, grip, barrel } = weaponPose(
@@ -536,7 +660,7 @@ export function drawHero(c, p, t, lit = false, shoulder = 0, helmets = null, pre
   const flap = floor(t * (running || dash ? 23 : 14)) % 8
   const stretch = dash ? 8 : Math.min(8, round(abs(p.vx || 0) / 34))
   const lift = p.vy < -80 ? 2 : p.vy > 90 ? -2 : backing ? 1 : 0
-  scarf(c, second, lean * face * clothFace, bob + 1, flap, stretch, lift)
+  scarf(c, skin, second, lean * face * clothFace, bob + 1, flap, stretch, lift)
   c.scale(face * clothFace, 1)
   // Shoulders lean apart in a crossing, but the soles and grip have to
   // stay in place. Fill the exposed trouser and sleeve under the plates.
@@ -570,7 +694,7 @@ export function drawHero(c, p, t, lit = false, shoulder = 0, helmets = null, pre
   }
 
   function head() {
-    skin.helmet(c, headX, headY, lit, flash || (p.inv && floor(t * 14) % 2), pressure)
+    skin.helmet(c, headX, headY - skin.rise, lit, flash || (p.inv && floor(t * 14) % 2), pressure)
     if (second) {
       if ((t + 1) % 4.4 > 4.31 || dash) {
         for (const dx of [9, 14]) rect(c, '#', headX + dx, headY + 10, 3, 1)
@@ -582,7 +706,7 @@ export function drawHero(c, p, t, lit = false, shoulder = 0, helmets = null, pre
       else
         rect(c, 'w', headX + 13 - round(2 * abs(sin(aim))), headY + 6 + (aim > 0.2 ? 1 : 0), 2, 1)
     }
-    skin.knot(c, -8 + lean, bob - 1)
+    skin.knot(c, skin.knotX + lean, bob - 1)
   }
   // In a crossing, both visors must read above both weapons. Resolve
   // the helmets together, still below the foreground projectile pass.

@@ -11,7 +11,7 @@ const scenery = [5, 0, 4, 6]
 
 // The engine faces left. Drive the landscape, rails and wheels from the
 // same distance and keep the crew's boots fixed to their car.
-function train(c, level, two, t) {
+function train(c, level, two, t, looks) {
   const scene = scenery[level]
   const speed = 0.12 + level * 0.21
   const distance = t * 14 * (3.8 + speed * 8.3)
@@ -52,7 +52,8 @@ function train(c, level, two, t) {
   for (let i = 0; i < (two ? 2 : 1); i++) {
     c.save()
     c.translate(x + 125 + (two ? 31 + 42 * i : 49), track - 52)
-    drawHero(c, { id: i, gun: i ? 'scatter' : 'rivet', ground: true, vx: 0, angle: -2.97 }, t)
+    const gun = i ? 'scatter' : 'rivet'
+    drawHero(c, { id: i, look: looks?.[i], gun, ground: true, vx: 0, angle: -2.97 }, t)
     c.restore()
   }
   for (let y = 38; y < 181; y++) {
@@ -78,7 +79,7 @@ export function difficultyScreen(c, a) {
   const ready = level === 0 && newcomer(a.prof)
   r(c, 0, 0, 512, 288, ink)
   heading(c, 'Choose difficulty', (a.two ? 'Local co-op' : 'Solo') + '   /   ' + clears + ' of 4 cleared')
-  train(c, level, a.two, a.opts.calm ? 0 : a.t)
+  train(c, level, a.two, a.opts.calm ? 0 : a.t, a.opts.looks)
 
   for (const [i, tier] of difficulties.entries()) {
     const active = i === level
