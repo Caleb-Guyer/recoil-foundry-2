@@ -428,7 +428,9 @@ export function drawRaid(c, g, prompts) {
     for (const [i, b] of f.saws.entries()) {
       if (f.t < 0.95) {
         for (let x = 0; x < 512; x += 15) rect(c, g.cam + x, b.y, 7, 1, flash)
-        warn(i ? '>>>' : '<<<', b.x + (i ? 30 : -30), b.y - 13, flash)
+        // Clear the blade's 20px radius and the entire arrow caption.
+        // Both fallback rows can be inside the high saw's own lane.
+        warn(i ? '>>>' : '<<<', b.x + (i ? 36 : -36), b.y - 13, flash)
       }
       saw(c, b.x, b.y, f.t)
     }

@@ -550,14 +550,17 @@ node tests/reward-views.mjs
 node tests/submenu-views.mjs
 node tests/hud-views.mjs
 node tests/hud-views.mjs --loop
+node tests/hud-views.mjs --routes
 node tests/pilot-views.mjs
 ```
+
+The `--routes` check replays three more 48-leg co-op rides with maxed cargo and mutations. It checks specific frames for intact attack warnings, rewards and return-trip prompts. The recorded seeds and loadouts are in `tests/hud-views.mjs`.
 
 ## Full-speed co-op
 
 Pick **Local co-op** and choose the difficulty together. Both pilots use it for the entire trip. At gun selection, press Q to switch between Main Line and Express. A pilot's performance never changes the selected difficulty. The tactics below describe the full patterns on Hard and Overtime. On Easy and Normal, some attacks arrive farther apart or appear on their own.
 
-**Between stops.** On both routes, beating a rival together on Easy, Normal or Hard earns up to eight extra hearts per pilot at the next regular job. The upgrade screen shows the repair when you highlight an eligible ticket. Overtime Express pays one instead of eight because the two rivals are only three legs apart. Main Line Overtime, special rules, practice and consecutive boss stops give no bonus. The repair never raises maximum health.
+**Between stops.** On both routes, beating a rival together on Easy, Normal or Hard earns up to eight extra hearts per pilot at the next regular job. If either pilot needs health, the upgrade screen shows the repair when you highlight an eligible ticket. Overtime Express pays one instead of eight because the two rivals are only three legs apart. Main Line Overtime, special rules, practice and consecutive boss stops give no bonus. The repair never raises maximum health.
 
 ## Rival fights
 

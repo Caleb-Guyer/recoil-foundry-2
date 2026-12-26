@@ -19,10 +19,14 @@ const playFinal = createLegPilot({
   adapt: true, react: true,
 })
 
-export function recordTour({ max = false, loop = false } = {}) {
-  const seed = 3717316
-  const guns = ['twin', 'rail']
-  const options = { cores: ['cr_echo', 'cr_turret'], rivalArmor: true }
+export function recordTour({
+  max = false,
+  loop = false,
+  seed = 3717316,
+  guns = ['twin', 'rail'],
+  options = { cores: ['cr_echo', 'cr_turret'], rivalArmor: true },
+  ticket,
+} = {}) {
   const a = model()
   const g = startReplay(seed, guns, options, max)
   const initial = JSON.parse(JSON.stringify(g))
@@ -84,7 +88,8 @@ export function recordTour({ max = false, loop = false } = {}) {
     if (a.screen === 'signal') select(0)
     if (a.screen === 'prize') select((seed + g.level) % 2)
     assert.equal(a.screen, 'draft')
-    const target = g.loop ? Math.max(0, g.choices.findIndex(c => !c.raid)) : seed % 3
+    const target = ticket ? ticket(g, seed)
+      : g.loop ? Math.max(0, g.choices.findIndex(c => !c.raid)) : seed % 3
     if (g.scrap >= extraCost(g)) select((target + 1) % 3, 'KeyX')
     select(target)
   }

@@ -11,6 +11,8 @@ import { motion } from '../areas.js'
 import { fieldOffset } from '../combat-ui.js'
 import { pilotTags } from '../pilot-hud.js'
 import { playfield } from '../view.js'
+import { render } from '../ui.js'
+import { fog, sun } from '../panels.js'
 
 const { createCanvas } = createRequire(import.meta.url)('@napi-rs/canvas')
 globalThis.document = { createElement: () => createCanvas(1, 1) }
@@ -228,16 +230,55 @@ for (let i = 0; i <= 585; i++) {
 }
 console.log('HUD checks passed. Pickups, pilot tags, impact shake, boss objectives and spawn markers.')
 
-// Regression frames from one uninterrupted co-op ride. A missing prompt
+// Regression frames from uninterrupted co-op rides. A missing prompt
 // should fail just as a clipped one would, even with both builds maxed.
-if (process.argv.includes('--loop')) {
+async function ride({ pads = [], ...route }, samples, stops = []) {
   const { recordTour } = await import('./tour-record.mjs')
   const { model, tick, act } = await import('../session.js')
-  const tape = recordTour({ max: true, loop: true })
+  const tape = recordTour({ max: true, loop: true, ...route })
   const a = model()
   const g = startReplay(tape.seed, tape.guns, tape.options, true)
-  Object.assign(a, { g, prof: g.profile, two: true, screen: 'play' })
-  const samples = [
+  Object.assign(a, { g, prof: g.profile, two: true, screen: 'play', pilotPads: pads, padHints: !!pads[0] })
+  let n = 0, m = 0, leg = 0, frame = 0
+  for (const u of tape.actions) {
+    if (!Array.isArray(u)) {
+      for (let i = 0; i < tape.menuTicks; i++) tick(a)
+      const stop = stops[m]
+      if (stop && stop[0] === leg && stop[1] === a.screen && stop[2] === !!g.bonus) {
+        const [, , , word, ...bounds] = stop
+        render(c, a)
+        caption(word)(...bounds)
+        m++
+      }
+      act(a, u.key, u.index)
+      continue
+    }
+    const level = (g.loop || 0) * 24 + g.level
+    if (leg !== level) {
+      leg = level
+      frame = 0
+    }
+    tick(a, u)
+    g.sounds.length = a.sounds.length = 0
+    frame++
+    let painted = false
+    while (samples[n]?.[0] === leg && samples[n][1] === frame) {
+      if (!painted) playfield(c, g, false, pads)
+      painted = true
+      const [, , word, ...bounds] = samples[n++]
+      caption(word)(...bounds)
+    }
+  }
+  assert.equal(n, samples.length)
+  assert.equal(m, stops.length)
+  assert.equal(g.mode, 'win')
+  assert.equal(g.profile.miles, 48)
+  assert.equal(g.score, tape.score)
+  console.log(tape.seed + ' / ' + (n + m) + ' replay captions passed through the Conductor.')
+}
+
+if (process.argv.includes('--loop')) {
+  await ride({}, [
     [7, 97, 'HOLD', mint, 65, 110],
     [12, 1, 'MOVE IN', '#ff5337', 35, 86],
     [16, 568, 'STOP', mint, 30, 88],
@@ -255,30 +296,58 @@ if (process.argv.includes('--loop')) {
     [36, 3, 'SHIFT', '#ff5337', 156, 224],
     [36, 247, 'FIRE', '#121327', 129, 232, 0, 140],
     [48, 684, 'KICK', mint, 92, 210],
-  ]
-  let n = 0, leg = 0, frame = 0
-  for (const u of tape.actions) {
-    if (!Array.isArray(u)) {
-      for (let i = 0; i < tape.menuTicks; i++) tick(a)
-      act(a, u.key, u.index)
-      continue
-    }
-    const stop = (g.loop || 0) * 24 + g.level
-    if (leg !== stop) {
-      leg = stop
-      frame = 0
-    }
-    tick(a, u)
-    g.sounds.length = a.sounds.length = 0
-    frame++
-    if (samples[n]?.[0] !== leg || samples[n][1] !== frame) continue
-    const [, , word, ...bounds] = samples[n++]
-    playfield(c, g)
-    caption(word)(...bounds)
-  }
-  assert.equal(n, samples.length)
-  assert.equal(g.mode, 'win')
-  assert.equal(g.profile.miles, 48)
-  assert.equal(g.score, tape.score)
-  console.log(n + ' replay captions passed through the Conductor.')
+  ])
+}
+
+if (process.argv.includes('--routes')) {
+  // Use the same tickets as the Chrome captures. The movement inputs
+  // come from the recording, including the loop and all reward stops.
+  await ride({
+    seed: 7100011, guns: ['saw', 'swarm'], pads: [false, true],
+    options: { cores: ['cr_saber', 'cr_void'], difficulty: 0, rivalArmor: true },
+  }, [
+    [24, 206, 'SHIELD', '#82ecff', 60, 120],
+    [24, 944, 'SHIELD', '#82ecff', 125, 172],
+    [24, 1044, 'GRAB', cream, 120, 160, 0, 130],
+    [43, 135, '!', '#ff5337', 188, 230, 440, 500],
+    [43, 135, 'GET', cream, 184, 239, 400, 463],
+  ], [
+    [25, 'draft', false, 'Earned +24 scrap   +30 XP', sun, 240, 256],
+  ])
+  await ride({
+    seed: 5300177, guns: ['scatter', 'rail'], pads: [true, true],
+    options: { cores: ['cr_void', 'cr_saber'], difficulty: 0, rivalArmor: true },
+  }, [
+    [8, 34, '!', '#ff5337', 207, 223, 300, 321],
+    [14, 40, '+18', gold, 94, 119],
+    [16, 667, '<<<', gold, 34, 74],
+    [19, 44, '+18', gold, 186, 221],
+    [25, 25, '+18', gold, 188, 224],
+    [25, 568, '<<<', gold, 88, 132],
+    [26, 30, '+18', gold, 180, 221],
+    [44, 375, '!', '#ff5337', 192, 230, 380, 432],
+  ], [
+    [30, 'draft', false, 'Rank up - Chief', fog, 240, 256],
+    [36, 'prize', false, 'Keep a new trophy or sell the spare', fog, 47, 64],
+  ])
+  await ride({
+    seed: 2967150, guns: ['forge', 'twin'],
+    options: {
+      cores: ['cr_pack', 'cr_void'], seconds: ['cr_saber', 'cr_turret'],
+      difficulty: 2, rule: 3, rivalArmor: true,
+    },
+    ticket(g, seed) {
+      const i = g.choices.findIndex(c =>
+        !['quarry', 'duel', 'vault'].includes(c.job) && (!g.loop || !c.raid))
+      return i < 0 ? seed % 3 : i
+    },
+  }, [
+    [16, 211, 'FLAGS 2  7S', gold, 28, 82],
+    [20, 3, '+18', gold, 180, 222],
+    [20, 338, 'CATCH', cream, 95, 150],
+    [46, 96, '+18', gold, 32, 251],
+  ], [
+    [41, 'draft', true, 'Skyhook   /   Free extra earned', fog, 240, 256],
+    [43, 'draft', false, 'Earned +24 scrap   +30 XP', sun, 240, 256],
+  ])
 }

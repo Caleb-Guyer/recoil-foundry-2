@@ -283,7 +283,9 @@ function render(c, g, s, prompts) {
     spark(c, x, y, r + 2, dark)
     spark(c, x, y, r, gold)
     spark(c, x, y, r - 4, cream)
-    if (prompts) prompts.push({ word: 'CATCH', x, y: y - 30, color: cream })
+    // A vertical patrol lane can cover the whole approach. The leading
+    // edge is clear of the star's trail when the top label can't fit.
+    if (prompts) prompts.push({ word: 'CATCH', x, y: y - 30, other: x - 40, row: y - 3, color: cream })
     else label(c, 'CATCH', x, y - 30, cream)
   }
   if (s.id === 'pirates') {
@@ -299,7 +301,10 @@ function render(c, g, s, prompts) {
       rect(c, X - 1, Y + 8, 3, 1, dark)
     }
     const word = 'FLAGS ' + s.flags.length + '  ' + Math.ceil(length.pirates - t) + 'S'
-    if (prompts) prompts.push({ word, x: g.cam + 256, y: 33 - g.lift, color: gold })
+    if (prompts) prompts.push({
+      word, x: g.cam + 256, y: 33 - g.lift,
+      other: g.cam + 256, row: 58 - g.lift, color: gold,
+    })
     else label(c, word, g.cam + 256, 29 - g.lift, gold)
   }
   if (s.id === 'storm') {

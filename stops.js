@@ -551,7 +551,7 @@ export function draft(c, a) {
   for (let i = 0; i < 3; i++) ticket(c, a, i, t, shared, !fullRack && bonuses[i], hints[i])
   if (shared) commonStop(c, b, route)
   const reward = g.raid
-    ? 'Earned +15 scrap   +' + g.earned + ' XP'
+    ? 'Earned +' + (g.lastJob ? 24 : 15) + ' scrap   +' + g.earned + ' XP'
     : g.bonus
       ? 'Next extra  ' + extraCost(g)
       : (g.lastJob ? 'Bonus +9   ' : '') + '+' + g.earned + ' XP'
@@ -587,7 +587,10 @@ export function draft(c, a) {
     text(c, label, 18, start + step * i, color === cream ? fog : color)
     text(c, msg, 65, start + step * i, cream)
   }
-  if (patch) text(c, 'Repair +' + patch + ' each', 494, start, mint, 1, 'right')
+  if (patch && !taken && id !== 'shell' && g.players.some(p => p.hp < p.max)) {
+    const full = g.players.every(p => p.hp + patch >= p.max)
+    text(c, full ? 'Full repair' : 'Crew repair', 494, start, mint, 1, 'right')
+  }
   const infoY = rows.length === 3 ? 246 : 242
   const price = extraCost(g),
     cost = rollCost(g)
@@ -633,7 +636,7 @@ export function draft(c, a) {
     ],
     [
       'KeyX',
-      g.bonus ? 'Bought' : 'Extra ' + (price || 'Free'),
+      g.bonus ? 'Taken' : 'Extra ' + (price || 'Free'),
       g.bonus || taken || g.scrap < price ? fog : !price ? mint : undefined,
     ],
     ['KeyB', 'Parts'],
@@ -657,7 +660,11 @@ export function salvage(c, a) {
   backdrop(c, g.scene, 173)
   if (g.loop) stopHeading(c, g, 'Boss salvage', jobs[g.job][0])
   else heading(c, 'Boss salvage', jobs[g.job][0] + '   /   Cleared')
-  text(c, 'Keep one trophy for the crew this ride', 181, 51, fog)
+  const spares = g.prize.filter(k => g.m[k]).length
+  const note = spares === g.prize.length ? 'Sell one spare for 24 scrap'
+    : spares ? 'Keep a new trophy or sell the spare'
+    : 'Keep one trophy for the crew this ride'
+  text(c, note, 181, 51, fog)
   for (const [i, k] of g.prize.entries()) {
     const hot = i === a.cursor,
       y = 73 + i * 91,

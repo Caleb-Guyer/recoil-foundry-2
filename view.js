@@ -229,6 +229,9 @@ function drop(c, b, t, frame) {
           y: Math.max(frame.top, ty),
           other: b === frame.key ? x : side ? x - offset : x + offset,
           row: b === frame.key ? b.y + 36 : Math.max(frame.top, y - 4),
+          // A winding-up enemy can take the space above the cog and
+          // one of its sides at once. Keep the opposite side available.
+          opposite: !side && b !== frame.key ? x - offset : null,
         })
       }
     } else cog(c, x, y, gold, b.kind !== 'coin')
@@ -290,11 +293,17 @@ export function machine(c, g, e, t, pads, prompts) {
     y = e.y
   if (e.hp > 0 && e.cart) ring(c, x, y, 21, gold)
   if (e.warn > 0) {
-    if (e.hunter) label(c, '+18', x, y - 42, gold)
     ring(c, x, y, 15 + floor(e.warn * 17), gold)
     // Friendly drones can cross the entire warning ring on entry.
     if (prompts) prompts.push({ word: '!', x, y: y - 4, other: x, row: y - 17 })
     else label(c, '!', x, y - 4)
+    if (e.hunter) {
+      if (prompts) prompts.push({
+        word: '+18', x, y: y - 42, other: x,
+        row: y + (y + g.lift > 213 ? -56 : 35), color: gold,
+      })
+      else label(c, '+18', x, y - 42, gold)
+    }
     return
   }
   const marked = validMark(g, e)
@@ -435,9 +444,19 @@ export function machine(c, g, e, t, pads, prompts) {
         watch(c, left + 9, row)
         left += 19
       } else if (alert) {
-        disk(c, left + 6, row, 5, dark)
-        text(c, '!', left + 6, row - 3, red, 1, 'center')
+        // Orbiting gear and airborne wrecks pass in front of the foe.
+        // Keep its wind-up badge above them, clear of pilots and shots.
+        // Reserve the badge before GET chooses its top or side position.
+        if (prompts) prompts.unshift({
+          word: '!', x: left + 6, y: row - 3, other: left + 6,
+          row: row - 3 + 12 * side, source: e, half: 6, draw: windup,
+        })
+        else windup(left + 6, row - 3)
         left += 13
+      }
+      function windup(cx, cy) {
+        disk(c, cx, cy + 3, 5, dark)
+        text(c, '!', cx, cy, red, 1, 'center')
       }
       if (e.veteran) {
         for (const w of [4, 2]) {
@@ -484,7 +503,7 @@ export function machine(c, g, e, t, pads, prompts) {
     ring(c, x - 12, y, 46, '#82ecff')
     ring(c, x - 12, y, 47, '#356fb4')
     if (prompts)
-      prompts.push({ word: 'SHIELD', x: x - 8, y: y - 63, other: x - 8, row: y + 53, color: '#82ecff' })
+      prompts.push({ word: 'SHIELD', x: x - 8, y: y - 63, other: x - 8, row: y + 53, color: '#82ecff', source: e })
     else caption(c, 'SHIELD', x - 8, y - 63, '#82ecff')
   }
   if (marked) {
@@ -588,7 +607,7 @@ function coilPosition(g, sign, x, y, blocked) {
 // the pilot silhouettes and their overhead instructions before placing text.
 function feedback(c, g, tags, left, top, load, boss, prompts) {
   const messages = []
-  function occupied(x, y, half) {
+  function occupied(x, y, half, source) {
     return (
       // The leading flames extend up to 26 pixels past the damage plane.
       (g.job === 'escape' && x + left - half <= g.fire + 26) ||
@@ -601,6 +620,9 @@ function feedback(c, g, tags, left, top, load, boss, prompts) {
       ) ||
       g.foes.some(
         (e) =>
+          // A charging engine reserves its lane against unrelated pop-ups,
+          // never against its own shield and brake instructions.
+          e !== source &&
           (e.wind > 0.23 || e.flareUntil > g.scout?.turn) &&
           abs(x + left - e.x) < half + 17 &&
           abs(y + 3 + top - e.y) < e.r + 26,
@@ -618,8 +640,8 @@ function feedback(c, g, tags, left, top, load, boss, prompts) {
       })
     )
   }
-  function blocked(x, y, half) {
-    return x < half || x + half > 512 || y < 29 || y > 250 || occupied(x, y, half)
+  function blocked(x, y, half, source) {
+    return x < half || x + half > 512 || y < 29 || y > 250 || occupied(x, y, half, source)
   }
   // Draw whole words after friendly tracers and drones. Try the opposite
   // side of the pickup before yielding to a pilot or a hazard.
@@ -627,7 +649,7 @@ function feedback(c, g, tags, left, top, load, boss, prompts) {
     for (const sign of prompts) {
       const { word, color } = sign
       const coil = sign.coil != null
-      const half = coil ? 41 : word.length * 3 + (sign.draw ? 7 : 2)
+      const half = coil ? 41 : sign.half ?? word.length * 3 + (sign.draw ? 7 : 2)
       let x = sign.x - left
       let y = R(sign.y - top)
       if (sign.raid && word === '!') {
@@ -635,11 +657,14 @@ function feedback(c, g, tags, left, top, load, boss, prompts) {
         x = clamp(x, half, 512 - half)
       }
       if (coil) x = coilPosition(g, sign, x, y, blocked)
-      else if (blocked(x, y, half)) {
+      else if (blocked(x, y, half, sign.source)) {
         if (sign.other == null) continue
         if (sign.other !== sign.x) x = sign.other - left
         y = R(sign.row - top)
-        if (blocked(x, y, half)) continue
+        if (blocked(x, y, half, sign.source)) {
+          if (sign.opposite == null || blocked(sign.opposite - left, y, half)) continue
+          x = sign.opposite - left
+        }
       }
       messages.push({ x, y, half, word, height: coil ? 19 : 12 })
       if (sign.draw) sign.draw(x + left, y + top)
@@ -1051,7 +1076,7 @@ export function playfield(
     for (const { x, y } of [g.brake, g.brake.twin].filter(Boolean)) {
       drawBrakeGrip(c, x, y, t)
       prompts.unshift({
-        word: 'GRAB', x, y: y - 25, other: x, row: y + 18,
+        word: 'GRAB', x, y: y - 25, other: x, row: y + 18, source: bossesNow[0],
         draw(cx, cy) {
           r(c, cx - 18, cy - 3, 37, 13, dark)
           text(c, 'GRAB', cx, cy, cream, 1, 'center')

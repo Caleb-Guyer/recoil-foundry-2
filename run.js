@@ -1060,13 +1060,15 @@ export function complete(g) {
   if (g.freeSale) {
     g.freeSale = false
     g.line.free = true
-    g.awards.push('Skyhook   /   X for a free part')
+    // The footer shows the current binding and whether the extra is
+    // still available. Awards can rotate back in after it has been used.
+    g.awards.push('Skyhook   /   Free extra earned')
   }
   if (g.rally && !g.practice) {
     g.scrap += 15
     if (g.rally === 'break') {
       ;(g.line ??= {}).free = true
-      g.awards.push('Rally   +15 scrap   X for a free part')
+      g.awards.push('Rally   +15 scrap   Free extra earned')
     } else g.awards.push('Rally   +15 scrap')
     g.rally = false
   }
@@ -1084,7 +1086,7 @@ export function complete(g) {
     if (tier >= 0) g.awards.push('Start with ' + mods[specialties(gun)[tier]][0])
   }
   settle(g)
-  if (rank(profile) > oldRank) g.awards.push('Rank up - ' + ranks[rank(profile)][0])
+  if (rank(profile) > oldRank) g.awards.push('Rank up - ' + ranks[rank(profile)][1])
   if (bosses.includes(g.job) && !g.line?.union && rank(profile) >= 2) g.freeRoll++
   if (g.level === total(g)) {
     if (!g.loop) {
