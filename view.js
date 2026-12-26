@@ -1104,6 +1104,10 @@ export function playfield(
     drawCutter(c, g)
     c.globalAlpha = 1
   }
+  // Keep the full fields and their animated edges above the volley.
+  // A live blast or a crossing tether mustn't repaint a pilot's visor.
+  drawRaid(c, g, prompts)
+  drawPressure(c, g)
   const [a, b] = g.players
   const pilots = pair && a.hp ? [b, a] : g.players
   const close = a?.hp && b?.hp && abs(a.x - b.x) < 31 && abs(a.y - b.y) < 26
@@ -1114,9 +1118,7 @@ export function playfield(
     c.globalAlpha = 1
   }
   if (helmets) for (const paint of helmets) paint()
-  drawRaid(c, g, prompts)
   feedback(c, g, tags, cam - sx, -sy, load, boss, prompts)
-  drawPressure(c, g)
   // Tags track the rounded camera, but cannot be buried by a burst.
   // Enemy ammunition still owns the foreground.
   c.save()
@@ -1624,7 +1626,7 @@ function hud(c, g, bossesNow, order, pads, calm) {
     return
   }
   if ((g.loopBoss || g.conductor) && bossesNow.length) {
-    const cue = backlashCue(g, g.conductor ? conductorCue(g) : loopCue(g))
+    const cue = backlashCue(g, g.conductor ? conductorCue(g, true) : loopCue(g, true))
     returnCall(c, g, cue)
     c.save()
     c.translate(0, 6)

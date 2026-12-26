@@ -124,6 +124,7 @@ function tag(g, p, cue, e, dx, dy, compact) {
 // This belongs to the renderer only. A new crew starts in screen order.
 const lastLeft = new WeakMap()
 const crossing = new WeakSet()
+const belowSeats = new WeakMap()
 // The worker preserves the crew array between frames, but each member
 // is a fresh snapshot. Carry offsets by seat so the return is smooth.
 const sidestep = new WeakMap()
@@ -224,13 +225,22 @@ export function pilotTags(g, cue, e, dx, dy, compact = false) {
   // for the seven-pixel kick and for the raised exhausts on P2.
   const offset = R(g.lift || 0) + fieldOffset(g)
   const top = g.pressure?.event || g.pressure?.fuse ? 43 : 35
+  // A pilot hovering at the ceiling can cross the cutoff on successive
+  // ticks. Leave space for the helmet to drop before moving a cue back up.
+  let below = belowSeats.get(g.players)
+  if (!below || below.level !== g.level) belowSeats.set(g.players, (below = { level: g.level }))
   for (const t of tags) {
     t.left = clamp(t.x - (t.width >> 1), 2, 510 - t.width)
-    t.below = R(t.p.y) + offset < top + 34 + 7
+    t.below = R(t.p.y) + offset < top + 34 + 7 + (below[t.p.id] ? 10 : 0)
+    below[t.p.id] = t.below
     t.top = clamp(t.below ? t.y + 15 : t.y - 34, top, 239)
   }
   if (tags.length === 2) {
     const [a, b] = leftSeat(g) === 0 ? tags : [tags[1], tags[0]]
+    // Share a row outside both helmets while crossing. At a wall, even
+    // a one-pixel overlap can otherwise shove both badges past one pilot.
+    if (a.below === b.below && abs(a.y - b.y) < 20 && abs(a.x - b.x) < 54)
+      a.top = b.top = a.below ? max(a.y, b.y) + 16 : min(a.top, b.top)
     // If the upper tag would run into a helmet, use the open side of
     // that helmet. Tags at nearly the same height share a boundary.
     const avoid = (t, o) => {

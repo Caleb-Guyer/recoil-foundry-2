@@ -8,7 +8,7 @@ import { damage, step } from '../sim.js'
 import { startReplay } from './tour-kit.js'
 import { control } from './campaign.mjs'
 import { motion } from '../areas.js'
-import { fieldOffset } from '../combat-ui.js'
+import { fieldOffset, seat } from '../combat-ui.js'
 import { pilotTags } from '../pilot-hud.js'
 import { playfield } from '../view.js'
 import { render } from '../ui.js'
@@ -141,6 +141,37 @@ for (const team of [false, true]) {
       const sides = (dy) => pilotTags(g, null, null, 0, dy).map((t) => t.below)
       assert.deepEqual(sides(-7), sides(7), 'Camera shake flipped pilot labels')
     }
+  }
+}
+// The Frostline blast used to tint both helmets red while the crew rode
+// along the ceiling. Compare every pixel of each pilot's running lights.
+{
+  const g = startReplay(5300177, ['scatter', 'rail'], { difficulty: 0 }, true)
+  stage(g, { job: 'locks', scene: 2 })
+  g.foes = []
+  g.players.forEach((p, i) => Object.assign(p, { x: 190 + i * 32, y: 32, inv: 0 }))
+  const colors = () => {
+    playfield(c, g, false, [], false, undefined, 1)
+    return g.players.map(p => {
+      const rgb = parseInt(seat(p).slice(1), 16)
+      const pixels = c.getImageData(p.x - 13, 27, 27, 16).data
+      const hits = []
+      for (let j = 0; j < pixels.length; j += 4)
+        if ((pixels[j] << 16 | pixels[j + 1] << 8 | pixels[j + 2]) === rgb) hits.push(j)
+      assert.ok(hits.length >= 20, 'Missing helmet rim on P' + (p.id + 1))
+      return hits
+    })
+  }
+  g.pressure = null
+  const clear = colors()
+  for (const event of [
+    { type: 'charge', circles: [{ x: 206, y: 47, r: 55 }] },
+    { type: 'posts', posts: [190, 222] },
+    { type: 'beam', lanes: [29] },
+    { type: 'link' },
+  ]) {
+    g.pressure = { event: { t: 1, span: 1, live: 0.1, ...event } }
+    assert.deepEqual(colors(), clear, event.type)
   }
 }
 // These encounters put the pickup caption directly underneath a tag,

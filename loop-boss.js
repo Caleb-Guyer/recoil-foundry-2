@@ -602,21 +602,34 @@ export function stepLoopBoss(g, e, a) {
   begin(g, e, s)
 }
 
-export function loopCue(g) {
+export function kickReady(g, q) {
+  const s = g.loopBoss
+  return !!(s.locked && !s.finished &&
+    g.players?.some(p => p.springs > 0 && p.dashCD <= 0 && canSend(s, q, p)))
+}
+
+export function loopCue(g, shared = false) {
   const s = g.loopBoss
   if (!s || s.finished) return ''
-  const can = g.players.some(
-    (p) => p.hp && p.springs && p.dashCD <= 0 && s.targets.some((q) => canSend(s, q, p)),
-  )
-  if (can) return 'KICK NOW'
+  if (!shared && s.targets.some(q => kickReady(g, q))) return 'KICK NOW'
+  // In co-op the first return doesn't retire the other pilot's ingot.
+  const returned = s.answered && s.targets.every(q => q.sent != null || q.finished)
   if (s.hazards.some((q) => !q.spent)) {
     if (s.kind === 'kestrel') return 'LEAVE THE RED RING'
-    if (s.t >= s.cool) return s.answered ? 'JUMP THE WAVE' : 'JUMP THE WAVE / KICK THE INGOT'
+    if (s.t >= s.cool) return returned ? 'JUMP THE WAVE' : 'JUMP THE WAVE / KICK THE INGOT'
   }
-  if (s.answered && s.targets.every((q) => q.sent != null || q.finished)) return 'FIRE'
+  // On a fast parry the bird can still be winding up its first ring.
+  // Keep the dodge call until pressure() places that ring on the field.
+  const pendingRing = shared && s.kind === 'kestrel' && !s.armed &&
+    (s.phase || (s.turn && (s.difficulty >= 2 || s.loop > 1)))
+  if (returned && !pendingRing) return 'FIRE'
   if (s.move === 'claw') return s.locked ? 'DODGE THE HOOK OR KICK IT BACK' : 'BAIT THE CLAW'
   if (s.move === 'feather') return 'DODGE OR KICK THE FEATHERS BACK'
   if (s.move === 'dive') return 'JUMP OR KICK THE DIVE'
+  // Preview the first return during cooling, before the pilots land.
+  // Subsequent shock waves still own the shared instruction.
+  if (shared && s.move === 'pour' && !s.hazards.length && s.t >= s.land)
+    return 'KICK OR STOMP MINT'
   if (s.t >= s.cool) return 'KICK OR STOMP THE MINT INGOT'
   if (s.move === 'wheel') return 'JUMP THE ROLLING IRON'
   if (s.move === 'tide') return 'JUMP THE MOLTEN FLOOR'

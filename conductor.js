@@ -285,11 +285,14 @@ export function stepConductor(g, e, a) {
   s.round++
   begin(g, s, e)
 }
-export function conductorCue(g) {
+export function conductorCue(g, shared = false) {
   const s = g.conductor
   if (s.finished) return ''
   if (s.lit) return 'RED LIGHT   /   RELEASE FIRE'
-  if (s.tickets.some((q) => q.live && g.players.some((p) => readyFor(p, q)))) return 'KICK NOW'
+  // A ticket can be in reach of one pilot for only a couple of ticks.
+  // Its own KICK marker handles that window while the crew reads the train.
+  if (!shared && s.tickets.some((q) => q.live && g.players.some((p) => readyFor(p, q))))
+    return 'KICK NOW'
   if (s.ink.some((h) => h.repeat && !h.spent) && s.t < s.ready + 0.55)
     return 'MOVE YOUR KICK OFF THE RED STAMP'
   // A train can still be on screen after clearing both pilots. Pass

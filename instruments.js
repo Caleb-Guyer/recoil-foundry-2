@@ -175,8 +175,9 @@ const brief = {
 }
 export function returnCall(c, g, cue) {
   const action = g.finish ? 'LINE CLEAR' : brief[cue] || cue
+  const cooling = action === 'KICK OR STOMP MINT' && g.loopBoss.t < g.loopBoss.cool
   const color =
-    g.finish || action.startsWith('KICK') || action === 'JUMP + KICK'
+    cooling ? cream : g.finish || action.startsWith('KICK') || action === 'JUMP + KICK'
       ? mint
       : g.conductor?.lit || action.startsWith('LEAVE')
         ? '#ff876e'

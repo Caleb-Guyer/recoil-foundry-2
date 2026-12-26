@@ -8,6 +8,7 @@ import { observeRun } from '../instinct.js'
 import { exchange } from '../showdown.js'
 import { rivalAct } from '../rival-act.js'
 import { trioKick, trioStart } from '../showdown-trio.js'
+import { cream, mint, red } from '../ink.js'
 
 function fight(job, seats = 1, level = 6, difficulty = 0, paired = false, x = 158) {
   const g = start(563452, ['rivet', 'scatter'].slice(0, seats), fresh(), false, true, {
@@ -121,6 +122,48 @@ test('Surviving wheel charges alone. Two active wheels alternate cleanly', () =>
     until(g, () => t.turn === 1)
     assert.equal(uid !== t.uid, paired)
   }
+})
+test('Landing changes the local jump arrow without resetting the Twins warning or rail', () => {
+  const g = fight('twins', 2)
+  until(g, () => order(g) === 'JUMP')
+  const t = g.show.trio
+  function landing(action, tone) {
+    g.players[0].ground = false
+    const before = rivalCue(g)
+    assert.notEqual(before.calls[0], 'JUMP')
+    g.players[0].ground = true
+    const after = rivalCue(g)
+    assert.equal(after.calls[0], 'JUMP')
+    for (const cue of [before, after]) {
+      assert.equal(cue.action, action)
+      assert.equal(cue.tone, tone)
+    }
+    assert.equal(before.progress, after.progress)
+  }
+  landing('STOMP THE SAW', cream)
+  t.aux = { blades: [{ x: 472, y: 42 }], start: 1 }
+  landing('DODGE THE CUTTERS', cream)
+  t.rim = { rays: [{}], at: g.show.age - t.start + 0.45, heavy: true }
+  landing('DODGE THE SHARDS', red)
+})
+test('Marshal teaches the tap before the glint and signals the exact frame in mint', () => {
+  const g = fight('marshal', 2)
+  const t = g.show.trio
+  for (let f = 0; f < 150 && !t.online; f++) {
+    const cue = rivalCue(g)
+    assert.equal(cue.action, 'TAP FIRE ON MINT')
+    assert.equal(cue.tone, cream)
+    step(g, [blank(), { ...blank(), fire: true }])
+  }
+  assert.ok(t.online)
+  const live = rivalCue(g)
+  assert.equal(live.action, 'TAP FIRE ON MINT')
+  assert.equal(live.tone, mint)
+  assert.deepEqual(live.calls, ['TAP FIRE', 'RELEASE'])
+  step(g, [{ ...blank(), fire: true }, blank()])
+  assert.deepEqual(rivalCue(g).calls, ['CLEAR', 'TAP FIRE'])
+  step(g, [blank(), { ...blank(), fire: true }])
+  assert.equal(rivalCue(g).action, 'DISARMED')
 })
 test('Marshal glint requires a fresh tap, even when reloading. Only that line is cut', () => {
   const g = fight('marshal', 2),

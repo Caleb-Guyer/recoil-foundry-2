@@ -114,12 +114,26 @@ function helmet(pixels, ink, color) {
       }
   })
   const surround = plate(mask.map((r) => r.join('')).join(' '))
+  // At speed one pixel of color disappears against a matching volley.
+  // Thicken the side lights, retaining a dark gap around both antennae.
+  // Bake this into a plate so a full Arsenal adds no extra draw calls.
+  const rails = mask.map(row => {
+    const start = row.indexOf('#'), end = row.lastIndexOf('#')
+    const out = ['.', ...row, '.']
+    if (start >= 0 && end - start >= 8) {
+      out[start] = out[end + 2] = '#'
+      out[start + 1] = out[end + 1] = '*'
+    }
+    return out.join('')
+  })
+  const runningLights = plate(rails.join(' '), { '#': paints['#'], '*': color })
   const metal = plate(pixels, ink)
   return (c, x, y, lit, blink, pressure = 0) => {
     if (pressure > 0) {
       const alpha = c.globalAlpha
       c.globalAlpha = alpha * pressure
-      surround(c, x - 2, y - 2)
+      if (lit) runningLights(c, x - 3, y - 2)
+      else surround(c, x - 2, y - 2)
       c.globalAlpha = alpha
     }
     if (lit) border(c, x - 1, y - 1, blink)

@@ -13,7 +13,7 @@ import {
   canStamp,
   canvas,
 } from './ink.js'
-import { wingPoint, ingotPoint } from './loop-boss.js'
+import { wingPoint, ingotPoint, kickReady } from './loop-boss.js'
 
 const { min, max, sin, cos, PI, abs, hypot } = Math
 const violet = '#5c518b',
@@ -228,9 +228,13 @@ function pen(c, x, y, col, size = 3) {
   r(c, x - size, y - size, size * 2 + 1, size * 2 + 1, dark)
   r(c, x - size + 1, y - size + 1, size * 2 - 1, size * 2 - 1, col)
 }
-function glow(c, x, y, radius, col) {
-  ring(c, x - 1, y - 1, radius, dark, 3)
-  ring(c, x, y, radius, col, 1)
+// The thin ring previews a return. It locks into a bright mint rim
+// on the exact target in reach, without flashing a new sentence overhead.
+function glow(c, x, y, radius, ready) {
+  const w = ready ? 2 : 1
+  ring(c, x - w, y - w, radius, dark, 2 * w + 1)
+  ring(c, x - w + 1, y - w + 1, radius, mint, 2 * w - 1)
+  if (ready) ring(c, x, y, radius, cream)
 }
 function feather(c, x, y, t, color) {
   const dx = sin(t * 16),
@@ -259,7 +263,7 @@ function claw(c, x, y, t, color) {
   rivet(c, x, y - 6)
 }
 
-function hawkField(c, s) {
+function hawkField(c, g, s) {
   for (const q of s.targets) {
     if (q.finished) continue
     const t = s.t,
@@ -297,7 +301,8 @@ function hawkField(c, s) {
       if (q.type === 'claw') claw(c, x, y, t, color)
       else feather(c, x, y, t, color)
     }
-    if (!spent && t >= q.start - 0.15 && t <= q.start + q.duration) glow(c, q.x, q.y, q.r + 3, mint)
+    if (!spent && t >= q.start - 0.15 && t <= q.start + q.duration)
+      glow(c, q.x, q.y, q.r + 3, kickReady(g, q))
   }
 }
 
@@ -339,7 +344,7 @@ function lava(c, x, w, top, t) {
   }
 }
 
-function kilnField(c, s) {
+function kilnField(c, g, s) {
   const t = s.t,
     land = t >= s.land,
     hot = land && t < s.cool
@@ -376,7 +381,7 @@ function kilnField(c, s) {
     if (t >= s.launch || (s.move === 'wheel' && s.locked)) {
       const cool = t >= s.cool
       ingot(c, q.x, q.y, cool, t, s.move === 'wheel' && !land)
-      if (cool && q.sent == null) glow(c, q.x, q.y, 23, mint)
+      if (cool && q.sent == null) glow(c, q.x, q.y, 23, kickReady(g, q))
     }
   }
 }
@@ -462,8 +467,8 @@ function wave(c, s, q) {
 export function loopField(c, g) {
   const s = g.loopBoss
   if (!s || s.finished) return
-  if (s.kind === 'kestrel') hawkField(c, s)
-  else kilnField(c, s)
+  if (s.kind === 'kestrel') hawkField(c, g, s)
+  else kilnField(c, g, s)
   for (const q of s.hazards)
     if (!q.spent) {
       if (s.kind === 'kestrel') barbs(c, s, q)

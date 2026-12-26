@@ -836,17 +836,17 @@ function sawCue(g, s) {
     else if (eta > 0.85) calls[p.id] = 'WAIT'
     else if (p.ground) calls[p.id] = 'JUMP'
   }
-  const shatter = t.rim?.rays.length && !calls.includes('JUMP')
+  // A single landing can put JUMP on one pilot for just a frame.
+  // Keep the shared instruction and countdown on the active hazard.
+  const shatter = t.rim?.rays.length
   return {
     action: t.crash
       ? 'AXLE JAMMED'
       : shatter
         ? 'DODGE THE SHARDS'
-        : calls.includes('JUMP')
-          ? 'JUMP ON THE SAW'
-          : t.aux
-            ? 'DODGE THE CUTTERS'
-            : 'STOMP THE SAW',
+        : t.aux
+          ? 'DODGE THE CUTTERS'
+          : 'STOMP THE SAW',
     calls,
     progress: shatter ? unit(1 - (t.rim.at - at) / 1.01) : unit(at / (t.aux?.start || t.wind)),
     tone: t.crash ? mint : shatter && t.rim.heavy ? red : cream,
@@ -903,16 +903,10 @@ function coinCue(g, s) {
       tone: t.online && !t.won ? mint : cream,
     }
   }
+  // Read the instruction during the toss. The caption and coin light
+  // together, while each pilot sees their own RELEASE, WAIT or TAP.
   return {
-    action: t.won
-      ? 'DISARMED'
-      : t.fired
-        ? 'RICOCHET'
-        : calls.includes('TAP FIRE')
-          ? 'TAP FIRE'
-          : calls.includes('RELEASE')
-            ? 'RELEASE FIRE'
-            : 'WAIT FOR MINT',
+    action: t.won ? 'DISARMED' : t.fired ? 'RICOCHET' : 'TAP FIRE ON MINT',
     calls,
     progress: t.online ? unit((t.fire - clock(s)) / t.glint) : unit(clock(s) / t.toss),
     tone: (t.online && !t.fired) || t.won ? mint : cream,

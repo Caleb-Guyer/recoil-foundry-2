@@ -1,11 +1,64 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { conductorCue } from '../conductor.js'
+import { kickReady, loopCue } from '../loop-boss.js'
 import { loopField } from '../loop-boss-art.js'
 import { checkTrace } from './frame-trace.mjs'
 import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+
+test('A ready ticket keeps the train instruction up through both kick windows', () => {
+  const pilot = { hp: 7, springs: 2, dashCD: 0, x: 230, y: 210 }
+  const ticket = { live: true, x: 162, y: 210 }
+  const conductor = {
+    called: true, ready: 1, t: 2, ink: [], tickets: [ticket],
+    trains: [{ dir: 1, x: -32, y: 222, hit: 0, launch: 2.4 }],
+  }
+  const g = { conductor, players: [pilot] }
+  for (const x of [162, 174, 240, 300]) {
+    ticket.x = x
+    assert.equal(conductorCue(g, true), 'LOW TRACK   /   JUMP THE EXPRESS')
+    assert.equal(conductorCue(g) === 'KICK NOW', Math.abs(x - pilot.x) < 62)
+  }
+})
+
+test('A white-hot ingot never signals kick readiness. Each cooled target lights independently', () => {
+  const players = [80, 400].map(x => ({ x, y: 228, hp: 7, springs: 2, dashCD: 0 }))
+  const targets = players.map(p => ({ type: 'ingot', x: p.x, y: p.y }))
+  const s = { kind: 'kiln', move: 'tide', locked: true, land: 2, cool: 3, t: 2, end: 5, targets, hazards: [] }
+  const g = { loopBoss: s, players }
+  assert.equal(loopCue(g, true), 'JUMP THE MOLTEN FLOOR')
+  s.move = 'pour'
+  assert.equal(loopCue(g, true), 'KICK OR STOMP MINT')
+  assert.equal(kickReady(g, targets[0]), false)
+  s.t = 3
+  assert.equal(loopCue(g, true), 'KICK OR STOMP MINT')
+  assert.equal(kickReady(g, targets[0]), true)
+  s.hazards.push({ spent: false })
+  targets[0].sent = 3
+  s.answered = 1
+  assert.equal(kickReady(g, targets[0]), false)
+  for (const cd of [0, 0.2, 0]) {
+    players[1].dashCD = cd
+    assert.equal(kickReady(g, targets[1]), !cd)
+    assert.equal(loopCue(g, true), 'JUMP THE WAVE / KICK THE INGOT')
+  }
+  targets[1].sent = 3.1
+  assert.equal(loopCue(g, true), 'JUMP THE WAVE')
+})
+
+test('A fast Kestrel parry does not flash FIRE just before the ring appears', () => {
+  const s = { kind: 'kestrel', turn: 1, difficulty: 2, answered: 1, move: 'feather',
+    targets: [{ sent: 1.25 }], hazards: [] }
+  const g = { loopBoss: s }
+  assert.equal(loopCue(g, true), 'DODGE OR KICK THE FEATHERS BACK')
+  s.armed = true
+  s.hazards.push({ spent: false })
+  assert.equal(loopCue(g, true), 'LEAVE THE RED RING')
+  s.hazards[0].spent = true
+  assert.equal(loopCue(g, true), 'FIRE')
+})
 
 test('The Conductor hands the call to the next car after the last exposed pilot clears the first', () => {
   for (const dir of [-1, 1]) {
