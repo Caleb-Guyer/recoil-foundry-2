@@ -173,5 +173,5 @@ test('every regular goal and controller combination fits within its own co-op la
       }
     }
   }
-  assert.equal(objective({ job: 'locks', total: 4, done: 4 }), 'Keep moving right  >')
+  assert.equal(objective({ job: 'locks', total: 4, done: 4 }), 'Next car  >')
 })

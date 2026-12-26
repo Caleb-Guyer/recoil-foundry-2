@@ -1,10 +1,12 @@
 // Optional. Run with @napi-rs/canvas installed, using only detached surfaces.
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { fresh } from '../catalog.js'
+import { fresh, home, midbosses, loopBosses } from '../catalog.js'
 import { text, cream, mint, gold } from '../ink.js'
-import { start, stage } from '../run.js'
-import { damage, step } from '../sim.js'
+import { start, stage, choose, complete, addFoe } from '../run.js'
+import { api, damage, step } from '../sim.js'
+import { guardianNames, startGuardian } from '../guardians.js'
+import { rivalCue } from '../show-view.js'
 import { startReplay } from './tour-kit.js'
 import { control } from './campaign.mjs'
 import { motion } from '../areas.js'
@@ -46,12 +48,71 @@ function caption(word) {
 const mail = caption('AIR MAIL'),
   get = caption('GET'),
   go = caption('GO')
+
+// Capture the actual sky as the first pilot panel starts drawing. The
+// center must remain identical through the rest of the HUD pass.
+function openSky(g) {
+  const pixels = () => Buffer.from(c.getImageData(132, 0, 248, 27).data)
+  const paint = c.fillRect
+  let sky
+  try {
+    c.fillRect = function (x, y, w, h) {
+      if (x === 0 && y === 0 && w === 132 && h === 27) sky = pixels()
+      return paint.call(this, x, y, w, h)
+    }
+    playfield(c, g)
+  } finally {
+    c.fillRect = paint
+  }
+  assert.ok(sky && sky.equals(pixels()), 'Boss HUD covered the sky in ' + g.job)
+  const header = sky.subarray(0, 248 * 21 * 4)
+  const background = Buffer.from([0x12, 0x13, 0x27, 0xff])
+  assert.ok(!header.equals(Buffer.alloc(header.length, background)), 'Empty header left behind in ' + g.job)
+}
+for (const seats of [1, 2]) {
+  const guns = ['rivet', 'scatter'].slice(0, seats)
+  for (const job of [...midbosses, ...loopBosses, 'boss', 'ghost']) {
+    const g = start(612694, guns, fresh(), false, false, { difficulty: 2, totalLegs: 24 })
+    if (loopBosses.includes(job)) {
+      g.loop = 1
+      g.pursuers = []
+    }
+    g.level = ['boss', 'ghost', 'conductor'].includes(job) ? 23 : 17
+    stage(g, { job, scene: home[job], mod: 'normal' })
+    openSky(g)
+    if (midbosses.includes(job)) {
+      g.clock = 2
+      const e = g.foes.find(b => b.boss)
+      e.hp = Math.ceil(e.max * 0.45)
+    }
+    for (let i = 0; i < 135; i++) {
+      step(g, [])
+      if (i === 24 && job === 'queen') {
+        assert.equal(rivalCue(g).action, 'SHOOT THE HIVES')
+        assert.ok(rivalCue(g).calls.includes('FIRE'))
+      }
+      if ([1, 24, 83, 134].includes(i)) openSky(g)
+    }
+  }
+  for (const [i, id] of Object.keys(guardianNames).entries()) {
+    const g = start(42 + i, guns, fresh())
+    g.sidingPass = id
+    complete(g)
+    choose(g, 0, true)
+    g.done = g.total
+    const e = startGuardian(g, api, addFoe)
+    for (let f = 0; f < 240 && e.mode !== 'wind'; f++) step(g, [])
+    assert.equal(e.mode, 'wind')
+    openSky(g)
+  }
+}
+
 for (const crew of [1, 2]) {
   const g = start(396542, ['rivet', 'scatter'].slice(0, crew), fresh(), false, true,
     { difficulty: 0, firstStops: true })
   for (const pads of [[false, false], [false, true], [true, true]]) {
     playfield(c, g, false, pads)
-    caption('Shoot the red locks')(cream, 0, 14)
+    caption('Red locks')(cream, 0, 14)
     caption('Hold to fire')(cream, 261, 288)
     caption('Kick')(mint, 14, 27)
     caption('Bombs')(mint, 14, 27)
@@ -65,10 +126,10 @@ for (const crew of [1, 2]) {
   }
   for (let i = 0; i < 3; i++) stage(g, { job: 'vault', scene: 13, mod: 'spring' })
   playfield(c, g)
-  caption('Shoot the red locks')(cream, 0, 14)
+  caption('Red locks')(cream, 0, 14)
   damage(g, g.gates[0].target, 500, g.players[0])
   playfield(c, g)
-  caption('Kick the locks')(cream, 0, 14)
+  caption('Marked lock')(cream, 0, 14)
   caption('Danger 0')(mint, 261, 288)
 }
 // The letter can be just 34px from a high cog, on either side of it.

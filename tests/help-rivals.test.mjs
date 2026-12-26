@@ -93,11 +93,11 @@ test('The painted mint window, cue and valid trigger agree. Standard stays at 35
     const bells = []
     const c = {
       fillRect(x, y, w, h) {
-        if (y === 20 && w === 2 && h === 5 && this.fillStyle === mint) bells.push(x)
+        if (y === 259 && w === 2 && h === 4 && this.fillStyle === mint) bells.push(x)
       },
     }
     showBar(c, g, rivalCue(g))
-    assert.deepEqual(bells, [141 + Math.round(230 * (1 - window / s.lead))])
+    assert.deepEqual(bells, [109 + Math.round(394 * (1 - window / s.lead))])
     s.age = s.lead - window - api.dt * 1.5
     advance(g)
     for (const p of g.players) {

@@ -15,17 +15,19 @@ export function fieldOffset(g) {
 }
 export const seat = (p) => (p.id ? '#ff9c3c' : '#53e3fc')
 
-// Keep the call in the space between the two pilot instruments. The
-// rail always runs to the impact, even when the instruction changes.
-export function callout(c, action, color = cream, progress, tint = gold) {
-  rect(c, 132, 0, 248, 27, ink)
-  const size = action.length <= 19 ? 2 : 1
-  text(c, action, 256, (size === 2 ? 6 : 10) - (progress != null ? 3 : 0), color, size, 'center')
+// The two-pixel fuse sits on the upper edge of the bottom HUD. Use
+// the same scale for the fill and every counter or release marker.
+const fuseLeft = 109
+export const fuseRight = 503
+export const fuseX = (progress, left = fuseLeft) => left + R((fuseRight - left) * clamp(progress, 0, 1))
+export function attackTimer(c, progress, tint = gold, left = fuseLeft) {
   if (progress == null) return
-  rect(c, 141, 21, 230, 3, rule)
-  const w = R(230 * clamp(progress, 0, 1))
-  rect(c, 141, 21, w, 3, tint)
-  if (w > 1 && w < 230) rect(c, 140 + w, 20, 2, 5, cream)
+  const width = fuseRight - left
+  const end = fuseX(progress, left)
+  rect(c, left - 1, 259, width + 2, 4, ink)
+  rect(c, left, 260, width, 2, rule)
+  rect(c, left, 260, end - left, 2, tint)
+  if (end > left && end < fuseRight) rect(c, end - 1, 259, 2, 4, cream)
 }
 
 // The stripes begin at the first point of stored damage, so even a

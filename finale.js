@@ -4,7 +4,7 @@ import { runaway, drawRunaway, kickCoupler, canKickPin } from './runaway.js'
 import { parallax, drawParallax } from './parallax.js'
 import { engineAct, drawEngineAct } from './ironsides.js'
 import { nightAct, drawNightAct } from './nightfall.js'
-import { callout, bossMeter } from './combat-ui.js'
+import { attackTimer, bossMeter } from './combat-ui.js'
 import { text, clamp, cream, red, mint, gold } from './ink.js'
 import { raids } from './raids.js'
 
@@ -206,49 +206,6 @@ function objectiveText(g, e, s) {
   return 'FIRE AT THE ENGINE'
 }
 
-const quickHints = {
-  'BANK SHOT / MIND BOTH RAILS': 'DODGE BOTH RAILS',
-  'BANK SHOT / FOLLOW THE GAPS': 'FOLLOW THE GAPS',
-  'COLLAPSE / FLEE THE CENTERS': 'FLEE THE CENTERS',
-  'FIRE DOWN / MIND THE CEILING': 'FIRE DOWN / LOW ROOF',
-  'SHORT HOP / SIDESTEP JETS': 'HOP + DODGE JETS',
-  'FIRE DOWN / SIDESTEP JETS': 'FIRE DOWN + DODGE',
-  'DROP / SIDESTEP JETS': 'DROP + DODGE JETS',
-  'JUMP INTO A MINT DIAMOND': 'JUMP INTO MINT',
-  'JUMP / ONE MINT DIAMOND EACH': 'JUMP / ONE GEM EACH',
-  'FIRE DOWN / ONE HIGH DIAMOND EACH': 'FIRE DOWN FOR GEMS',
-  'JUMP / CLEAR THE RED WING': 'JUMP OVER RED',
-  'DROP / CLEAR THE RED WING': 'DROP BELOW RED',
-  'FIRE FROM HIGH OR LOW': 'FIRE HIGH OR LOW',
-  'FIRE FROM LEFT OR RIGHT': 'FIRE FROM THE SIDES',
-
-  'DODGE THE RED COLUMNS': 'DODGE RED COLUMNS',
-  'HIGH TIDE   /   CLIMB': 'CLIMB',
-  'FURNACE   /   LEAVE THE DECK': 'LEAVE THE DECK',
-  'KEEP AHEAD OF YOUR ECHO': 'OUTRUN YOUR ECHO',
-  'STEP OFF BOTH DOTTED LINES': 'DODGE BOTH LINES',
-  'RUN FROM THE LAST ECLIPSE': 'FLEE THE ECLIPSE',
-  'SPLIT UP TO BREAK THE CURSE': 'SPLIT UP',
-  'GET CLEAR OF BOTH AXES': 'DODGE BOTH AXES',
-  'CLEAR THE BLAST CIRCLES': 'DODGE THE CIRCLES',
-  'SAFE IN THE EYE OR OUTSIDE': 'EYE OR OUTSIDE',
-  'STEP OFF THE RED STRIPES': 'LEAVE RED STRIPES',
-  'ONE HIGH + ONE LOW TO ARM KICK': 'ONE HIGH + ONE LOW',
-  'ONE PILOT EACH SIDE TO ARM KICK': 'ONE EACH SIDE',
-  'DODGE THE MIRROR BEAMS': 'DODGE THE BEAMS',
-  'STEP BETWEEN THE SAWS': 'GO BETWEEN SAWS',
-  'KICK THE ENGINE NOW': 'KICK NOW',
-  'BOTH VENTS / DODGE IN THE MIDDLE': 'DODGE IN THE MIDDLE',
-  'BREAK THE REMAINING LAMPS': 'BREAK THE LAMPS',
-  'WAIT FOR THE NEXT OPENING': 'WAIT FOR OPENING',
-  'DODGE THE STEAM VENTS': 'DODGE THE VENTS',
-  'FIRE DOWN TO CLEAR THE PLOW': 'FIRE DOWN',
-  'DROP UNDER THE TRAIN': 'DROP BELOW TRAIN',
-  'ONE MINT DIAMOND EACH': 'ONE DIAMOND EACH',
-  'ENTER A MINT DIAMOND': 'ENTER A DIAMOND',
-  'SPLIT UP   /   GEM OVERLOAD': 'SPLIT UP',
-}
-
 export function drawFinalBar(c, g, e) {
   const s = g.finale
   const last = s.phase === 3,
@@ -282,20 +239,8 @@ export function drawFinalBar(c, g, e) {
       'center',
     )
   text(c, objective, 499, 275, last || g.brake || e.shroud ? mint : gold, 1, 'right')
-  if (!s.escaped) {
+  if (!last && !s.escaped) {
     const hot = s.backfire && e.backfire.open
-    const hint = s.hint || phaseName(g)
-    const short = quickHints[hint]
-    const zone = hint.match(/^LEAVE (\w+) RED ZONE/)
-    const action =
-      short ||
-      (zone ? 'LEAVE ' + zone[1] + ' ZONE' : s.heart && e.heart.cut ? hint.split(' / ')[0] : hint)
-    callout(
-      c,
-      action,
-      hot ? mint : cream,
-      last ? null : pulse,
-      hot ? mint : pulse > 0.73 ? red : accent,
-    )
+    attackTimer(c, pulse, hot ? mint : pulse > 0.73 ? red : accent)
   }
 }

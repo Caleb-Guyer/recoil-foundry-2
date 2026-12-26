@@ -1,6 +1,6 @@
 import { intel, decide } from './instinct.js'
 import { openingCars } from './onboarding.js'
-import { rect, ring, disk, line, label, clamp, dark, cream, mint, red, gold } from './ink.js'
+import { rect, ring, disk, line, clamp, dark, cream, mint, red, gold } from './ink.js'
 const { abs, max, min, hypot, sin, cos, round } = Math
 // Fixed progression. Nothing here reads equipment, DPS, rank or previous clears.
 export function tier(g) {
@@ -184,14 +184,6 @@ export function preparePressure(g, isBoss) {
 }
 const targetY = (g, p) => clamp(p.y, 50 - g.lift, 229)
 export const separation = 84
-export const hints = {
-  fuse: 'KICK THE RED WRECK OR DODGE',
-  beam: 'LEAVE THE STRIPED LANE',
-  posts: 'STEP BETWEEN THE POSTS',
-  charge: 'CLEAR THE BLAST CIRCLES',
-  cannon: 'JUMP OR PARRY THE SALVO',
-  link: 'SPLIT UP TO BREAK THE LINK',
-}
 function signal(g, state, pilots, a, link) {
   // Introduce splitting once per early Easy room. Return to regular
   // patrol attacks that partners can dodge together after the first tell.
@@ -470,13 +462,4 @@ export function drawPressure(c, g) {
       rect(c, x + dir * 10 - 6, y - 3, 12, 7, col)
       disk(c, x, y, 5, cream)
     }
-}
-export function drawCall(c, g) {
-  const core = g.pressure?.fuse
-  const f = core ? { type: 'fuse', t: core.t, span: 1.1 } : g.pressure?.event
-  if (!f || g.finish) return
-  const q = min(1, f.t / f.span)
-  rect(c, 144, 14, 224, 13, dark)
-  label(c, hints[f.type], 256, 15, cream)
-  rect(c, 144, 24, 224 * q, 2, q < 0.7 ? gold : red)
 }

@@ -308,19 +308,18 @@ test('The solo opener can be completed by following only the cues, including the
   }
 })
 
-test('Each co-op act draws from its opening frame, with the shared cue clear of both seat panels', () => {
+test('Each co-op act draws from its opening frame, with the shared timer clear of the arena', () => {
   for (const job of Object.keys(stages)) {
     const g = fight(job, 2)
     const s = g.show
     let field = 0,
-      header = 0
+      timer = 0
     const c = {
       fillRect(x, y, w, h) {
         assert.ok(Number.isFinite(x + y + w + h), job + ' at ' + s.age)
         if (this.bar) {
-          if (y >= 27) return
-          assert.ok(x >= 132 && x + w <= 380 && y >= 0 && y + h <= 27, job)
-          header++
+          assert.ok(y >= 259 && y + h <= 288, job)
+          if (y < 263) timer++
         } else field++
       },
     }
@@ -336,6 +335,6 @@ test('Each co-op act draws from its opening frame, with the shared cue clear of 
       step(g, [])
     } while (s.index === 0 && g.mode === 'play' && g.clock < 15)
     assert.equal(s.index, 1, job)
-    assert.ok(field && header, job)
+    assert.ok(field && timer, job)
   }
 })

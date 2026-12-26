@@ -22,7 +22,7 @@ Highlight **Pair** on an early ticket to see how it works with a part you alread
 
 On Easy, press X for **Choose gear** if you want to pick your own loadout, try Express or find all the optional pickups from the beginning. Once you clear three legs, reach 90 XP or win a run, Enter goes straight to gear selection. Use **Q** on Easy for **Ride now** on an established career, including when introducing a friend. On a controller, use A to confirm, X for Choose gear and Y for the returning player's Ride now shortcut.
 
-This 55th desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 24 weapon evolutions, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
+This 56th desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 24 weapon evolutions, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
 
 ## Weapon evolutions
 
@@ -505,7 +505,7 @@ Run `npm run secret -- --group matched --crew 1` to reproduce the 162 solo compa
 
 Counter a mint flash to cancel the main strike. On the first attack a counter also cancels the follow-up. The next main attack is braced. Later counters still leave you a sequence of moving openings to dodge. All damage carries through the original four gates, or five on a late route. The bosses have the same health as in 0.23.
 
-Keep your center in the numbered opening as the top bar drains. Mint is P1, gold is P2. The check beside your helmet means you are in position at that moment. A bent arrow means the opening will reverse. Dotted gold lines mark shots you can parry or dodge. Each beat can hit each pilot once, including its shots. Striped borders and a **2 HP** warning mark heavy beats. If your partner goes down you can use either opening until the next warning, even after a rescue.
+Keep your center in the numbered opening as the thin line above the boss health bar drains. Mint is P1, gold is P2. The check beside your helmet means you are in position at that moment. A bent arrow means the opening will reverse. Dotted gold lines mark shots you can parry or dodge. Each beat can hit each pilot once, including its shots. Striped borders and a **2 HP** warning mark heavy beats. If your partner goes down you can use either opening until the next warning, even after a rescue.
 
 - **Seam Ripper** cuts diagonal openings. A jump changes your horizontal target. Leave room to brake before a turn.
 - **Dead Ringer** calls alternating high and low notes. Watch for the unison call to drop and then jump together.
@@ -523,7 +523,7 @@ Run `npm run secret` for the full-speed benchmark. It covers 42 approaches throu
 - **Tickets** join a part and its destination. The cream stub shows where you will go. A single route below all the tickets applies to every choice. Press Up when a secret destination is available.
 - **Parts book** opens with B (RB) from pause, the ticket counter or Career. Press X to view Fusions. Recipes missing one half come first. Choose a recipe with Up and Down, switch halves with Left and Right, and press Enter (A) to pin a missing part during a ride at 30 XP. X returns to your previous part. B (RB) closes the book.
 - **Pause** shows each pilot's gear, mutation ranks and mix count. Select a portrait to inspect that pilot, or use Q (Y) to open Mutations and cycle pilots. X in Mutations shows any heirlooms. X on the pause screen opens the freight list.
-- **Options** has a saved Contrast choice. High dims the backdrop and friendly effects. Secret boss windups replace the route strip with a dodge cue and a timing bar. When the boss flashes mint, a kick can interrupt it. A braced attack must be dodged. The reward screen lists the pilot who already has each matching mutation.
+- **Options** has a saved Contrast choice. High dims the backdrop and friendly effects. During secret boss windups, watch the thin line above the boss health bar. When the boss flashes mint, a kick can interrupt it. A braced attack must be dodged. The reward screen lists the pilot who already has each matching mutation.
 
 ## Mutation ranks and secret bosses in 0.22.0
 
@@ -568,7 +568,7 @@ The regular job still needs to be completed. Clearing the route earns one freigh
 
 ## Danger and freight
 
-Watch the bar under the timer. Danger rises up to level 12 at the rate shown under Choose a difficulty. It carries over between jobs and keeps running during locker stops. Menus, hit stops and the end of a cleared job cost no time. Pause to see the current level when a boss call covers the timer.
+Watch the bar under the timer. Danger rises up to level 12 at the rate shown under Choose a difficulty. It carries over between jobs and keeps running during locker stops. Menus, hit stops and the end of a cleared job cost no time. Pause to see the current level during a boss fight.
 
 Higher danger brings pursuit crews earlier and cuts the rest between attacks. Bosses keep their attack warnings and counter windows. At danger 3, specialists join the later waves at a locker. At 6 the patrol can bring an extra machine and a veteran. At 9 a second specialist can board. Reinforcements have limited waves and wait if the car is crowded. Preset practice stays fixed. Retrying a real boss fight keeps the danger clock you brought into it.
 
@@ -629,7 +629,7 @@ Run `node --test tests/pilot-seats.test.mjs` to check crossings and walls. With 
 
 Follow the mint P1 and gold P2 markers. An arrow means move that way. A check mark means your current position clears the marked hazard. Bullets and other attacks can still hit you. The two ticks under the pilot number show kick springs. A red heart warns of two or fewer hearts when no plates remain and no action is pending. The corner panels show exact health, armor and core charge. Using a controller switches that pilot's kick and core labels to B and Y.
 
-The big call at the top is for both pilots. The chevrons show which way a sweep travels. The timing bar has a white notch for a press and a mint notch for the chime. Follow the arrow on your pilot for the approach to your position. KICK appears for a gold wave when you can actually parry it. On the bottom bar, gold stripes show banked damage. Each clean counter fills one BREAK square.
+The chevrons show which way a sweep travels. The timing line above the boss health bar has a white notch for a press and a mint notch for the chime. Follow the arrow on your pilot for the approach to your position. KICK appears for a gold wave when you can actually parry it. On the bottom bar, gold stripes show banked damage. Each clean counter fills one BREAK square.
 
 In Backfire, follow the arrows to arm the kick, then watch the engine lights. The finishing pilot can get a KICK tag when the engine is targeted and the window opens. During the escape from Old Ironsides the arrows point to your numbered gap. After a knockout, either gap works. A fallen pilot's tag shows the rescue cost and progress. The corner panel shows how to help.
 

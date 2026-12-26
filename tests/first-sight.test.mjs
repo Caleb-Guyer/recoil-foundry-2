@@ -59,15 +59,15 @@ for (const crew of [1, 2]) {
     for (let i = 0; i < 480 && !g.done; i++)
       tick(a, g.players.map(() => ({ ...blank(), fire: true })))
     assert.equal(g.done, 1)
-    assert.equal(objective(g), 'Keep moving right  >')
+    assert.equal(objective(g), 'Next car  >')
     for (const p of g.players) {
       assert.equal(technique(g, p), 'forward')
       assert.equal(controls(g, p, false)[0][0], p.id ? '>' : 'D')
       assert.equal(controls(g, p, true)[0][0], 'Stick')
     }
-    for (let i = 0; i < 280 && objective(g).includes('right'); i++)
+    for (let i = 0; i < 280 && objective(g) === 'Next car  >'; i++)
       tick(a, g.players.map(() => ({ ...blank(), move: 1 })))
-    assert.equal(objective(g), 'Shoot the red locks')
+    assert.equal(objective(g), 'Red locks')
   })
 }
 
@@ -108,10 +108,10 @@ test('the vault teaches the actual shot, approach and tap even with a nearby wre
   const p = g.players[0]
   const lock = g.gates[0].target
   g.foes = [lock]
-  assert.equal(objective(g), 'Shoot the red locks')
+  assert.equal(objective(g), 'Red locks')
   assert.equal(technique(g, p), 'mark')
   damage(g, lock, 500, p)
-  assert.equal(objective(g), 'Kick the locks')
+  assert.equal(objective(g), 'Marked lock')
   assert.equal(technique(g, p), 'move')
   p.x = lock.x - 52
   const wreck = addFoe(g, 'hound', p.x + 17, 230)

@@ -1,5 +1,5 @@
-import { workerInk, rect as r, text, clamp, cream, mint, red, canvas, canStamp, R } from './ink.js'
-import { seat, ink, rule, fog, callout } from './combat-ui.js'
+import { workerInk, rect as r, text, clamp, cream, red, canvas, canStamp, R } from './ink.js'
+import { seat, ink, rule, fog } from './combat-ui.js'
 
 // Echo the silhouettes on the field. The dome and the square twin
 // exhausts also work in monochrome or in the middle of a damage flash.
@@ -150,37 +150,4 @@ export function charges(c, p, x, pad, recovery) {
   r(c, start, 18, w, 4, ready ? tone : fog)
   if (!ready && w) r(c, start + w - 1, 17, 1, 6, cream)
   for (let i = 1; i < 4; i++) r(c, start + Math.round((width * i) / 4), 18, 1, 4, ink)
-}
-
-// The return bosses use the same center lane as the other rivals.
-// Put the verb there. The matching objects and colors live in the arena.
-const brief = {
-  'DODGE THE HOOK OR KICK IT BACK': 'DODGE OR KICK HOOK',
-  'DODGE OR KICK THE FEATHERS BACK': 'DODGE OR KICK',
-  'JUMP OR KICK THE DIVE': 'JUMP OR KICK',
-  'JUMP THE WAVE / KICK THE INGOT': 'JUMP THEN KICK',
-  'KICK OR STOMP THE MINT INGOT': 'KICK OR STOMP',
-  'JUMP THE ROLLING IRON': 'JUMP THE ROLLER',
-  'JUMP THE MOLTEN FLOOR': 'JUMP THE LAVA',
-  'MOVE AWAY FROM THE POUR': 'DODGE THE POUR',
-  'RED LIGHT   /   RELEASE FIRE': 'RELEASE FIRE',
-  'MOVE YOUR KICK OFF THE RED STAMP': 'LEAVE THE STAMP',
-  'HIGH TRACK   /   STAY LOW': 'STAY LOW',
-  'LOW TRACK   /   JUMP THE EXPRESS': 'JUMP THE EXPRESS',
-  'JUMP + KICK THE HIGH TICKETS': 'JUMP + KICK',
-  'KICK THE MINT TICKETS BACK': 'KICK THE TICKETS',
-  'FIRE ON GREEN   /   STOP ON RED': 'FIRE ON GREEN',
-  'LEAVE THE BURNING RING': 'LEAVE THE RING',
-  'KICK NOW   /   LEAVE THE RING': 'KICK + MOVE',
-}
-export function returnCall(c, g, cue) {
-  const action = g.finish ? 'LINE CLEAR' : brief[cue] || cue
-  const cooling = action === 'KICK OR STOMP MINT' && g.loopBoss.t < g.loopBoss.cool
-  const color =
-    cooling ? cream : g.finish || action.startsWith('KICK') || action === 'JUMP + KICK'
-      ? mint
-      : g.conductor?.lit || action.startsWith('LEAVE')
-        ? '#ff876e'
-        : cream
-  callout(c, action, color)
 }

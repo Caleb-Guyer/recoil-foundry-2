@@ -33,28 +33,30 @@ function betweenCars(g) {
   return !next || next.target.x - g.cam >= 512
 }
 
+// The top strip tracks the job and count. Input cues stay near the
+// player or in the control strip at the bottom.
 const goals = {
-  locks: 'Shoot the red locks',
-  bounty: 'Hunt the crowned machines',
-  power: 'Shoot the coils',
-  escape: 'Outrun the fire  >',
-  siege: 'Clear the waves',
-  heist: 'Grab the mint cogs',
-  bridge: 'Jump the gaps  >',
-  vault: 'Kick the locks',
-  relay: 'Catch the moving cogs',
-  duel: 'Hunt the crowned machines',
-  salvo: 'Dodge the shells',
-  tower: 'Stand on the striped pads',
-  rescue: 'Break the cages',
-  airlift: 'Ride up to the mint cogs',
-  rookery: 'Destroy the nests',
-  pulse: 'Dodge the waves',
-  convoy: 'Fly through the hoops',
-  quarry: 'Collect the gold nuggets',
+  locks: 'Red locks',
+  bounty: 'Crowned machines',
+  power: 'Coils',
+  escape: 'Fuse lit',
+  siege: 'Waves',
+  heist: 'Mint cogs',
+  bridge: 'Bridge out',
+  vault: 'Marked lock',
+  relay: 'Moving cogs',
+  duel: 'Crowned machines',
+  salvo: 'Shells',
+  tower: 'Striped pads',
+  rescue: 'Cages',
+  airlift: 'Mint cogs',
+  rookery: 'Nests',
+  pulse: 'Waves',
+  convoy: 'Hoops',
+  quarry: 'Gold nuggets',
 }
 export function objective(g) {
-  if ((g.total && g.done >= g.total && !g.arena) || betweenCars(g)) return 'Keep moving right  >'
+  if ((g.total && g.done >= g.total && !g.arena) || betweenCars(g)) return 'Next car  >'
   if (g.job === 'vault') {
     const lock = g.gates?.find(gate => !gate.open)?.target
     if (lock && !(lock.mark > 0)) return goals.locks

@@ -6,7 +6,7 @@ import { fresh, blank } from '../catalog.js'
 import { start, stage } from '../run.js'
 import { step } from '../sim.js'
 import { drawHero } from '../actors.js'
-import { callout, fieldOffset } from '../combat-ui.js'
+import { attackTimer, fieldOffset } from '../combat-ui.js'
 import { playfield } from '../view.js'
 import { cream, gold } from '../ink.js'
 
@@ -19,10 +19,10 @@ const reset = () => c.clearRect(0, 0, 512, 288)
 const rgb = (x, y) => '#' + crop(x, y, 1, 1).subarray(0, 3).toString('hex')
 
 // A half-full timer has a continuous cap, including its two end pixels.
-callout(c, 'DODGE', cream, 0.5)
-for (let y = 20; y <= 24; y++) assert.equal(rgb(255, y), cream)
-assert.equal(rgb(254, 22), gold)
-assert.equal(crop(132, 27, 248, 8).some(Boolean), false)
+attackTimer(c, 0.5)
+for (let y = 259; y <= 262; y++) assert.equal(rgb(305, y), cream)
+assert.equal(rgb(304, 261), gold)
+assert.equal(crop(0, 0, 512, 259).some(Boolean), false)
 
 // Overlapping shrapnel shares an opacity budget. Hostile cores must stay
 // identical on bare sky and over a dense barrage, even with camera offset.

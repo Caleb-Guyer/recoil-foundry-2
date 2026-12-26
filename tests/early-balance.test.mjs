@@ -308,7 +308,7 @@ test('The gate shows a single movement cue, no counter tick, and the same low ed
       const c = {
         fillRect(x, y, w, h) {
           if (y === k.cross.bands[0].lo && w === 512) edge = true
-          assert.ok(!(y === 20 && w === 2 && h === 5 && this.fillStyle === mint))
+          assert.ok(!(y === 259 && w === 2 && h === 4 && this.fillStyle === mint))
         },
       }
       showField(c, g)

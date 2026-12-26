@@ -14,7 +14,7 @@ import {
   piercing,
   wire,
 } from './showdown.js'
-import { callout, fog, ink, rule } from './combat-ui.js'
+import { attackTimer, fuseX, fuseRight, fog, ink, rule } from './combat-ui.js'
 import { guardable, inPath, waveSpeed } from './rush.js'
 const { max, min } = Math
 function coming(s) {
@@ -514,7 +514,7 @@ export function pilotOrder(s, p, cue) {
 export function showBar(c, g, cue) {
   const s = g.show
   if (s.act) {
-    callout(c, cue.action, cue.tone, cue.progress, cue.tone === mint ? mint : gold)
+    attackTimer(c, cue.progress, cue.tone === mint ? mint : gold)
     text(c, s.name, 9, 275, fog)
     if (s.hot) text(c, 'RALLY', 256, 275, gold, 1, 'center')
     for (let i = 0; i < s.need; i++) {
@@ -527,24 +527,24 @@ export function showBar(c, g, cue) {
   }
   const clock = s.gate || s
   const col = clock.live ? red : clock.chimed ? mint : gold
-  callout(c, cue.action, cue.tone, min(1, clock.age / clock.lead), col)
+  attackTimer(c, clock.age / clock.lead, col)
   if (cue.from) {
     const dir = cue.from
-    const start = dir > 0 ? 143 : 368
-    for (const j of [0, 7])
-      for (let k = 0; k < 9; k++)
-        rect(c, start + dir * (j + 4 - Math.abs(4 - k)), 6 + k, 3, 1, cue.tone)
+    const start = dir > 0 ? 10 : 99
+    for (const j of [0, 6])
+      for (let k = 0; k < 5; k++)
+        rect(c, start + dir * (j + 2 - Math.abs(2 - k)), 259 + k, 2, 1, cue.tone)
   }
   // Mint marks the trigger window. White marks the earlier press.
   if (!s.gate) {
-    const bell = 141 + R(230 * (1 - chimeWindow(s) / s.lead))
-    if (!s.chimed) rect(c, bell, 21, 371 - bell, 3, '#25625f')
-    rect(c, bell, 20, 2, 5, mint)
+    const bell = fuseX(1 - chimeWindow(s) / s.lead)
+    if (!s.chimed) rect(c, bell, 260, fuseRight - bell, 2, '#25625f')
+    rect(c, bell, 259, 2, 4, mint)
   }
   if (!s.gate && s.press && !s.press.done) {
-    const at = 141 + R((230 * s.press.at) / s.lead)
-    rect(c, at - 2, 19, 5, 7, ink)
-    rect(c, at - 1, 19, 3, 7, cream)
+    const at = fuseX(s.press.at / s.lead)
+    rect(c, at - 2, 259, 5, 4, ink)
+    rect(c, at - 1, 259, 3, 4, cream)
   }
 
   text(c, s.name + '  ' + (s.index + 1) + '/' + s.count, 9, 275, fog)

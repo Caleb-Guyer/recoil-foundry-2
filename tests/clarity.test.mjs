@@ -4,8 +4,8 @@ import { visualLoad, impactPass, quietSky, platformEdge } from '../clarity.js'
 import { pilotTags, drawTags } from '../pilot-hud.js'
 import { red, mint, cream } from '../ink.js'
 import { cores } from '../cores.js'
-import { charges, helmet, returnCall } from '../instruments.js'
-import { seat } from '../combat-ui.js'
+import { charges, helmet } from '../instruments.js'
+import { attackTimer, seat } from '../combat-ui.js'
 
 function surface() {
   return {
@@ -146,7 +146,7 @@ test('Both local action markers stay readable when pilots stack along a wall or 
       assert.ok(c.marks.every((m) => m.x >= 0 && m.x + m.w <= 512 && m.y >= 27 && m.y + m.h <= 261))
     }
 })
-test('Pilot instruments fit their corners for all dual cores and the action owns the center', () => {
+test('Pilot instruments fit their corners for all dual cores with room for the arena between them', () => {
   for (const id of [0, 1]) {
     const x = id ? 380 : 0,
       p = player(id)
@@ -168,7 +168,14 @@ test('Pilot instruments fit their corners for all dual cores and the action owns
       )
     }
   }
-  const c = surface()
-  returnCall(c, { conductor: { lit: true } }, 'RED LIGHT   /   RELEASE FIRE')
-  assert.ok(c.marks.every((m) => m.x >= 132 && m.x + m.w <= 380 && m.y >= 0 && m.y + m.h <= 27))
+})
+
+test('attack timing stays on the footer edge without a top banner or field label', () => {
+  for (const t of [0, 0.25, 0.5, 1]) {
+    const c = surface()
+    attackTimer(c, t, mint)
+    assert.ok(c.marks.every(m => m.x >= 108 && m.x + m.w <= 504 && m.y >= 259 && m.y + m.h <= 263))
+    const fill = c.marks.find(m => m.tone === mint)
+    assert.equal(fill?.w ?? 0, Math.round(394 * t))
+  }
 })

@@ -1,4 +1,4 @@
-import { charges, helmet, returnCall } from './instruments.js'
+import { charges, helmet } from './instruments.js'
 import { entrance, cleared } from './entrances.js'
 import { drawTurns, drawFalls } from './encounter-art.js'
 import { visualLoad, quietSky, platformEdge, impactPass, drawRay, drawRipple } from './clarity.js'
@@ -33,14 +33,15 @@ import { drawTags, pilotTags, rescueCall, pilotBadge, leftSeat, shotPadding } fr
 import {
   fieldOffset,
   seat,
-  callout,
+  attackTimer,
+  fuseX,
   bossMeter,
   ink as hudInk,
   panel as hudPanel,
   fog as hudFog,
   rule as hudRule,
 } from './combat-ui.js'
-import { drawCall, drawPressure, reviveTime } from './pressure.js'
+import { drawPressure, reviveTime } from './pressure.js'
 import { drawIncident } from './incidents.js'
 import { drawGhost, drawLamp } from './ghost.js'
 import { spoilsHooks } from './spoils.js'
@@ -50,9 +51,8 @@ import { drawWorldEvents } from './world-events.js'
 import { drawContraband } from './contraband.js'
 import { drawNightCrew, drawNightField } from './night-crew.js'
 import { drawLoopBoss, loopField } from './loop-boss-art.js'
-import { loopCue } from './loop-boss.js'
-import { drawBacklash, backlashCue } from './backlash.js'
-import { drawConductor, conductorField, conductorCue } from './conductor.js'
+import { drawBacklash } from './backlash.js'
+import { drawConductor, conductorField } from './conductor.js'
 import { nightSky, drawNightShift, nightEvents } from './night-shift.js'
 import { drawArea, drawObjective, tips } from './areas.js'
 import { outside, drawOutside } from './outsiders.js'
@@ -1150,13 +1150,17 @@ export function playfield(
   hud(c, g, bossesNow, cue, pads, calm)
   if (g.finish > 0) {
     if (!boss || g.finale?.escaped || g.finish <= 0.48) cleared(c, g, quiet)
-  } else drawCall(c, g)
+  } else if (!boss && g.pressure) {
+    const { fuse, event } = g.pressure
+    const elapsed = fuse ? fuse.t / 1.1 : event && event.t / event.span
+    if (elapsed != null) attackTimer(c, elapsed, elapsed < 0.7 ? gold : red, 9)
+  }
 }
 const mailNear = (g) =>
   !g.profile.mail && g.drops.some((v) => v.kind === 'mail' && v.x - g.cam >= 0 && v.x - g.cam < 432)
 
-// The 248px gap between the two cab panels belongs to boss and patrol
-// warnings. Keep ability names and meters inside their own 132px lanes.
+// Each pilot panel has its own background. In battle the sky remains
+// visible between them, including during a windup or a phase change.
 const sun = gold
 function keycap(c, key, x, dry = false) {
   r(c, x, 14, 11, 11, dry ? red : hudRule)
@@ -1239,7 +1243,7 @@ function pilotPanel(c, p, g, pad, simple = false) {
 function routePanel(c, g, pads) {
   const fighting = !!g.guardian || bosses.includes(g.job)
   const compact = !g.practice && !fighting
-  r(c, 0, 0, 512, compact ? 14 : 21, hudInk)
+  if (!fighting) r(c, 0, 0, 512, compact ? 14 : 21, hudInk)
   const first = simpleRide(g) && g.level <= (total(g) === 10 ? 4 : 6)
   for (const p of g.players) pilotPanel(c, p, g, pads[p.id], first)
   if (fighting) return
@@ -1334,8 +1338,7 @@ export function jobPanel(c, g, help) {
   }
 }
 
-// Secret bosses keep the same 21-pixel strip as the route. Put the dodge
-// there and keep the counter timing by the health bar, off the playfield.
+// Secret bosses share the timing strip above the health meter.
 function guardianBar(c, g, e) {
   const h = g.guardian
   bossMeter(c, h.name, [{ ...e, stored: h.banked }], { cuts: h.cuts })
@@ -1345,24 +1348,15 @@ function guardianBar(c, g, e) {
   const counter = armed && h.counter && !h.cut
   const col =
     counter || h.phrase?.returned ? mint : h.encore || h.phrase?.heavy || live ? '#ff8966' : sun
-  // Show the route between attacks. Only the center gets covered while
-  // a hazard is telegraphed. No extra height above airborne players.
   if (armed || live) {
-    const hint = h.hint.split(' / ')[0]
-    const short = {
-      'Move aside then jump': 'Sidestep then jump',
-      'Step between columns': 'Between columns',
-      'Use either side of gap': 'Use either side',
-      'Dodge rain and coins': 'Dodge rain + coins',
+    attackTimer(c, armed ? h.wind : 1 - h.progress, col)
+    if (armed && !h.braced && !h.phrase) r(c, fuseX(0.49) - 1, 259, 2, 4, mint)
+    const rest = h.phrase?.rest
+    if (rest && !h.phrase.signature) {
+      const u = fuseX(1 - rest / h.duration)
+      r(c, u - 2, 259, 2, 4, cream)
+      r(c, u + 2, 259, 2, 4, cream)
     }
-    const action = short[hint] || hint
-    r(c, 132, 0, 248, 21, hudInk)
-    text(c, action, 256, 3, h.cut ? mint : cream, 2, 'center')
-    r(c, 132, 19, 248, 2, hudRule)
-    const progress = armed ? h.wind : 1 - h.progress
-    const w = R(248 * clamp(progress, 0, 1))
-    r(c, 132, 19, w, 2, col)
-    if (armed && !h.braced && !h.phrase) r(c, 253, 18, 2, 3, mint)
   }
   if (h.phrase?.signature && !clear) {
     text(c, h.phrase.note, 256, 275, h.phrase.heavy ? '#ff996f' : cream, 1, 'center')
@@ -1404,11 +1398,6 @@ function guardianBar(c, g, e) {
       1,
       'center',
     )
-    if (wait) {
-      const u = 380 - R((248 * wait) / h.duration)
-      r(c, u - 2, 17, 2, 5, cream)
-      r(c, u + 2, 17, 2, 5, cream)
-    }
     const read = h.phrase.read
     if (!h.duo && read) {
       const note = {
@@ -1638,8 +1627,6 @@ function hud(c, g, bossesNow, order, pads, calm) {
     return
   }
   if ((g.loopBoss || g.conductor) && bossesNow.length) {
-    const cue = backlashCue(g, g.conductor ? conductorCue(g, true) : loopCue(g, true))
-    returnCall(c, g, cue)
     c.save()
     c.translate(0, 6)
     bossMeter(c, jobs[g.job][0], bossesNow, { cuts: [1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6] })
@@ -1681,17 +1668,7 @@ function hud(c, g, bossesNow, order, pads, calm) {
     jobPanel(c, g, help)
     c.restore()
   }
-  if (g.brake || (bossesNow.length && (g.raidEvent || g.toastT > 0 || g.clock < 3))) {
-    let cue = g.toastT > 0 ? g.toast : sidingHint(g) || jobs[g.job][1]
-    if (g.brake) {
-      cue = g.brake.twin
-        ? g.players.every((p) => p.hp > 0)
-          ? 'GRAB BOTH BRAKES   /   SPLIT UP'
-          : 'GRAB EITHER BRAKE'
-        : 'TOUCH THE BRAKE TO DROP THE SHIELD'
-    } else if (g.raidEvent)
-      cue = 'BACKUP   /   ' + (g.raidEvent.tactic || raids[g.raidEvent.kind][0])
-    callout(c, cue, !g.brake && g.raidEvent ? sun : mint)
-  }
+  if (bossesNow.length && !g.brake && !g.raidEvent && g.toastT > 0 && !g.scout?.alert)
+    text(c, g.toast, 256, 275, mint, 1, 'center')
   readout(c, g, bossesNow.length > 0)
 }
