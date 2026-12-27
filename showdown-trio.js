@@ -1192,7 +1192,6 @@ function sawMarks(c, t, at, e) {
     return
   }
   if (rim?.shattered) return
-  const y = at < t.wind ? t.rail : e.y
   const from = at < t.wind ? t.origin : e.x
   for (let i = 0; i < 38; i++) {
     const x = 6 + ((i * 14 + round(at * 42) * t.dir + 14 * 64) % 532)
@@ -1202,33 +1201,89 @@ function sawMarks(c, t, at, e) {
     for (let d = -4; d <= 4; d++)
       rect(c, x + 2 + t.dir * (2 - abs(d)), track + d, 3, 1, at >= t.wind ? cream : orange)
   }
-  if (at >= t.wind + t.run) return
-  const x = at < t.wind ? t.origin : e.x
-  // The downward arrows land on the tread. It compresses and springs
-  // back, distinct from the boot on parts that want a kick.
-  const phase = ((at - t.wind) * 1.6 + 10) % 1
-  const bounce = abs(sin(phase * PI))
-  const top = y - 41 + round(6 * (1 - bounce) ** 2)
-  const tread = at < t.wind ? gold : mint
+}
+
+// A little mint projection springs off the first tread once. Its visor
+// and scarf follow the fall and rebound. It never rides the live saw.
+function bouncePreview(c, x, top, lead, load, dir) {
+  const u = (lead - 0.73) / (lead < 0.73 ? 0.33 : 0.24)
+  if (abs(u) >= 1) return
+  const feet = top - 3 - round(21 * abs(u) * (2 - abs(u)))
+  if (feet < 50) return
+  const face = -dir, X = x + round(16 * u * face)
+  const head = feet - 13 + round(3 * load)
+  // Fade out before the saw moves.
+  const light = unit((1 - abs(u)) * 5)
+  const before = c.globalAlpha
+  c.globalAlpha = (before ?? 1) * light * 0.85
+  rect(c, X - 6, head - 5, 13, 10, dark)
+  rect(c, X - 8, head - 3, 17, 6, dark)
+  rect(c, X - 4, head + 4, 9, feet - head - 5, dark)
+  rect(c, X - 5, head - 4, 11, 8, mint)
+  rect(c, X - 7, head - 2, 15, 4, mint)
+  rect(c, X - 5 + face * 2, head - 2, 11, 5, shadow)
+  rect(c, X - 3 + face * 3, head - 1, 7, 2, cream)
+  rect(c, X - 4, head + 4, 9, 2, cream)
+  const tail = head + 5 + round(u * 4)
+  line(c, X - face * 4, head + 4, X - face * 12, tail, mint, 2)
+  for (const d of [-1, 1]) {
+    const shoe = X + d * (3 + round(2 * load))
+    rect(c, shoe - 1, head + 6, 3, feet - head - 6, mint)
+    rect(c, shoe - 2, feet - 2, 5, 2, cream)
+  }
+  c.globalAlpha = before ?? 1
+}
+
+// The spring rides on the axle, including the approach and the crash.
+// Paint after both wheels so a hanging brother can't hide a high tread.
+export function springboard(c, g) {
+  const s = g.show, t = s.trio, at = clock(s)
+  if (t.rim?.shattered || (!t.crash && at >= t.wind + t.run)) return
+  const e = g.foes.find(q => q.uid === t.uid)
+  if (!e || e.hp <= 0) return
+  const jam = t.crash ? (at - t.crash.at) / 0.3 : 0
+  const lead = unit(at / t.wind)
+  const spread = t.crash ? 1 - unit(jam) : ease(unit((lead - 0.25) * 3))
+  if (!spread) return
+  const x = round(e.x), y = round(e.y)
+  const running = at >= t.wind && !t.crash
+  const eligible = running && g.players.some(p => p.hp && !(t.touched & (1 << p.id)))
+  const color = eligible ? mint : running || t.crash ? '#827a9a' : gold
+  const width = round(8 + 19 * spread)
+  // On approach the springs take a load and throw it straight back up.
+  // The landing surface stays still relative to the teeth during the pass.
+  const load = unit(1 - abs(lead - 0.73) / 0.13)
+  const lift = t.crash ? unit(jam * 4) * spread : spread * (1 - load * load)
+  const top = max(33, y - 30 - round(11 * lift))
+  // A metal cowl covers the top teeth. The sides stay exposed.
+  const cap = round(spread * 21)
+  rect(c, x - cap, y - 29, cap * 2 + 1, 13, dark)
+  rect(c, x - cap, y - 18, cap * 2 + 1, 3, shadow)
+  rect(c, x - cap + 2, y - 21, cap * 2 - 3, 3, color)
   for (const sign of [-1, 1]) {
-    const spring = x + sign * 10
-    rect(c, spring - 3, top + 3, 7, y - 28 - top, dark)
-    for (let d = 4; top + d < y - 28; d += 3)
-      rect(c, spring - 2, top + d, 5, 1, cream)
-    if (bounce < 0.36)
-      line(c, x + sign * 9, top - 3, x + sign * 13, top - 8, cream, 2)
-  }
-  for (const outline of [2, 1]) {
-    for (const j of [0, 1]) {
-      const tip = top - 3 - round((1 - phase) * 10) - j * 8
-      for (const sign of [-1, 1])
-        line(c, x + sign * 6 - outline, tip - 6 - outline, x - outline, tip - outline,
-          outline === 2 ? dark : j ? cream : tread, 2 * outline + 1)
+    const spring = x + sign * round(width * 0.55)
+    rect(c, spring - 4, top + 5, 9, y - 14 - top, dark)
+    rect(c, spring - 2, top + 5, 5, y - 16 - top, '#696584')
+    for (let k = 0; k < 3; k++) {
+      const h = top + 8 + round(k * (2 + 2 * lift))
+      line(c, spring - 3, h + 1, spring + 3, h - 1, k === 2 ? color : cream, 2)
     }
+    rect(c, spring - 5, y - 22, 11, 5, dark)
+    rect(c, spring - 4, y - 21, 9, 2, color)
   }
-  rect(c, x - 19, top - 1, 39, 7, dark)
-  rect(c, x - 17, top, 35, 2, tread)
-  for (let d = -15; d < 17; d += 6) rect(c, x + d, top + 2, 3, 2, tread)
+  rect(c, x - width - 2, top - 2, width * 2 + 5, 10, dark)
+  rect(c, x - width, top, width * 2 + 1, 2, color)
+  rect(c, x - width, top + 2, width * 2 + 1, 4, eligible ? '#217f83' : shadow)
+  rect(c, x - width + 2, top, width - 4, 1, cream)
+  for (const sign of [-1, 1]) {
+    rect(c, x + sign * (width - 2) - 1, top + 2, 3, 3, color)
+    line(c, x + sign * 6, top + 2, x, top + 5, cream, 2)
+  }
+  if (!running && !t.crash && !s.index && !t.turn &&
+      !g.players.some(p => p.hp && abs(p.x - x) < 42 && abs(p.y - top) < 54))
+    bouncePreview(c, x, top, lead, load, t.dir)
+  if (load > 0.32 || (t.crash && jam < 0.4)) for (const sign of [-1, 1])
+    line(c, x + sign * 13, top - 4, x + sign * 18, top - 9, cream, 2)
 }
 function ray(c, x, y, X, Y, col) {
   const d = hypot(X - x, Y - y)

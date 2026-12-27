@@ -184,6 +184,65 @@ export function quarry(c, g, s, e) {
   mineArt(c, s)
 }
 
+// A fixed kick plate slides out of a closed valve. Turn the links on in
+// sequence to show what the catch releases, then reel the loose chain in.
+function valve(c, v, e, t, ready) {
+  const x = R(v.x), y = R(v.y)
+  const drained = v.drain != null
+  const pull = drained ? clamp((t - v.drain) / 0.42, 0, 1) : 0
+  if (pull === 1) return
+  const openAt = v.rise + 1.13
+  const primed = !drained && t >= openAt - 1 && t < v.time - 0.85
+  const beat = ((t - openAt + 10) * 1.6) % 1
+  const strike = clamp(min((beat - 0.12) * 8, (0.51 - beat) * 5), 0, 1)
+  const flash = 1 - clamp((beat - 0.24) * 1.45, 0, 1)
+  for (let j = 0; j <= 20; j++) {
+    const u = j / 20
+    if (u > 1 - pull) break
+    const xx = e.x + (x - e.x) * u
+    const yy = e.y + (y - e.y) * u + (50 - 42 * pull) * sin(u * PI)
+    const lit = drained || (ready && beat > 0.24 && abs(u - flash) < 0.09)
+    disk(c, xx, yy, 5, dark)
+    disk(c, xx, yy, 3, lit ? mint : j % 2 ? blue : steel)
+  }
+  if (drained) {
+    // The latch flies back up its chain as the water falls away.
+    const xx = e.x + (x - e.x) * (1 - pull)
+    const yy = e.y + (y - e.y) * (1 - pull) + (50 - 42 * pull) * sin(pull * PI)
+    disk(c, xx, yy, 10, dark)
+    ring(c, xx, yy, 8, mint, 2)
+    glint(c, xx, yy, 4, ice)
+    return
+  }
+  // Bolted corners hold the housing still as the kick plate moves.
+  for (let j = -19; j <= 19; j++) {
+    const w = 24 - max(0, abs(j) - 11)
+    r(c, x - w, y + j, 2 * w + 1, 1, dark)
+    if (abs(j) < 17) r(c, x - w + 3, y + j, 2 * w - 5, 1, j < -12 ? cream : amber)
+  }
+  r(c, x - 20, y - 13, 41, 27, dark)
+  if (primed || v.open) {
+    // A preview is always brass. Only a real in-range kick turns it mint.
+    const shove = ready ? R(6 * strike) : 3
+    kickStamp(c, x - 3 + shove, y, t, ready, 2)
+    if (ready && strike > 0.82) for (const side of [-1, 1])
+      l(c, x + 17, y + 3 + side * 3, x + 21, y + 3 + side * 7, cream, 2)
+  }
+  const spread = v.open ? 1 : primed ? clamp((t - openAt + 1) / 0.18, 0, 1) : 0
+  for (const side of [-1, 1]) {
+    const edge = x + side * (1 + R(17 * spread))
+    const w = max(1, 20 - abs(edge - x))
+    r(c, side < 0 ? edge - w + 1 : edge, y - 11, w, 23, rust)
+    r(c, edge - 1, y - 11, 3, 23, ready ? mint : gold)
+    for (const dy of [-8, 8]) disk(c, x + side * 22, y + dy, 2, cream)
+  }
+  if (!spread) {
+    disk(c, x, y, 9, dark)
+    gem(c, x, y, gold)
+  }
+  if (ready) kickCorners(c, x, y, 24, ready)
+}
+
 // The foam is attached to the waterline, not the camera. Bubbles trace
 // each jet up from its nozzle and the wheel is tethered to the bell.
 export function ocean(c, g, s, e, ready) {
@@ -206,7 +265,8 @@ export function ocean(c, g, s, e, ready) {
   }
   for (const jet of v.jets) {
     const x = jet.x
-    if (jet.cd === 0 && !v.drain) {
+    const active = v.pressure && jet.cd === 0 && v.drain == null
+    if (active) {
       const bottom = min(241, y + 3)
       for (let j = 0; j < 3; j++) {
         const u = (t * 1.34 + j / 3) % 1,
@@ -220,7 +280,7 @@ export function ocean(c, g, s, e, ready) {
       }
     }
     r(c, x - 18, 233, 36, 11, dark)
-    r(c, x - 16, 235, 32, 3, jet.cd > 0 ? steel : mint)
+    r(c, x - 16, 235, 32, 3, active ? mint : steel)
     for (let i = -2; i <= 2; i++) r(c, x + i * 6 - 2, 239, 4, 4, steel)
   }
   if (v.net)
@@ -252,40 +312,7 @@ export function ocean(c, g, s, e, ready) {
       glint(c, q.x, q.y, 7, red)
     }
   tideArt(c, s, v)
-  if (v.drain == null) {
-    const x = v.x,
-      h = v.y
-    for (let j = 0; j <= 20; j++) {
-      const u = j / 20,
-        xx = e.x + (x - e.x) * u,
-        yy = e.y + (h - e.y) * u + 50 * sin(u * PI)
-      disk(c, xx, yy, 5, dark)
-      disk(c, xx, yy, 3, j % 2 ? blue : steel)
-    }
-    disk(c, x, h, 23, dark)
-    if (v.open) {
-      // The spokes fold away to reveal the plug between two jaws.
-      const gap = 17 + R(2 * cos(t * 9))
-      for (const d of [-1, 1]) {
-        r(c, x + d * gap - 2, h - 10, 5, 21, mint)
-        r(c, x + d * gap - 1, h - 8, 2, 6, cream)
-        for (const side of [-1, 1]) r(c, x + d * (gap - 3) - 3, h + side * 11 - 1, 7, 3, mint)
-      }
-      kickStamp(c, x, h, t, ready, 2)
-      if (ready) kickCorners(c, x, h, 19 + R(1.5 * sin(t * 8)), ready)
-    } else {
-      ring(c, x, h, 20, gold, 2)
-      for (let j = 0; j < 6; j++) {
-        const w = t * 0.83 + (j * PI) / 3,
-          xx = x + cos(w) * 17,
-          yy = h + sin(w) * 17
-        l(c, x - 1, h - 1, xx - 1, yy - 1, steel, 4)
-        disk(c, xx, yy, 4, gold)
-      }
-      disk(c, x, h, 9, dark)
-      gem(c, x, h, gold)
-    }
-  }
+  valve(c, v, e, t, ready)
   for (const p of g.players)
     if (p.hp && v.air[p.id] > 0.02) {
       const x = clamp(p.x, 14, 498),

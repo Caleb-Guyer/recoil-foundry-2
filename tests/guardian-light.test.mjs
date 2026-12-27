@@ -1,10 +1,76 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { guardianField } from '../guardian-art.js'
+import { playSpecial, windSpecial } from '../guardian-specials.js'
 import { mint, gold, cream } from '../ink.js'
 
 const lit = '#fffdea'
 const slot = (pilot, x) => ({ pilot, x, top: 30, bottom: 244, slope: 0, half: 40 })
+
+test('Midas marks the actual blast edges from the first frame of a roll or a bounce', () => {
+  for (const roll of [54, -54]) for (const lift of [0, 80]) {
+    const start = roll > 0 ? 222 : 290, center = start + roll
+    const q = { signature: 'mint', start, roll, lift, r: 110, grab: 22, x: start, y: 223 }
+    if (lift) q.landing = center
+    const h = { phrase: q, delay: 1.14, live: false }
+    const g = { guardian: h, players: [] }
+    for (const wind of [0, 0.25, 0.5, 0.75, 1]) {
+      h.age = h.delay * (h.wind = wind)
+      windSpecial(g, {}, h, [], {})
+      const marks = []
+      guardianField({
+        save() {}, restore() {}, beginPath() {}, rect() {}, clip() {},
+        fillRect(x, y, w, height) {
+          if (y <= 223 && y + height > 223) marks.push(x, x + w - 1)
+        },
+      }, g, 0)
+      assert.ok(Math.abs(Math.min(...marks) - (center - q.r)) <= 4)
+      assert.ok(Math.abs(Math.max(...marks) - (center + q.r)) <= 4)
+    }
+    // A pilot on the destination side could previously stand outside
+    // the drawn circle at launch and still be hit when the gold stopped.
+    const crew = [345, 130].map((x, id) => ({ id, x: roll > 0 ? x : 512 - x, y: 234 }))
+    const hits = []
+    playSpecial(g, {}, h, crew, { hurt(g, p) { hits.push(p.id) } })
+    assert.deepEqual(hits, [0])
+  }
+})
+
+test('Midas saves the bright gold for loot and takes the fuse away on contact', () => {
+  const p = { x: 181, y: 234, id: 0, hp: 7 }
+  const q = { signature: 'mint', x: 201, y: 223, r: 93, grab: 22 }
+  const h = { wind: 0.25, delay: 1.68, age: 0.42, live: false, zones: [] }
+  const g = { players: [p], scrap: 0, guardian: h }
+  const pixel = (x, y) => {
+    let ink
+    guardianField({
+      save() {}, restore() {}, beginPath() {}, rect() {}, clip() {},
+      fillRect(X, Y, w, height) {
+        if (x >= X && x < X + w && y >= Y && y < Y + height) ink = this.fillStyle
+      },
+    }, g, 0)
+    return ink
+  }
+  h.zones = [{ type: 'rain', x: 201, y: 29, r: 12 }]
+  assert.equal(pixel(201, 38), cream)
+  h.zones = []
+  h.phrase = q
+  assert.equal(pixel(211, 234), gold)
+  const a = { burst() {}, sound() {} }
+  windSpecial(g, {}, h, [p], a)
+  assert.ok(!q.returned)
+  p.x += 2
+  windSpecial(g, {}, h, [p], a)
+  assert.ok(q.returned)
+  assert.equal(g.scrap, 3)
+  h.progress = 0
+  const bounds = []
+  guardianField({
+    save() {}, restore() {}, beginPath() {}, rect() {}, clip() {},
+    fillRect(x, y, w) { bounds.push(x, x + w) },
+  }, g, 0)
+  assert.ok(Math.max(...bounds) - Math.min(...bounds) < 30)
+})
 
 // Sample the four existing bracket tips after the full field pass.
 // Step one pixel inside the rim so the live strike line cannot fool us.

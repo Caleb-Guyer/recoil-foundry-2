@@ -366,12 +366,13 @@ export const flood = {
       v.time = t + 1.48
       a.sound(g, 'whistle', v.x)
       a.ring(g, v.x, v.y, 40, mint)
-      a.pop(g, v.x, v.y - 24, discharge(g, v, e, p, a) ? 'SHORT CIRCUIT' : 'DRAIN', mint)
+      if (discharge(g, v, e, p, a)) a.pop(g, v.x, v.y - 24, 'SHORT CIRCUIT', mint)
     }
+    v.pressure = v.water < 220 && fall === 0
     for (const jet of v.jets) jet.cd = max(0, jet.cd - a.dt)
     for (const p of living(g)) {
       const jet = v.jets.find((k) => abs(p.x - k.x) < 24 && !k.cd)
-      if (jet && p.y >= v.water - 7 && v.water < 220 && fall === 0) {
+      if (jet && p.y >= v.water - 7 && v.pressure) {
         jet.cd = 0.72
         p.vy = -292
         p.ground = false

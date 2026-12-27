@@ -29,6 +29,7 @@ import { badge, keycap as controlCap } from './panels.js'
 import { cargoField, lockerMark, lockerStrip, drawCutter } from './freight-view.js'
 import { drawRush } from './rush-art.js'
 import { showField, showBar, rivalCue, drawStrike } from './show-view.js'
+import { springboard } from './showdown-trio.js'
 import { drawTags, pilotTags, rescueCall, pilotBadge, leftSeat, shotPadding } from './pilot-hud.js'
 import {
   fieldOffset,
@@ -511,7 +512,9 @@ export function machine(c, g, e, t, pads, prompts) {
       prompts.push({ word: 'SHIELD', x: x - 8, y: y - 63, other: x - 8, row: y + 53, color: '#82ecff', source: e })
     else caption(c, 'SHIELD', x - 8, y - 63, '#82ecff')
   }
-  if (marked) {
+  // The active springboard and valve own the interaction during these acts.
+  const prop = (e.kind === 'twins' && g.show?.trio) || (e.kind === 'kraken' && g.show?.tide)
+  if (marked && !prop) {
     const p = target
     const z = e.hp <= 0 ? 13 : e.boss ? 29 : R(e.r) + 4
     kickCorners(c, x, y, z, p ? seat(p) : '#e4fff3')
@@ -1052,6 +1055,7 @@ export function playfield(
     else if (e.kind === 'boss' || (e.x > cam - 57 && e.x < cam + 571)) {
       if (!e.boss || e.hp > 0) machine(c, g, e, t, pads, prompts)
     }
+  if (!g.finish && g.show?.kind === 'twins' && g.show.trio) springboard(c, g)
   drawFinale(c, g, prompts)
   if (!g.finish && g.show?.rush && !g.show.gate) drawRush(c, g, g.show)
   if (g.finale?.duel)

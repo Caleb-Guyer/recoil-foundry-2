@@ -541,8 +541,13 @@ function king(c, e, t, h) {
   for (const side of sides) {
     c.save()
     c.scale(side, 1)
-    const x = R(27 + 3 * s + 2 * sin(t * 4 + side))
-    const y = R(4 + 4 * sin(t * 5 + side) - 13 * s + 6 * (h.live ? 1 : 0))
+    // Reach down for loose gold. Snap both fists back when it's stolen.
+    const prize = h.phrase?.signature === 'mint' ? h.phrase : null
+    const reaching = prize && !h.live && (prize.x - e.x) * side >= 0
+    const reach = reaching ? 6 + 9 * s : 0
+    const recoil = prize?.returned ? 12 * sin(h.progress * PI) : 0
+    const x = R(27 + 3 * s + 2 * sin(t * 4 + side) + reach * 0.45 - recoil * 0.35)
+    const y = R(4 + 4 * sin(t * 5 + side) - 13 * s + 6 * (h.live ? 1 : 0) + 2 * reach - recoil)
     gauntlet(c, x, y, h.live, lit)
     if ((t + side * 0.22 + 1) % 2 < 0.28 || e.phase) star(c, x + 5, y - 8, 3)
     c.restore()
@@ -699,13 +704,25 @@ function toll(c, z, h) {
     star(c, x, y, 4, mint)
   }
 }
-function hazardCoin(c, x, y, rad) {
-  disk(c, x, y, rad, dark)
-  disk(c, x, y, rad - 2, red)
-  disk(c, x, y, rad - 4, gold)
-  cut(c, x, y, 3, rad - 5, rust)
-  r(c, x - 4, y - rad + 4, 5, 1, cream)
-  r(c, x - 6, y - rad + 6, 2, 2, white)
+// The press stamps these iron dies into the car. Keep the round gold
+// silhouette for the piece of loose scrap the pilots can actually take.
+function stampDie(c, x, y, rad) {
+  const edge = R(rad * 0.65)
+  for (let j = -rad; j <= rad; j++) {
+    const w = rad - max(0, Math.abs(j) - edge)
+    r(c, x - w, y + j, 2 * w + 1, 1, dark)
+    if (Math.abs(j) <= rad - 2) r(c, x - w + 2, y + j, 2 * w - 3, 1, j < -edge ? rose : rust)
+  }
+  for (const side of sides) {
+    r(c, x - edge, y + side * edge - 1, edge * 2 + 1, 3, red)
+    for (const d of sides) r(c, x + d * edge - 1, y + side * edge - 1, 3, 3, steel)
+  }
+  disk(c, x, y, edge, dark)
+  for (const d of sides) {
+    const a = edge - 3
+    l(c, x - a - 1, y + d * a - 1, x + a - 1, y - d * a - 1, red, 3)
+    l(c, x - a, y + d * a, x + a, y - d * a, cream)
+  }
 }
 function mine(c, z, h) {
   const radius = R(z.r)
@@ -730,7 +747,7 @@ function mine(c, z, h) {
       l(c, x - 1, y - 1, X - 1, Y - 1, dark, 4)
       l(c, x, y, X, Y, i / n <= h.wind ? red : gold, 2)
     }
-    hazardCoin(c, z.x, z.y, 10 + R(4 * h.wind))
+    stampDie(c, z.x, z.y, 10 + R(4 * h.wind))
   }
 }
 function rain(c, z, h, t) {
@@ -750,7 +767,7 @@ function rain(c, z, h, t) {
   } else {
     for (const d of [-4, 0, 4]) r(c, z.x + d - 1, z.y - 24, 3, 21, d ? red : lemon)
   }
-  hazardCoin(c, z.x, h.live ? z.y : 38, z.r)
+  stampDie(c, z.x, h.live ? z.y : 38, z.r)
 }
 // During the answer to a boss move, leave the openings completely clear.
 // The world-space marks do not follow the pilots as they move.
@@ -823,7 +840,7 @@ function mintField(c, h, beat) {
     r(c, x + 3, y, 58, 8, rust)
     r(c, x + 3, y + 7, 58, 2, flame)
     for (let i = 0; i < 5; i++) l(c, x + 7 + 11 * i, y + 1, x + 4 + 11 * i, y + 5, brass, 2)
-    hazardCoin(c, x + 32, y + 7, 9)
+    stampDie(c, x + 32, y + 7, 9)
     if (h.live) {
       r(c, x + 3, y + 10, 58, 2, white)
       star(c, x + 10, y + 12, 4, cream)
@@ -1177,54 +1194,96 @@ function peal(c, q, h, crew, secondary = false) {
   kickStamp(c, x, y, h.age, canKick)
 }
 
-function bullion(c, q, h, t) {
+// The perimeter is fixed at the detonation point, even while the prize
+// rolls along the deck. Only the prize and its contact radius travel.
+function bullion(c, q, h, t, crew) {
   if (h.live) return mine(c, q, h)
   const { x, y } = q
-  // Keep the jagged red blast rim separate from the spinning gold
-  // pickup. A mint halo always means the coin can still be stolen.
-  const cx = q.landing ?? x, cy = q.lift ? 223 : y
-  disk(c, cx, cy, q.r, h.wind > 0.72 ? '#ff423033' : '#ffbc4719')
-  for (let i = 0; i < 40; i++) {
-    const a = (i / 40) * 2 * PI - PI / 2
-    const left = cx + cos(a) * q.r, top = cy + sin(a) * q.r
-    const right = cx + cos(a + 0.12) * q.r, bottom = cy + sin(a + 0.12) * q.r
-    l(c, left - 1, top - 1, right - 1, bottom - 1, dark, 4)
-    l(c, left, top, right, bottom, h.wind > 0.72 ? flame : gold, 2)
-  }
-  disk(c, x, y, q.grab, '#177e7bce')
-  ring(c, x, y, q.grab, mint)
-  if (!q.roll) for (const side of sides) {
-    const edge = x + side * (27 + R(8 * (1 - (t * 2) % 1)))
-    for (const pad of [2, 1]) for (const dy of sides)
-      l(c, edge - pad, y - pad, edge + side * 5 - pad, y + dy * 5 - pad,
-        pad === 2 ? dark : mint, 2 * pad + 1)
-  }
-  // The gap between the two streams of sparks closes as the fuse burns.
-  for (const side of sides) {
-    const a = PI * (1 - h.wind) * side
-    const dx = x + sin(a) * q.grab, dy = y - cos(a) * q.grab
-    disk(c, dx, dy, 4, dark)
-    star(c, dx, dy, 4, cream)
-  }
-  if (q.lift) {
-    for (let i = h.wind + 0.09; i < 1; i += 0.065)
-      disk(c, q.start + q.roll * i, 223 - q.lift * sin(PI * i), 2, mint)
-    r(c, cx - 7, cy, 15, 2, gold)
-  } else if (q.roll) {
-    const dx = Math.sign(q.roll)
-    for (let j = q.grab + 6; j < Math.abs(q.start + q.roll - x); j += 12)
-      for (const d of sides) l(c, x + j * dx, y, x + (j - 4) * dx, y + d * 4, mint, 2)
-  }
-  const w = R(4 + 9 * Math.abs(cos(t * 4)))
-  for (const outline of [true, false])
-    for (let i = -14; i <= 14; i++) {
-      const a = R(w * Math.sqrt(1 - (i * i) / 196))
-      if (outline) r(c, x - a - 2, y + i - 1, 2 * a + 5, 3, dark)
-      else r(c, x - a, y + i, 2 * a + 1, 1, i < -9 ? lemon : i < 8 ? brass : bronze)
+  const cx = q.landing ?? (q.roll ? q.start + q.roll : x), cy = q.lift ? 223 : y
+  const urgent = h.wind >= 0.5
+  if (h.wind > 0.76) disk(c, cx, cy, q.r, '#ff423033')
+  // Burn from the deck up to the crown of the blast on both sides.
+  for (const d of sides) {
+    for (let i = 0; i < 20; i++) {
+      const a = i * PI / 20
+      const X = cx + d * sin(a) * q.r, Y = cy + cos(a) * q.r
+      if (Y > 252 || Y < 20) continue
+      const U = cx + d * sin(a + 0.12) * q.r, V = cy + cos(a + 0.12) * q.r
+      // A cold dotted fuse brackets the prize. The approaching sparks
+      // turn red with at least half the warning time still available.
+      const lit = (i - 8) / 12 < h.wind
+      if (lit) {
+        l(c, X - 1, Y - 1, U - 1, V - 1, dark, 4)
+        l(c, X, Y, U, V, urgent ? red : lilac, 2)
+        if ((i - 7) / 12 >= h.wind) star(c, U, V, 4, cream)
+      } else {
+        r(c, X - 2, Y - 2, 5, 5, dark)
+        r(c, X - 1, Y - 1, 3, 3, steel)
+      }
     }
-  cut(c, x, y, max(2, w - 5), 9, bronze)
-  cut(c, x, y, max(1, w - 8), 6, lemon)
-  star(c, x + w - 2, y - 8, 4)
+  }
+  if (q.roll) {
+    for (let u = h.wind + 0.1; u < 1; u += 0.1) {
+      const dx = q.start + q.roll * u, dy = 223 - (q.lift || 0) * sin(PI * u)
+      if (Math.hypot(x - dx, y - dy) > q.grab) disk(c, dx, dy, 2, mint)
+    }
+    r(c, cx - 7, cy + 17, 15, 2, gold)
+  }
+
+  // A larger version of the gleaming ore from the approach. Flecks
+  // peel off towards a nearby pilot like the ordinary magnetic scrap.
+  for (const p of crew) {
+    if (!p.hp) continue
+    const dx = p.x - x, dy = p.y - y
+    const dist = Math.hypot(dx, dy)
+    if (dist < q.grab || dist > 136) continue
+    const u = (t * 2.4 + p.id * 0.5) % 1
+    const pull = (q.grab - 4) / dist
+    const f = pull + (1 - pull) * u * u
+    const xx = x + dx * f, yy = y + dy * f - 9 * sin(PI * u)
+    disk(c, xx, yy, 3, dark)
+    disk(c, xx, yy, 2, gold)
+    r(c, xx - 1, yy - 1, 2, 1, cream)
+  }
+  if (!q.roll) {
+    // Three uneven stacks of minted coins fit inside the pickup circle.
+    // Keep the outline unlike the round kick plates on the machines.
+    for (const col of [0, -1, 1]) {
+      const count = col === 0 ? 5 : col < 0 ? 2 : 3
+      const X = x + col * 11
+      const bottom = y + (col ? 13 : 7)
+      for (let i = 0; i < count; i++) {
+        const Y = bottom - 5 * i
+        const left = X - 8 + ((i * 3 + col + 6) % 5) - 2
+        r(c, left - 2, Y - 4, 21, 7, dark)
+        r(c, left - 1, Y - 3, 19, 5, bronze)
+        r(c, left, Y - 3, 17, 3, gold)
+        r(c, left + 3, Y - 3, 4, 3, lemon)
+        r(c, left + 13, Y - 3, 2, 3, rust)
+        if (i === count - 1) {
+          r(c, left + 1, Y - 6, 15, 4, dark)
+          r(c, left, Y - 4, 17, 2, brass)
+          r(c, left + 2, Y - 5, 13, 2, lemon)
+        }
+      }
+    }
+    star(c, x + 6, y - 16, 4 + R(2 * sin(t * 12)), white)
+    star(c, x - 16, y + 4, 3 + R(sin(t * 12)), cream)
+  } else {
+    // A rolling or airborne coin travels alone, with the same glint as ore.
+    const half = 6 + R(7 * Math.abs(sin(t * 7)))
+    for (const outline of [true, false]) for (let j = -14; j <= 14; j++) {
+      const w = R(half * Math.sqrt(1 - (j * j) / 196))
+      if (outline) {
+        r(c, x - w - 2, y + j - 1, w * 2 + 5, 3, dark)
+        continue
+      }
+      r(c, x - w, y + j, w * 2 + 1, 1, j < -9 ? cream : j > 9 ? bronze : gold)
+      if (Math.abs(j) < 10) r(c, x - w + 3, y + j, 2 * w - 5, 1, rust)
+      if (Math.abs(j) < 8) r(c, x - w + 5, y + j, 2 * w - 9, 1, brass)
+    }
+    star(c, x + half - 3, y - 9, 4, white)
+  }
 }
 
 function signatureField(c, g, h, t) {
@@ -1241,7 +1300,7 @@ function signatureField(c, g, h, t) {
     star(c, q.x, q.y, 4, white)
   } else if (q.signature === 'loom') silk(c, q, h, t)
   else if (q.signature === 'bells') peal(c, q, h, g.players)
-  else bullion(c, q, h, t)
+  else bullion(c, q, h, t, g.players)
 }
 
 export function guardianField(c, g, t) {

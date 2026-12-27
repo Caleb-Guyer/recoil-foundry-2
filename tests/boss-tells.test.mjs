@@ -6,6 +6,7 @@ import { step } from '../sim.js'
 import { dark, cream, red, mint, gold } from '../ink.js'
 import { seat } from '../combat-ui.js'
 import { pilotTags } from '../pilot-hud.js'
+import { springboard } from '../showdown-trio.js'
 import { showField } from '../show-view.js'
 
 function encounter(job, seats = 1) {
@@ -24,9 +25,9 @@ function encounter(job, seats = 1) {
 // Inspect the rendered pixels independently of the decisions used by bots.
 function field(g) {
   const spans = []
-  showField({
-    fillRect(x, y, w, h) { spans.push({ x, y, w, h, color: this.fillStyle }) },
-  }, g)
+  const c = { fillRect(x, y, w, h) { spans.push({ x, y, w, h, color: this.fillStyle }) } }
+  showField(c, g)
+  if (g.show.kind === 'twins') springboard(c, g)
   return (x, y) => spans.findLast(r =>
     x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h)?.color
 }
@@ -56,7 +57,7 @@ test('Bomb and valve corners appear only for a kick in reach with a spring avail
     const s = g.show, p = g.players[0]
     if (s.tide) Object.assign(s.tide, { open: true, x: 175, y: 178 })
     else Object.assign(s.trio.bombs[0], { px: 175, py: 178 })
-    const size = s.tide ? 19 : 14
+    const size = s.tide ? 24 : 14
     const active = () => field(g)(175 + size + 1, 178 + size + 1) === mint
     Object.assign(p, { x: 160, y: 177, springs: 1, dashCD: 0, kickHeld: false })
     assert.ok(active(), job)
@@ -93,7 +94,7 @@ test('Only a pilot who can return a bomb or valve owns its corner lights', () =>
     const { tide, trio } = g.show
     if (tide) Object.assign(tide, { open: true, x: 175, y: 178 })
     else Object.assign(trio.bombs[0], { px: 175, py: 178 })
-    const size = tide ? 19 : 14
+    const size = tide ? 24 : 14
     const color = () => field(g)(176 + size, 179 + size)
     const [a, b] = g.players
     for (const p of g.players)
@@ -118,13 +119,37 @@ test('The spring tread lights only on a moving, unbroken saw', () => {
   e.y = t.rail
   const pad = at => {
     s.age = t.start + at
-    return field(g)(e.x, e.y - 35)
+    return field(g)(e.x, e.y - 40)
   }
   assert.equal(pad(t.wind - 0.001), gold)
   assert.equal(pad(t.wind + 0.001), mint)
+  t.touched = 1
+  assert.equal(pad(t.wind + 0.1), mint)
+  t.touched = 3
+  assert.notEqual(pad(t.wind + 0.1), mint)
+  t.touched = 0
   assert.notEqual(pad(t.wind + t.run + 0.001), mint)
   t.crash = { at: t.wind }
   assert.notEqual(pad(t.wind + 0.001), mint)
+})
+
+test('Jet light tracks pressure, cooldown and drainage through a complete tide', () => {
+  for (const seats of [1, 2]) {
+    const g = encounter('kraken', seats), s = g.show, v = s.tide
+    const jet = v.jets[0]
+    const lit = () => field(g)(jet.x, 236) === mint
+    assert.ok(!lit())
+    for (let i = 0; i < 160 && v.water >= 220; i++) step(g, [])
+    assert.ok(v.water < 220)
+    assert.ok(lit())
+    jet.cd = 0.1
+    assert.ok(!lit())
+    for (let i = 0; i < 8; i++) step(g, [])
+    assert.ok(lit())
+    for (let i = 0; i < 350 && s.age <= v.time - 0.85; i++) step(g, [])
+    assert.ok(v.water < 220 && s.age > v.time - 0.85)
+    assert.ok(!lit())
+  }
 })
 
 test('A partner with a severed sight cannot arm the other pilot’s bullseye', () => {

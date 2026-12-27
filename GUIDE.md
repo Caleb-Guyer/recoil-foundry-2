@@ -22,7 +22,7 @@ Highlight **Pair** on an early ticket to see how it works with a part you alread
 
 On Easy, press X for **Choose gear** if you want to pick your own loadout, try Express or find all the optional pickups from the beginning. Once you clear three legs, reach 90 XP or win a run, Enter goes straight to gear selection. Use **Q** on Easy for **Ride now** on an established career, including when introducing a friend. On a controller, use A to confirm, X for Choose gear and Y for the returning player's Ride now shortcut.
 
-This 58th desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 24 weapon evolutions, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
+This 59th desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 24 weapon evolutions, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
 
 ## Weapon evolutions
 
@@ -673,11 +673,11 @@ At 45% health the seven regular rivals take over the arena. The boss and its mov
 | Rival | Move to try | How the fight changes |
 | --- | --- | --- |
 | Motherlode | Run to the lit wall. Jump once the drill commits. | The broken wall becomes a ledge. Use the new ground to get above the shock moving back along the floor. |
-| Bell Diver | Ride the foam or use recoil to stay above water. Kick the lit wheel. | The kick drains the water for both pilots and releases the nets. Watch for hooks under the next wave. |
+| Bell Diver | Ride the bubbles or use recoil to stay above water. The valve’s boot turns mint when a kick can reach it. | The kick drains the water for both pilots and releases the nets. Watch for hooks under the next wave. |
 | Queen Vesper | Shoot a nest as its eyes open. Damaged wax cracks and red eyes warn of a hatch. | Unbroken nests hatch into wasps. Watch Vesper's line as she dives in after them. |
 | Star Reader | Lead your copy through the star with your color. | Jump back for a higher star on the next chase. A captured copy dissolves. An escaped one charges back along your trail. |
 | The Baron | Kick the falling bomb back at the airship. | Give spiked bombs room and jump their rolling fragments. |
-| Buzz Brothers | Land on top of a moving hub to bounce off and jam the axle. | Both wheels can take turns. Watch the curve of the rail even after one breaks. |
+| Buzz Brothers | Land on the moving springboard to bounce off and jam the axle. | Both wheels can take turns. Watch the curve of the rail even after one breaks. |
 | The Marshal | Release fire. Tap when the coin flashes mint and the sights close in. | Dodge a red shot before you draw. Each partner can cut their own line. |
 
 **Clean** marks a round where you used the boss's trick without losing health. Even after a hit, a successful response banks damage. **Break** marks a round where you returned enough bombs, jammed enough wheels or beat enough draws. The count never goes backwards. Co-op heats up on round three regardless of who took damage. A missed response never restarts the fight.
@@ -698,7 +698,7 @@ Easy keeps the original introductions and patterns. Normal introduces a smaller 
 
 ### Secret sidings
 
-Shoot the knot on Seam Ripper's line. Kick Dead Ringer's sound wave back or duck past it. Race King Midas for the gold before it explodes. Easy uses these moves throughout the follow-up. Higher difficulties also mix in the older moving openings.
+Shoot the knot on Seam Ripper's line. Kick Dead Ringer's sound wave back or duck past it. Race King Midas for the gold before it explodes. Either pilot can collect it by touch. Red iron presses are always dangerous. Easy uses these moves throughout the follow-up. Higher difficulties also mix in the older moving openings.
 
 ### Final engines
 

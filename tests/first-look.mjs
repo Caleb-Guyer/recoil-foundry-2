@@ -67,9 +67,9 @@ function baseline(job, seats, seed) {
 // Blind review sheets contain no boss names, footer objectives or annotations.
 const samples = {
   baron: [16, 51, 80, 104, 135, 160],
-  twins: [12, 44, 76, 101, 124, 145],
+  twins: [30, 48, 60, 73, 96, 120],
   marshal: [7, 37, 68, 90, 107, 122],
-  kraken: [24, 68, 105, 137, 163, 198],
+  kraken: [32, 100, 162, 185, 223, 250],
   queen: [14, 40, 64, 82, 111, 185],
   oracle: [12, 43, 65, 90, 116, 145],
   digger: [15, 35, 64, 94, 121, 147],
@@ -80,7 +80,7 @@ const samples = {
   conductor: [22, 55, 84, 132, 170, 202],
   loom: [21, 57, 80, 106, 121, 156],
   bells: [21, 57, 80, 106, 121, 156],
-  mint: [21, 57, 80, 106, 121, 156],
+  mint: [115, 319, 386, 400, 412, 428],
 }
 
 function sheets(dir) {
