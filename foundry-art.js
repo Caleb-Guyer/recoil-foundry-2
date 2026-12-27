@@ -1,5 +1,5 @@
 import { rect as r, line as l, disk, ring, mint, cream, gold, red, dark, clamp, R } from './ink.js'
-import { kickCorners, kickStamp, risingRail } from './combat-ui.js'
+import { kickCorners, kickStamp, risingRail, seat } from './combat-ui.js'
 import { mineArt, tideArt, novaArt, chordArt, plungeArt, diveY } from './reprisals.js'
 const { abs, min, max, sin, cos, PI, round } = Math
 const steel = '#7768a1',
@@ -131,16 +131,6 @@ export function quarry(c, g, s, e) {
       r(c, x - 5, 172, 11, 3, dark)
       r(c, x - 4, 173, 9, 1, b.locked && !frozen ? cream : tone)
     }
-    if (crest != null) {
-      // The two identity markers can sit directly on the white tip
-      // when pilots meet at the wall. Lift the whole ripple above them.
-      const lift = g.players.length > 1 ? 12 : 0
-      for (const j of [-1, 0, 1]) {
-        const x = crest + j * 22
-        if (x > lo + 10 && x < hi - 10 && x > 24 && x < 488)
-          heave(c, x, (j ? 216 : 205) - lift, j ? gold : cream)
-      }
-    }
     const layers = s.piers[b.side]
     if (layers && (!b.locked || b.baited)) {
       const edge = d > 0 ? 482 : 29,
@@ -167,6 +157,24 @@ export function quarry(c, g, s, e) {
       }
       glint(c, a + 15 * d, 187, R(5 + 2 * sin(21 * t)), ice)
     } else if (b.locked && !b.baited) glint(c, stop, 178, 7, red)
+    if (crest != null) {
+      // The wall occupies the last 25 pixels, but a pilot can stand
+      // eight pixels from the edge. Carry the peak over the locked
+      // jaws. Leave the shoulders on the track and the diamond intact.
+      const lift = g.players.length > 1 ? 12 : 0
+      for (const side of [-1, 1]) {
+        const x = crest + side * 22
+        if (x > lo + 10 && x < hi - 10 && x > 32 && x < 480)
+          heave(c, x, 216 - lift, gold)
+      }
+      // Hold the last few pixels on the inside lip. At the outer
+      // edge, a falling pilot can mask the full width of the peak.
+      const atWall = b.baited && d * (crest - b.from) > 0
+      if (atWall ? crest > -9 && crest < 521 : crest >= lo && crest <= hi) {
+        const edge = clamp((40 - min(crest, 512 - crest)) / 16, 0, 1)
+        heave(c, clamp(crest, 22, 490), 205 - max(lift, R(7 * edge)), cream)
+      }
+    }
   } else {
     const since = t - b.impact
     plungeArt(c, s)
@@ -210,9 +218,11 @@ export function quarry(c, g, s, e) {
   mineArt(c, s)
 }
 
-// A fixed kick plate slides out of a closed valve. Turn the links on in
-// sequence to show what the catch releases, then reel the loose chain in.
-function valve(c, v, e, t, ready, near, swings) {
+// Feed the last links through the moving cleat. Its brass end travels
+// along the bell's actual stroke, so it turns back before the valve does.
+// The chain keeps the same number of links, even on a double reversal.
+function valve(c, g, s, e, ready, near) {
+  const v = s.tide, t = s.age, swings = s.index > 0
   const x = R(v.x), y = R(v.y)
   const drained = v.drain != null
   const pull = drained ? clamp((t - v.drain) / 0.42, 0, 1) : 0
@@ -225,11 +235,20 @@ function valve(c, v, e, t, ready, near, swings) {
   const beat = ((t - openAt + 10) * 1.6) % 1
   const strike = clamp(min((beat - 0.12) * 8, (0.51 - beat) * 5), 0, 1)
   const flash = 1 - clamp((beat - 0.24) * 1.45, 0, 1)
-  for (let j = 0; j <= 20; j++) {
-    const u = j / 20
+  const swing = v.surge || v
+  const remaining = v.time - 0.85 - t
+  const lead = 1 / 3
+  const ahead = t + min(lead, remaining) - (v.surge?.at ?? openAt)
+  const stroke = swings && primed ? sin(max(0, ahead) * s.scale * 3) : 0
+  const tipX = swings && primed ? swing.x + v.side * 58 * stroke : x
+  const tipY = swings && primed ? swing.y - 21 * stroke : y
+  const reach = abs(tipX - x)
+  const links = 20 - R(reach / 9)
+  for (let j = 0; j <= links; j++) {
+    const u = j / links
     if (u > 1 - pull) break
-    const xx = e.x + (x - e.x) * u
-    const yy = e.y + (y - e.y) * u + (50 - 42 * pull) * sin(u * PI)
+    const xx = e.x + (tipX - e.x) * u
+    const yy = e.y + (tipY - e.y) * u + (50 - 42 * pull) * sin(u * PI)
     const lit = drained || (ready && beat > 0.24 && abs(u - flash) < 0.09)
     disk(c, xx, yy, 5, dark)
     disk(c, xx, yy, 3, lit ? mint : j % 2 ? blue : steel)
@@ -243,6 +262,20 @@ function valve(c, v, e, t, ready, near, swings) {
     glint(c, xx, yy, 4, ice)
     return
   }
+  for (let j = links + 1; j < 20; j++) {
+    const u = (j - links) / (20 - links)
+    const xx = tipX + (x - tipX) * u, yy = tipY + (y - tipY) * u
+    disk(c, xx, yy, 5, dark)
+    disk(c, xx, yy, 3, steel)
+  }
+  if (links < 20) {
+    // A square brass collar with a hollow pin, distinct from the
+    // round, bright-centered shots crossing the chain.
+    r(c, tipX - 7, tipY - 7, 15, 15, dark)
+    r(c, tipX - 5, tipY - 5, 11, 11, gold)
+    r(c, tipX - 5, tipY - 5, 11, 2, cream)
+    r(c, tipX - 2, tipY - 2, 5, 5, dark)
+  }
   // Bolted corners hold the housing still as the kick plate moves.
   for (let j = -19; j <= 19; j++) {
     const w = 24 - max(0, abs(j) - 11)
@@ -250,19 +283,33 @@ function valve(c, v, e, t, ready, near, swings) {
     if (abs(j) < 17) r(c, x - w + 3, y + j, 2 * w - 5, 1, j < -12 ? cream : amber)
   }
   r(c, x - 20, y - 13, 41, 27, dark)
-  // Run the glint across the existing brass lip toward the launch side.
-  // The kick corners and boot keep their own timing and pilot colors.
-  if (swings && primed && !v.open) {
-    const u = 1 - clamp((openAt - t) / 0.92, 0, 1)
-    const travel = R((2 * u - 1) * 13) * v.side
-    r(c, x - 16, y - 16, 33, 3, gold)
-    r(c, x + travel - 3, y - 16, 7, 3, cream)
+  // The lip catches the light on the pulling side of every swing.
+  // The last reflection contracts into the housing before it shuts.
+  if (swings && primed) {
+    const travel = v.open ? R(13 * clamp((tipX - x) / 30, -1, 1)) :
+      R((1 - 2 * clamp((openAt - t) / 0.92, 0, 1)) * 13) * v.side
+    const width = R(16 * min(1, remaining / lead))
+    r(c, x - 16, y - 16, 33, 3, amber)
+    r(c, x - width, y - 16, 2 * width + 1, 3, gold)
+    if (width > 3) r(c, x + clamp(travel, 3 - width, width - 3) - 3, y - 16, 7, 3, cream)
   }
+  let studs = ready && ready !== mint ? ready : cream
   if (primed || v.open) {
-    // A rider can cross right in front of the boot as it opens. Cock
-    // the heel on approach, before the rider's helmet masks the latch.
-    // Only an available kick gets the mint snap and pilot corners.
-    const cock = near && t >= openAt - 0.22 && t <= openAt
+    // The white heel winds back on approach. Use a short coast with
+    // drag and gravity, leaving one pilot's width inside the radius.
+    // Only the actual kick check can make the boot and shutters mint.
+    let cock = !swings && near && t >= openAt - 0.22 && t <= openAt
+    if (swings && t > openAt - 0.27 && !ready && remaining > lead) {
+      for (const p of g.players) {
+        if (!p.hp || p.kickHeld || !p.springs || p.dashCD > 0) continue
+        const dx = p.x + p.vx * lead * 0.9 - tipX
+        const dy = min(234, p.y + p.vy * lead * 0.9 + (p.ground ? 0 : 180 * lead * lead)) - tipY
+        if (dx * dx + dy * dy < 56 * 56) {
+          studs = !cock && g.players.length === 2 ? seat(p) : cream
+          cock = true
+        }
+      }
+    }
     const shove = ready ? R(6 * strike) : cock ? 0 : 3
     kickStamp(c, x - 3 + shove, y - (cock ? 2 : 0), t, ready, 2, cock ? cream : gold)
     if (ready && strike > 0.82) for (const side of [-1, 1])
@@ -274,7 +321,7 @@ function valve(c, v, e, t, ready, near, swings) {
     const w = max(1, 20 - abs(edge - x))
     r(c, side < 0 ? edge - w + 1 : edge, y - 11, w, 23, rust)
     r(c, edge - 1, y - 11, 3, 23, ready ? mint : gold)
-    for (const dy of [-8, 8]) disk(c, x + side * 22, y + dy, 2, cream)
+    for (const dy of [-8, 8]) disk(c, x + side * 22, y + dy, 2, studs)
   }
   if (!spread) {
     disk(c, x, y, 9, dark)
@@ -361,7 +408,7 @@ export function ocean(c, g, s, e, ready, near) {
       glint(c, q.x, q.y, 7, red)
     }
   tideArt(c, s, v)
-  valve(c, v, e, t, ready, near, s.index > 0)
+  valve(c, g, s, e, ready, near)
   for (const p of g.players)
     if (p.hp && v.air[p.id] > 0.02) {
       const x = clamp(p.x, 14, 498),

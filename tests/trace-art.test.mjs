@@ -108,6 +108,28 @@ test('The co-op lift clears both markers without changing the arrival time', () 
   }
 })
 
+test('The drill carries its white peak over either wall without losing the diamond', () => {
+  for (const seats of [1, 2]) for (const d of [-1, 1]) {
+    const wall = d > 0 ? 499 : 12, tip = d > 0 ? 490 : 22
+    const g = room('digger', 256 + 140 * d, seats)
+    const s = g.show, b = s.bore
+    for (let i = 0; i < 160 && !b.locked; i++) step(g, [])
+    assert.ok(b.locked && b.baited)
+    const eta = b.launch + ((wall - b.from) * d - 72) / b.speed
+    s.age = eta - 0.74
+    for (const layers of [1, 2, 3]) {
+      s.piers[b.side] = layers
+      const count = field(g)
+      const y = seats === 2 ? 193 : 198
+      assert.ok(count(tip, y, 1, 1, cream))
+      for (const side of [-1, 1]) assert.ok(count(tip + 5 * side, y + 5, 1, 1, cream))
+      assert.ok(count(wall, 264 - 44 * layers, 1, 1, cream))
+    }
+    s.age = eta - 0.45
+    assert.equal(field(g)(tip - 1, 192, 3, 8, cream), 0)
+  }
+})
+
 test('The approach arrows follow a height change on both legs of a star chase', () => {
   const g = room('oracle', 75)
   const p = g.players[0], q = g.show.sky.tracks[0]

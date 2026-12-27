@@ -1,17 +1,24 @@
-// node tests/late-rivals.mjs [baron,twins,...] [15,24] [1347,5426,...]
+// node tests/late-rivals.mjs [baron,twins,...] [15,24] [1347,5426,...] [--art ../old-build]
 // Fork every live exchange at its first frame. No substitutions for HP,
 // position, cooldowns, targets, previous mistakes or the partner's state.
 // Test a specific response, not survival or whole-fight win rates.
 import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { parseArgs } from 'node:util'
 import { setImmediate } from 'node:timers/promises'
 import { midbosses, blank } from '../catalog.js'
-import { battle } from '../battle.js'
 import { advance } from './first-look.mjs'
 import { scenario as rival } from './reaction-rivals.mjs'
 import { scenario as foundry } from './reaction-foundry.mjs'
 import { run } from './full-fights.mjs'
 import { finalSeeds } from './full-engines.mjs'
 
+// For comparisons swap only the painter. Keep the simulator, approach,
+// pixel detectors, reaction delay and scoring rules identical.
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { art: { type: 'string' } } })
+const source = values.art ? pathToFileURL(resolve(values.art, 'battle.js')) : new URL('../battle.js', import.meta.url)
+const { battle } = await import(source)
 const { createCanvas } = createRequire(import.meta.url)('@napi-rs/canvas')
 globalThis.document = { createElement: () => createCanvas(1, 1) }
 const canvas = createCanvas(512, 288), c = canvas.getContext('2d')
@@ -66,9 +73,11 @@ function attempt(g, job, seats, delay) {
     result: !queue.length ? 'unseen' : action === null ? 'late' : status ?? 'miss' }
 }
 
-const jobs = process.argv[2]?.split(',') || midbosses
-const delays = process.argv[3]?.split(',').map(Number) || [15, 24]
-const seeds = process.argv[4]?.split(',').map(Number) || finalSeeds
+const jobs = positionals[0]?.split(',') || midbosses
+const delays = positionals[1]?.split(',').map(Number) || [15, 24]
+const seeds = positionals[2]?.split(',').map(Number) || finalSeeds
+if (!delays.every(n => Number.isInteger(n) && n > 0)) throw Error('Expected positive whole tick delays')
+if (!jobs.every(job => midbosses.includes(job))) throw Error('Expected a midboss name')
 for (const job of jobs) for (const seats of [1, 2]) for (const seed of seeds) {
   const seen = new Set()
   run(job, seats, seed, { observe(g, tick, state, phase) {

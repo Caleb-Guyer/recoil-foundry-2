@@ -169,6 +169,36 @@ test('The valve lifts its heel before a rider masks it without claiming a kick t
   assert.notEqual(preview(), cream)
 })
 
+test('The moving latch leads both reversals, while only a real kick can light its corners', () => {
+  for (const side of [-1, 1]) {
+    const g = encounter('kraken', 2), s = g.show, v = s.tide
+    s.index = 1
+    const at = v.rise + 1.13
+    Object.assign(v, { x: 245, y: 105, side, open: true, surge: { x: 245, y: 105, at } })
+    for (const p of g.players) Object.assign(p, { springs: 1, dashCD: 0, kickHeld: false })
+    for (const angle of [0, Math.PI]) {
+      s.age = at + angle / (s.scale * 3)
+      const d = angle === 0 ? side : -side
+      const x = Math.round(v.x + 58 * d * Math.sin(s.scale))
+      const y = Math.round(v.y - 21 * side * d * Math.sin(s.scale))
+      const [p, q] = g.players
+      Object.assign(q, { x: 10, y: 220, vx: 0, vy: 0 })
+      Object.assign(p, { x: x + 47 * d, y, vx: -157 * d, vy: -67, ground: false })
+      const before = field(g)
+      assert.equal(before(x, y), dark)
+      assert.equal(before(x, y - 5), cream)
+      assert.equal(before(x + 4, y), gold)
+      assert.equal(before(v.x - 22, v.y - 8), seat(p))
+      assert.notEqual(before(v.x + 25, v.y + 25), seat(p))
+      assert.notEqual(before(v.x + 18, v.y), mint)
+      p.springs = 0
+      assert.equal(field(g)(v.x - 22, v.y - 8), cream)
+      Object.assign(p, { x: v.x, y: v.y, springs: 1 })
+      assert.equal(field(g)(v.x + 25, v.y + 25), seat(p))
+    }
+  }
+})
+
 test('The submerged jet rebuilds from the nozzle and disappears as the valve drains', () => {
   const g = encounter('kraken', 2), v = g.show.tide
   const jet = v.jets[0]

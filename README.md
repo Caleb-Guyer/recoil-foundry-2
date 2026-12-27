@@ -4,7 +4,7 @@
 
 A solo and local co-op action roguelite aboard a runaway train. Fire down to launch yourself, kick wrecks through a crowd, and stack weapons, mutations and freight as you pick your route.
 
-**Desktop playtest v0.75.0** · Work in progress
+**Desktop playtest v0.76.0** · Work in progress
 
 **Weapon evolutions** arrive after leg 3. Each pilot gets three ways to rebuild their gun. Preview all three in motion, then keep one for the ride and every loop. Pause and press **Q** to check which mutations and freight power it up. [See all 24 paths and their combos](GUIDE.md#weapon-evolutions).
 

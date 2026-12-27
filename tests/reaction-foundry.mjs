@@ -46,7 +46,12 @@ function closing(pixels, x, wall) {
   // two drill lengths. Ignore the line while the cab is parked.
   const lane = pixels.subarray(251 * W, 252 * W)
   const edge = wall < 256 ? lane.lastIndexOf(red) : lane.indexOf(red)
-  return edge > 115 && edge < 397 && Math.abs(edge - x) <= 220
+  // A red spark can occupy this row during impact shake. Require
+  // a solid strip extending from the edge toward the wall.
+  if (edge <= 115 || edge >= 397 || Math.abs(edge - x) > 220) return false
+  const dir = wall < 256 ? -1 : 1
+  for (let i = 1; i < 14; i++) if (lane[edge + i * dir] !== red) return false
+  return true
 }
 
 export function scenario(job, seats) {

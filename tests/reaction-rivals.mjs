@@ -51,6 +51,33 @@ function spentJet(a, p) {
   }
 }
 
+// If a rider covers the boot, read the two lit shutter edges on either
+// side. Their inner spacing and two rows of rivets exclude the jets.
+function openShutters(a) {
+  for (let i = 512 * 70; i < 512 * 188; i++) {
+    if (a[i] !== mint || a[i + 36] !== mint || a[i - 1] !== mint || a[i + 37] !== mint) continue
+    if (a[i - 10 * 512] !== mint || a[i + 10 * 512] !== mint ||
+        a[i - 10 * 512 + 36] !== mint || a[i + 10 * 512 + 36] !== mint) continue
+    const c = a[i - 4 - 8 * 512]
+    if ((c === cream || c === cyan || c === orange) && a[i + 40 + 8 * 512] === c)
+      return { x: i % 512 + 18, y: Math.floor(i / 512), ready: true }
+  }
+}
+
+const cyan = 0xfffce353, orange = 0xff3c9cff
+function rider(a, pilots, wheel) {
+  if (pilots.length === 1) return pilots[0]
+  // Read both studs rather than guessing by proximity when crossing.
+  // The moving heel can be several pixels off the housing's center.
+  for (let dx = -5; dx <= 5; dx++) {
+    const i = (wheel.y + (wheel.lifted ? 2 : 0)) * 512 + wheel.x + dx
+    const color = a[i - 22 - 8 * 512]
+    if ((color === cyan || color === orange) && a[i + 22 + 8 * 512] === color)
+      return pilots[Number(color === orange)]
+  }
+  return nearest(pilots, wheel)
+}
+
 function coin(a) {
   // Mint rim, ivory sight and black shutter. Holding fire has closed the sight.
   for (let i = 512 * 39; i < 512 * 228; i++) {
@@ -70,7 +97,7 @@ export function scenario(job, seats) {
     prepare: position,
     base: (t, id) => id ? { ...buttons(t, id), kick: false } : { fire: true },
     see(a, pilots, t) {
-      const [wheel] = boots(a, 2, true)
+      const wheel = boots(a, 2, true)[0] ?? openShutters(a)
       if (!wheel) return
       const steps = []
       const dx = wheel.x - pilots[0].x
@@ -89,7 +116,7 @@ export function scenario(job, seats) {
           { id: 0, name: 'hold', input: { hold: true }, frames: 22 })
       }
       if ((wheel.ready || wheel.lifted) && t - kicked >= 42) {
-        const { id } = nearest(pilots, wheel)
+        const { id } = rider(a, pilots, wheel)
         kicked = t
         steps.push({ id, name: 'drain', input: { kick: true } })
       }
