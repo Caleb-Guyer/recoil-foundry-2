@@ -214,6 +214,71 @@ test('The moving latch leads both reversals, while only a real kick can light it
   }
 })
 
+test('Repeat solo upstrokes start with the spray unless a submerged shelf covers the jet', () => {
+  const g = encounter('kraken'), s = g.show, v = s.tide
+  s.index = 2
+  Object.assign(v, { x: 256, y: 105, top: 124 })
+  v.jets[0].x = 178
+  g.tiles = [{ x: 158, w: 70, y: 105 }]
+  s.age = v.rise - 0.19
+  assert.notEqual(field(g)(256, 126), cream)
+  s.age += 0.02
+  assert.equal(field(g)(256, 126), cream)
+  g.tiles[0].y = 162
+  assert.notEqual(field(g)(256, 126), cream)
+  s.age = v.rise + 0.29
+  assert.equal(field(g)(256, 126), cream)
+})
+
+test('A landing under the valve holds the white windup until the actual release', () => {
+  for (const side of [-1, 1]) {
+    const g = encounter('kraken', 2), s = g.show, v = s.tide
+    s.index = 2
+    s.scale = 1
+    Object.assign(v, { x: 256, y: 105, side, open: false })
+    g.tiles = [{ x: 186, y: 140, w: 140 }]
+    const [p, q] = g.players
+    q.hp = 0
+    Object.assign(p, { x: 256 - side * 8, y: 123, vx: -190 * side, vy: 182, ready: 0.05,
+      fireHeld: true, springs: 1, dashCD: 0, ground: false })
+    s.age = v.rise + 1.13 - 0.23
+    assert.equal(field(g)(274, 105), cream)
+    Object.assign(p, { x: 256 - side * 25, y: 130, vx: -11 * side, vy: 0, ground: true })
+    s.age += 0.21
+    assert.equal(field(g)(274, 105), cream)
+    v.open = true
+    s.age += 0.03
+    assert.equal(field(g)(274, 105), mint)
+  }
+})
+
+test('The heel stays raised through jet ignition, but a spent nozzle cannot start it', () => {
+  const g = encounter('kraken', 2), s = g.show, v = s.tide
+  s.index = 3
+  s.scale = 1
+  Object.assign(v, { side: -1, open: true, pressure: true, water: 124,
+    surge: { x: 103, y: 105, at: 3.23 }, jets: [{ x: 181, cd: 0 }, { x: 88, cd: 0 }] })
+  g.tiles = [{ x: 22, y: 184, w: 74 }]
+  const [p, q] = g.players
+  q.hp = 0
+  Object.assign(p, { x: 28, y: 174, vx: 172, vy: 0, ground: true,
+    fireHeld: false, springs: 1, dashCD: 0 })
+  const rim = () => field(g)(v.x + 18, v.y)
+  s.age = 3.3
+  Object.assign(v, { x: 91, y: 101 })
+  v.jets[1].cd = 0.65
+  assert.equal(rim(), gold)
+  v.jets[1].cd = 0
+  assert.equal(rim(), cream)
+  s.age = 3.5
+  Object.assign(v, { x: 61, y: 90 })
+  Object.assign(p, { x: 65, vx: 179, vy: -292, ground: false })
+  v.jets[1].cd = 0.72
+  assert.equal(rim(), cream)
+  p.springs = 0
+  assert.equal(rim(), gold)
+})
+
 test('The cable heats upward, then the valve repeats the jet stroke before release', () => {
   for (const seats of [1, 2]) {
     const g = encounter('kraken', seats), s = g.show, v = s.tide

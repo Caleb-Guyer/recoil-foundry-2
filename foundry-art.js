@@ -224,15 +224,24 @@ export function quarry(c, g, s, e) {
 function crossing(g, s, p) {
   if (!p.hp || p.kickHeld || !p.springs || p.dashCD > 1 / 3) return false
   const v = s.tide, base = v.surge || v
+  // A gunner dropping under the boot can catch the release itself.
+  // Check that landing before projecting the later swing.
+  const braced = p.fireHeld && !v.open && p.vy >= 0 && p.y >= v.y &&
+    (p.x - v.x) ** 2 + (p.y - v.y) ** 2 < 56 ** 2
   const release = v.surge?.at ?? v.rise + 1.13
   const gravity = (400 / 60) * (g.m.cloud ? 0.81 : 1) * (g.mod === 'light' ? 0.73 : 1)
   let { x, y, vx, vy, ground } = p
+  // The launch is still visible while the rider rises out of the nozzle.
+  // Carry its forecast through ignition instead of dropping the white heel.
+  const rising = v.open && p.vy < 0 && p.y > v.y && v.jets.some(j =>
+    j.cd > 0.72 - 0.25 && abs(j.x - base.x) <= 58 && abs(p.x - j.x) < 24)
   let spent
   for (let i = 1; i <= 20; i++) {
     const dt = i / 60, at = s.age + dt
     if (at >= v.time - 0.85) break
-    // Carry a running stride across the lip. A slow landing brakes.
-    if (ground && abs(vx) < 130) vx *= g.mod === 'frost' ? 0.957 : 0.72
+    // Carry a running stride across the lip. A braced rider's recoil
+    // slows on contact with the shelf, even at full running speed.
+    if (ground && (braced || abs(vx) < 130)) vx *= g.mod === 'frost' ? 0.957 : 0.72
     vx *= 0.992
     vy = vy * 0.992 + gravity
     x = clamp(x + vx / 60, g.left, g.right)
@@ -275,13 +284,15 @@ function crossing(g, s, p) {
       const dx = x - b.x - b.vx * dt, dy = y - b.y - b.vy * dt
       if (dx * dx + dy * dy < (b.r + 7) ** 2) return false
     }
-    if (i < 15 || at <= release || p.dashCD > dt) continue
+    if ((!braced && !rising && i < 15) || at <= release || p.dashCD > dt) continue
     const stroke = sin((at - release) * s.scale * 3)
     const dx = x - (base.x + v.side * 58 * stroke), dy = y - (base.y - 21 * stroke)
     const distance = dx * dx + dy * dy
-    // Wait for the leading edge, then require a little room to spare.
-    if (i === 15 && distance > 72 * 72) return false
-    const margin = p.fireHeld && p.ready <= dt ? 56 : 66
+    // A jet under the swing can bring the rider into reach from below.
+    // Follow the launch to contact instead of stopping at its first frame.
+    const lift = rising || (spent && v.open && abs(spent.x - base.x) <= 58)
+    if (i === 15 && !lift && distance > 72 * 72) return false
+    const margin = lift ? 72 : p.fireHeld && p.ready <= dt ? 56 : 66
     if (distance < margin * margin) return true
   }
   return false
@@ -412,7 +423,18 @@ function valve(c, g, s, e, ready, near) {
   // Let both harpoon fans establish their aim before the jaw lifts.
   // Spray is latched for this tide, even if a rider falls or revives.
   const paired = v.spray?.length === 2
-  const start = paired ? openAt - 0.55 : overhang ? v.rise : openAt - 0.85
+  // On repeat solo swings, an unobstructed jet carries the rider past
+  // the boot early. Start the upstroke with the spray windup. Keep the
+  // later beat if the rider has to rise through a submerged platform.
+  let start = openAt - 0.85
+  if (paired) start = openAt - 0.55
+  else if (overhang) start = v.rise
+  else if (!s.team && s.index > 1) {
+    const jet = v.jets[0]
+    const submerged = g.tiles.some(tile =>
+      tile.y >= v.top && jet.x >= tile.x && jet.x <= tile.x + tile.w)
+    if (!submerged) start = v.rise - 0.18
+  }
   const age = t - start
   // On the first moving bell a lone jet rider can crest before the
   // upstroke. Compress the same tread, then release it on the normal beat.
