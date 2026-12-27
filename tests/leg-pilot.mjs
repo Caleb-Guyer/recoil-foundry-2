@@ -482,6 +482,12 @@ export function createLegPilot(o) {
     }
   }
 
+  function command(g, p, frame, cue, opponent, active, aiming, greenSince) {
+    let u = orders(g, p, frame + (o.offsetFrames || 0), cue)
+    if (o['read-tells'] && (active || aiming)) u = readTells(g, opponent, p, u)
+    return o.counter && opponent?.duel ? intercept(g, opponent, p, u, greenSince) : u
+  }
+
   function play(engine, g) {
     const crew = g.players.length,
       startHP = hp(g),
@@ -547,11 +553,7 @@ export function createLegPilot(o) {
       const waiting = s?.phase === 3 && g.job === 'boss' && s.gaps?.length && !s.hit
       engine.step(
         g,
-        g.players.map((p) => {
-          let u = orders(g, p, frames + (o.offsetFrames || 0), cue)
-          if (o['read-tells'] && (active || aiming)) u = readTells(g, opponent, p, u)
-          return o.counter && opponent?.duel ? intercept(g, opponent, p, u, greenSince) : u
-        }),
+        g.players.map((p) => command(g, p, frames, cue, opponent, active, aiming, greenSince)),
       )
       if (!final && g.scout?.sequence !== seen && g.scout?.signals) {
         seen = g.scout.sequence
@@ -697,5 +699,6 @@ export function createLegPilot(o) {
       ...(final && o.react && { react: true }),
     }
   }
+  play.command = command
   return play
 }

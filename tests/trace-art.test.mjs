@@ -6,15 +6,15 @@ import { step } from '../sim.js'
 import { showField } from '../show-view.js'
 import { gold, mint, cream } from '../ink.js'
 
-function room(job, x) {
-  const g = start(612694, ['rivet'], fresh(), false, true, { difficulty: 0, totalLegs: 24 })
+function room(job, x, seats = 1) {
+  const g = start(612694, ['rivet', 'scatter'].slice(0, seats), fresh(), false, true, { difficulty: 0, totalLegs: 24 })
   g.level = 5
   stage(g, { job, scene: home[job], mod: 'normal' })
   g.clock = 2
-  g.players[0].x = x
+  for (const p of g.players) p.x = x
   const boss = g.foes.find((e) => e.boss)
   boss.hp = Math.ceil(boss.max * 0.45)
-  step(g, [blank()])
+  step(g, g.players.map(() => blank()))
   return g
 }
 
@@ -91,6 +91,36 @@ test('The lift travels ahead of the drill, waits for thaw, and leaves time to cl
     for (let i = 0; i < 60 && !b.stopped; i++) step(g, [{ ...blank(), jump: !i, hold: true }])
     assert.ok(b.crash && !b.hits)
     assert.equal(field(g)(x - 4, 204, 9, 3, cream), 0)
+  }
+})
+
+test('The co-op lift clears both markers without changing the arrival time', () => {
+  for (const d of [-1, 1]) {
+    const x = 256 + 140 * d
+    const g = room('digger', x, 2)
+    const b = g.show.bore
+    const entry = b.launch + ((x - b.from) * d - 72) / b.speed
+    for (let i = 0; i < 300 && g.show.age < entry - 0.75; i++) step(g, [blank(), blank()])
+    assert.ok(b.locked && b.baited)
+    const count = field(g)
+    assert.ok(count(x - 5, 192, 11, 4, cream))
+    assert.equal(count(x - 5, 204, 11, 4, cream), 0)
+  }
+})
+
+test('The approach arrows follow a height change on both legs of a star chase', () => {
+  const g = room('oracle', 75)
+  const p = g.players[0], q = g.show.sky.tracks[0]
+  const x = Math.round(q.x)
+  for (const d of [-1, 1]) {
+    p.y = d > 0 ? 152 : 234
+    q.y = d > 0 ? 224 : 163
+    for (const age of [0, 0.14, 0.31]) {
+      g.show.age = age
+      const count = field(g)
+      assert.ok(count(x - 7, q.y - d * 32 - 10, 15, 21, mint))
+      assert.equal(count(x - 45, q.y - 7, 23, 15, mint), 0)
+    }
   }
 })
 

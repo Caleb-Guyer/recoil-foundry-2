@@ -1,7 +1,7 @@
 {
   "name": "recoil-foundry-2",
   "private": true,
-  "version": "0.74.0",
+  "version": "0.75.0",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
@@ -12,6 +12,7 @@
     "bench:loop": "node tests/browser-tour.mjs --loop",
     "bench:tour": "node tests/browser-tour.mjs",
     "test:reactions": "node tests/visual-reactions.mjs --mixed",
+    "test:fights": "node tests/full-fights.mjs --encores --check",
     "test:hud": "node tests/browser-ink.mjs",
     "bench": "node tests/browser-bench.mjs",
     "balance": "node tests/balance.mjs",

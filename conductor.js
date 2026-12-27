@@ -3,7 +3,7 @@
 // on the same timing even if a gun deals enough to fill all six stamps.
 import { markBacklash } from './backlash.js'
 import { clamp, rect as r, line, disk, ring, mint, cream, gold, red, at } from './ink.js'
-import { kickCorners, kickStamp, kickTint, pistol } from './combat-ui.js'
+import { kickCorners, kickStamp, kickTint, pistol, risingRail } from './combat-ui.js'
 const { hypot, min, max, ceil, round, sin, cos, PI } = Math
 const ink = '#101126',
   shade = '#333354',
@@ -349,22 +349,36 @@ function ticket(c, q, t, ready) {
     )
 }
 const seaBlue = '#247782'
-function express(c, tr, t) {
+function express(c, tr, t, tempo) {
   const { x, y, dir } = tr
   const until = tr.launch - t
   if (tr.done || until > 1.25) return
+  // Leave the solid red band to the instantaneous sweep. Short,
+  // moving sleepers track the train's actual direction and clearance.
+  // They recede behind the engine instead of vanishing on launch.
+  const front = x + dir * (37 - max(0, until) * tr.speed)
+  const crest = front + dir * tr.speed * tempo * 0.65
+  const low = y > 200
+  for (let j = 0; j < 512; j += 20) {
+    const u = j + (round(t * 48) % 20)
+    const at = dir > 0 ? u : 512 - u
+    if ((at - front) * dir < 3 || at < 5 || at > 506) continue
+    for (const sign of [-1, 1]) {
+      if (low && sign < 0 && Math.abs(at - crest) < 27) continue
+      r(c, at - 5, y + sign * 23 - 1, 11, 3, ink)
+      r(c, at - 4, y + sign * 23, 9, 1, until > 0 ? coral : red)
+    }
+  }
+  if (low) risingRail(c, crest, y - 23)
   if (until > 0) {
-    const w = round(unit(1 - until / 1.24) * 256)
-    r(c, 0, y - 22, 512, 45, '#ff243333')
-    for (const d of [-1, 1]) {
-      r(c, 0, y + d * 22, 512, 1, red)
-      r(c, 0, y + d * 22, w, 1, cream)
-      r(c, 512 - w, y + d * 22, w, 1, cream)
-    }
-    for (let i = 0; i < 3; i++) {
-      const ox = (dir > 0 ? 12 : 500) + dir * (i * 10 + (round(t * 27) % 10))
-      for (const d of [-1, 1]) line(c, ox, y + d * 7, ox + dir * 7, y, cream, 3)
-    }
+    // Match the incoming headlamp. Its cone widens toward launch.
+    const lamp = dir > 0 ? 9 : 502
+    const beam = unit(1 - until / 1.24)
+    disk(c, lamp, y - 3, 9, ink)
+    disk(c, lamp, y - 3, 7, red)
+    disk(c, lamp, y - 3, 2 + round(3 * beam), cream)
+    for (const d of [-1, 0, 1])
+      line(c, lamp + dir * 11, y - 4, lamp + dir * (18 + 19 * beam), y - 4 + d * 8 * beam, cream, 2)
     return
   }
   at(c, x, y, 1, () => {
@@ -430,16 +444,26 @@ export function conductorField(c, g) {
         line(c, 256 + (x - 270) * d - j * d, y - 6, 256 + (x - 264) * d - j * d, y, coral, 2)
     }
   }
-  for (const tr of s.trains) express(c, tr, t)
+  for (const tr of s.trains) express(c, tr, t, s.tempo)
   const target = (p) =>
     p && !s.finished && !p.kickHeld && p.hp && p.springs && p.dashCD <= 0 && ticketTarget(s, p)
   const first = target(g.players[0]), second = target(g.players[1])
   for (const q of s.tickets)
     if (!q.done) {
       if (!q.sent && !q.live) {
-        const x = q.side > 0 ? 16 : 496
-        for (let j = 0; j < 3; j++)
-          line(c, x + j * q.side * 6, q.y - 6, x + (j * 6 + 5) * q.side, q.y, mint, 3)
+        // Feed the perforated stub into view at the real launch height.
+        // Only a live ticket gets a boot and pilot-colored corners.
+        const h = q.y - 1 + round(sin(s.offset) * 13)
+        const x = (q.side > 0 ? 0 : 511) + q.side * round(9 * unit(1 - (q.start - t) / 0.48))
+        r(c, x - 14, h - 9, 29, 19, ink)
+        r(c, x - 12, h - 7, 25, 15, seaBlue)
+        r(c, x - 11, h - 6, 23, 13, mint)
+        for (let i = -6; i <= 6; i += 4) r(c, x + q.side * 4, h + i, 1, 2, ink)
+        disk(c, x + q.side * 12, h, 3, ink)
+        if (q.high) for (const d of [-1, 1]) {
+          const u = x + q.side * 5
+          line(c, u, h + 12, u + d * 5, h + 17, mint, 2)
+        }
         continue
       }
       const ready = kickTint(g.players, q === first, q === second)

@@ -36,6 +36,7 @@ import {
   attackTimer,
   kickCorners,
   kickStamp,
+  pistol,
   fuseX,
   bossMeter,
   ink as hudInk,
@@ -272,22 +273,8 @@ function readout(c, g, boss) {
   watch(c, x + 12, y + (boss ? 6 : 7))
   if (who) text(c, who + ' /', x + 25, y + (boss ? 3 : 4), gold)
   const cue = e.loop ? 'LASSO' : e.hives?.some((h) => h.silk) ? 'TRIPWIRE' : m.cue
-  text(c, cue, x + 25 + (who ? who.length * 6 + 18 : 0), y + (boss ? 3 : 4), cream)
-  if (boss && !who) {
-    const help = {
-      LASSO: 'STEP OUT OR STOMP HIS HAT',
-      TRIPWIRE: 'SHOOT THE HIVE TO CUT THE LINE',
-      'LOW COIN': 'SHOOT THE COIN',
-      'HIGH COIN': 'SHOOT THE COIN',
-      'OLD DODGE': 'CHANGE DIRECTION',
-      'EARLY TIDE': 'KICK THE VALVE',
-      'VENT NOW': 'KICK THE VALVE',
-      'TWO WAVES': 'WATCH THE SECOND ROW',
-      'CAVE IN': 'LEAVE THE MARKED COLUMNS',
-      TRACKING: 'LEAVE A WAY OUT',
-    }[cue]
-    if (help) text(c, help, 489, y + 3, mint, 1, 'right')
-  }
+  const name = cue === 'JUMP THE SLAM' ? 'SLAM' : cue === 'VENT NOW' ? 'VALVE' : cue
+  text(c, name, x + 25 + (who ? who.length * 6 + 18 : 0), y + (boss ? 3 : 4), cream)
 }
 // Draw elite silhouettes at native resolution first. Scaling the individual
 // strokes gives hairline seams and changes their brightness with each pose.
@@ -511,8 +498,9 @@ export function machine(c, g, e, t, pads, prompts) {
       prompts.push({ word: 'SHIELD', x: x - 8, y: y - 63, other: x - 8, row: y + 53, color: '#82ecff', source: e })
     else caption(c, 'SHIELD', x - 8, y - 63, '#82ecff')
   }
-  // The active springboard and valve own the interaction during these acts.
-  const prop = (e.kind === 'twins' && g.show?.trio) || (e.kind === 'kraken' && g.show?.tide)
+  // The active prop already carries its own interaction marks.
+  const prop = (e.kind === 'twins' && g.show?.trio) || (e.kind === 'kraken' && g.show?.tide) ||
+    (e.kind === 'kestrel' && g.loopBoss?.move === 'dive') || (e.guardian && g.guardian?.counter)
   if (marked && !prop) {
     const p = target
     const z = e.hp <= 0 ? 13 : e.boss ? 29 : R(e.r) + 4
@@ -1163,11 +1151,27 @@ function pilotPanel(c, p, g, pad, simple = false) {
   if (simple || g.finale?.hint === 'RUN TO YOUR NUMBER') pilotBadge(c, p, x + 4, 3)
   else helmet(c, p, x + 4, 3)
   if (!p.hp && g.players.some((q) => q.hp > 0)) {
-    const msg = rescueCall(g)
     text(c, 'DOWN', x + 26, 5, '#ff8676')
     r(c, x + 56, 6, 70, 5, hudRule)
     r(c, x + 56, 6, 70 * clamp(p.revive / reviveTime, 0, 1), 5, mint)
-    text(c, msg, x + 5, 16, cream)
+    if (g.guardian || bosses.includes(g.job)) {
+      // Keep the existing corner slot. The two seat colors converge on
+      // the same cross as the one at the fallen pilot's position.
+      const other = g.players[1 - p.id]
+      const ready = !g.rescues || other.hp > 1
+      const col = ready ? mint : '#ff8676'
+      const gap = p.revive > 0 ? 8 : 22 - floor((g.clock * 18) % 14)
+      r(c, x + 36, 18, 9, 3, col)
+      r(c, x + 39, 15, 3, 9, col)
+      for (const d of [-1, 1]) for (let j = -3; j <= 3; j++)
+        r(c, x + 39 + d * (gap + abs(j)), 19 + j, 3, 1, seat(d < 0 ? p : other))
+      if (g.rescues) {
+        pistol(c, x + 78, 20, other.fireHeld ? cream : hudFog)
+        l(c, x + 72, 23, x + 83, 14, '#ff8676', 2)
+        text(c, '-1', x + 96, 16, col)
+        heart(c, x + 111, 14, col)
+      }
+    } else text(c, rescueCall(g), x + 5, 16, cream)
     return
   }
   const pitch = 10
@@ -1589,7 +1593,8 @@ function hud(c, g, bossesNow, order, pads, calm) {
     jobPanel(c, g, help)
     c.restore()
   }
-  if (bossesNow.length && !g.brake && !g.raidEvent && g.toastT > 0 && !g.scout?.alert)
+  if (bossesNow.length && !g.brake && !g.raidEvent && g.toastT > 0 && !g.scout?.alert &&
+      !g.toast.endsWith(' unlocked'))
     text(c, g.toast, 256, 275, mint, 1, 'center')
   readout(c, g, bossesNow.length > 0)
 }

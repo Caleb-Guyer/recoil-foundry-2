@@ -22,7 +22,7 @@ Highlight **Pair** on an early ticket to see how it works with a part you alread
 
 On Easy, press X for **Choose gear** if you want to pick your own loadout, try Express or find all the optional pickups from the beginning. Once you clear three legs, reach 90 XP or win a run, Enter goes straight to gear selection. Use **Q** on Easy for **Ride now** on an established career, including when introducing a friend. On a controller, use A to confirm, X for Choose gear and Y for the returning player's Ride now shortcut.
 
-This 60th desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 24 weapon evolutions, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
+This 61st desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 24 weapon evolutions, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
 
 ## Weapon evolutions
 
@@ -646,6 +646,21 @@ Each trial covers one counter or dodge. The first seven start at a takeover. Sec
 - `node tests/visual-reactions.mjs --jobs twins,kraken --seeds 11 --delays 24 --debug` logs the input queue. Delays are in 60 Hz ticks.
 - Add `--capture folder` to save frames at recognition, first input and resolution. Add `--source ../other-checkout` to run identical scenarios on an older build with the same first-look fixture.
 - `node tests/visual-reactions.mjs --withhold` leaves baseline movement intact while suppressing reactions. Check that no counter succeeds by accident.
+
+### Complete boss fights
+
+`npm run test:fights` runs 216 Easy encounters from entry through defeat or escape. Six seeds cover solo and local co-op for all 15 bosses. The three guardians also get a second visit on a late route, when their third phase opens with an encore. The script checks the major phases and exits with an error on a missing finish. A quick kill can skip recovery. The default pilots use starting gear, except in the two finales where they keep equipment and health from matched arrivals after 23 levels.
+
+The filming pilots read game state. Their clears establish coverage. To save their inputs, pass `--save` with a directory to `node tests/full-fights.mjs --encores --check`. The JSON records one initial state, an input table, one index per tick, phase changes and health losses. The game runs at 60 ticks per second.
+
+These separate checks use the same detached canvas as the opening tests. They sample the playfield every three ticks. The scripts read pixels and pilot positions to respond. Game state selects and scores each encounter.
+
+- `node tests/late-rivals.mjs` branches from live exchanges in seven fights at 250 and 400 ms delays. It probes counter opportunities, skipping the Baron's spike turns. A counter, a clean pass, a miss and a missing cue are separate outcomes. An unavailable kick can leave a pilot without a cue.
+- `node tests/full-stitches.mjs` compares jumping on the raised stitch to staying put through Seam Ripper's strike.
+- `node tests/late-loop-reactions.mjs` probes Kestrel's barbs, Kiln King's shock and the Conductor's expresses, including a second check for an overlapping claw.
+- `node tests/escape-reactions.mjs` hands both final escapes to a visual controller for the full sequence, with delays from 250 to 400 ms.
+
+These checks measure cue visibility and timing. They cannot tell us whether a new player understands a symbol on the first try.
 
 ## Menus in 0.18.2
 

@@ -1,5 +1,6 @@
 import { rect, disk, line, ring, R, clamp, dark, gold, cream, mint, red } from './ink.js'
 import { addFoe, burst, effect, sound, pop, impact, deck } from './run.js'
+import { bullseye } from './combat-ui.js'
 import { intel, decide, signal } from './instinct.js'
 import { opening, partner, lateStop } from './boss-pressure.js'
 
@@ -393,7 +394,6 @@ export function stepMarshal(g, e, p, dt, attack) {
       // sparkle is the target. It cannot consume a friendly projectile.
       if (g.shots.some((s) => !s.remove && Math.hypot(s.x - e.coinX, s.y - e.coinY) < s.r + 8)) {
         burst(g, e.coinX, e.coinY, mint, 10)
-        pop(g, e.coinX, e.coinY - 11, 'DRAW!', mint)
         g.fx = g.fx.filter((f) => f.marshal !== e.uid)
         sound(g, 'chain', e.coinX)
         e.coin = null
@@ -781,6 +781,13 @@ export function drawMarshal(c, b, t) {
           l(u, v, u - dx * 4, v, mint)
           l(u, v, u, v - dy * 4, mint)
         }
+    }
+    // A face-up bank is a real eight-pixel target. Use the inlay from
+    // Quick Draw only while ordinary shots can interrupt this ricochet.
+    if (b.mode === 'bank') {
+      d(x, y, 9, mint)
+      bullseye(c, x, y, true)
+      return
     }
     d(x, y, 8, dark)
     r(x - w, y - 5, w * 2 + 1, 11, brass)

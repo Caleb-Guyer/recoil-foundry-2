@@ -246,8 +246,11 @@ function echo(c, m, t, k) {
     // The afterimage stays fixed. Flood its footprint as the replay
     // approaches so its reach is visible behind a pilot or another echo.
     disk(c, x, y, r, '#c3184040')
-    ring(c, x, y, r, ink)
-    beads(c, x, y, r, 24, -PI / 2, red, k)
+    // A merged echo can be entirely behind two helmets near the deck.
+    // Keep a bright, continuous rim between the countdown beads.
+    ring(c, x, y, r, ink, 4)
+    ring(c, x, y, r, red, 2)
+    beads(c, x, y, r, 12, -PI / 2, red, k)
   }
   // A ghost in a pilot's helmet. The trail stays behind even when the
   // player crosses over it, so neither the mark nor the cut can turn.
@@ -328,8 +331,11 @@ function moon(c, m, t, k) {
   const { x, y, r } = m,
     hot = k === 1
   const core = round(12 + (r - 14) * k * k)
-  disk(c, x, y, r, hot ? '#ff4683bf' : '#30134180')
-  beads(c, x, y, r, 34, -t * 0.21, hot ? cream : k > 0.72 ? gold : red)
+  // Keep the lethal radius legible against the clock face. The eye
+  // expands to meet this fixed rim, even when the pilot has moved away.
+  disk(c, x, y, r, hot ? '#ff4683bf' : '#ad18455a')
+  if (!hot) ring(c, x, y, r, red)
+  beads(c, x, y, r, 20, -PI / 2, hot ? cream : red, hot ? 0 : k)
   for (let i = 0; i < 12; i++) {
     const a = (i * PI) / 6 + t * 0.55
     const u = x + r * cos(a),

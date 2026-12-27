@@ -13,7 +13,7 @@ import {
   canStamp,
   canvas,
 } from './ink.js'
-import { kickCorners, kickStamp, kickTint } from './combat-ui.js'
+import { kickCorners, kickStamp, kickTint, risingRail } from './combat-ui.js'
 import { wingPoint, ingotPoint, kickReady } from './loop-boss.js'
 
 const { min, max, sin, cos, PI, abs, hypot } = Math
@@ -233,8 +233,23 @@ function pen(c, x, y, col, size = 3) {
 function catchPlate(c, g, q, y, radius) {
   const [a, b] = g.players
   const ready = kickTint(g.players, kickReady(g, q, a), b && kickReady(g, q, b))
-  if (ready) kickCorners(c, q.x, q.y, radius, ready)
-  kickStamp(c, q.x, y, g.loopBoss.t, ready)
+  if (ready) {
+    // Fold the frame at the deck on a low dive. Never lose either
+    // corner under the meter when the bird reaches the edge.
+    const edge = radius + 2
+    kickCorners(c, clamp(q.x, edge, 511 - edge), clamp(q.y, 30 + edge, 244 - edge), radius, ready)
+  }
+  const s = g.loopBoss
+  let wind = false
+  if (!ready && (q.type === 'dive' || q.type === 'feather')) {
+    const u = (s.t + 0.3 * s.speed - q.start) / q.duration
+    if (u >= 0 && u < 1) {
+      const at = wingPoint(q, u)
+      wind = g.players.some(p => p.hp && !p.kickHeld && p.springs && p.dashCD <= 0.15 &&
+        hypot(at.x - p.x, at.y - p.y) < 64)
+    }
+  }
+  kickStamp(c, q.x, y - (wind ? 3 : 0), s.t, ready, 1, wind ? cream : gold)
 }
 function wingCatch(q, t) {
   return !q.finished && q.sent == null && t >= q.start - 0.15 && t < q.start + q.duration
@@ -281,7 +296,7 @@ function hawkField(c, g, s) {
       if (q.rebound && live) {
         for (let j = 0; j <= count; j += 2) {
           const v = wingPoint(q.rebound, j / count)
-          pen(c, v.x, v.y, orange, 2)
+          pen(c, v.x, v.y, steel, 2)
         }
       }
       const u = unit((t - q.start) / q.duration)
@@ -289,7 +304,11 @@ function hawkField(c, g, s) {
         const step = u + i / count
         if (step > 1) break
         const v = wingPoint(q, step)
-        pen(c, v.x, v.y, i % 4 === 0 ? color : gold, i % 4 === 0 ? 3 : 2)
+        // Dim the return arc while the first dive is active, then
+        // promote it as the bird turns. A counter removes both paths.
+        if (q.extra && q.type === 'dive' && !s.targets[0].finished) {
+          if (i % 2 === 0) pen(c, v.x, v.y, steel, 2)
+        } else pen(c, v.x, v.y, i % 4 === 0 ? color : gold, i % 4 === 0 ? 3 : 2)
       }
       if (q.type === 'claw') {
         r(c, q.to - 20, 238, 40, 5, dark)
@@ -387,8 +406,10 @@ function kilnField(c, g, s) {
     }
     if (hot && s.move !== 'tide') lava(c, q.to - q.r, q.r * 2, s.move === 'wheel' ? 198 : 144, t)
     if (t >= s.launch || (s.move === 'wheel' && s.locked)) {
+      // Draw the rolling mould in front of the King's feet below.
+      if (s.move === 'wheel' && !land) continue
       const cool = t >= s.cool
-      ingot(c, q.x, q.y, cool, t, s.move === 'wheel' && !land)
+      ingot(c, q.x, q.y, cool, t, false)
       if (cool && t < s.end && q.sent == null) catchPlate(c, g, q, q.y, 21)
       // Steam vents before the mould unlocks. The ingot stays orange
       // and keeps the full lava boundary until the actual cooling tick.
@@ -458,7 +479,6 @@ function wave(c, s, q) {
       const at = x + q.dir * (8 + i * 11 + R(sin(12 * s.t) * 4))
       for (const d of sides) bar(c, at, y + 5 * d, at + q.dir * 5, y, 3, i % 2 ? red : cream)
     }
-    if (!q.extra || s.hazards[0].spent) for (let i = 0; i < 512; i += 17) pen(c, i, 207, orange, 2)
     return
   }
   for (let i = 0; i <= 7; i++) {
@@ -487,12 +507,30 @@ export function loopField(c, g) {
   if (!s || s.finished) return
   if (s.kind === 'kestrel') hawkField(c, g, s)
   else kilnField(c, g, s)
-  for (const q of s.hazards)
-    if (!q.spent) {
-      if (s.kind === 'kestrel') barbs(c, s, q)
-      else wave(c, s, q)
-    }
+  if (s.kind === 'kestrel') for (const q of s.hazards) {
+    if (!q.spent) barbs(c, s, q)
+  }
 }
+
+// The King's chassis used to cover the rolling wheel and the entire
+// first part of the wave. Keep both in front, but behind the crew.
+function kilnStrike(c, s) {
+  if (s.move === 'wheel' && s.locked && s.t < s.land)
+    for (const q of s.targets) ingot(c, q.x, q.y, false, s.t, true)
+  for (const q of s.hazards) {
+    if (q.spent) continue
+    if (!q.extra || s.hazards[0].spent) {
+      const front = q.from + q.dir * (19 + q.v * (s.t - q.due))
+      const crest = front + q.dir * q.v * s.speed * 0.65
+      for (let x = 8; x < 512; x += 17) {
+        if ((x - front) * q.dir > 0 && abs(x - crest) > 26) pen(c, x, 207, orange, 2)
+      }
+      risingRail(c, crest, 207)
+    }
+    wave(c, s, q)
+  }
+}
+
 export function drawLoopBoss(c, g, e) {
   const s = g.loopBoss
   if (!s || s.finished || e.hp <= 0) return
@@ -500,5 +538,8 @@ export function drawLoopBoss(c, g, e) {
     kestrel(c, s, e)
     if (s.locked) for (const q of s.targets)
       if (q.type === 'dive' && wingCatch(q, s.t)) catchPlate(c, g, q, q.y + 12, q.r + 3)
-  } else king(c, s, e)
+  } else {
+    king(c, s, e)
+    kilnStrike(c, s)
+  }
 }

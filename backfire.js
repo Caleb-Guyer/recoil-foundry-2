@@ -1,4 +1,5 @@
 import { choose } from './read.js'
+import { kickStamp } from './combat-ui.js'
 import { rect, ring, disk, line, cream, gold, red, mint, dark } from './ink.js'
 const { min, max, abs, round, sin, cos, PI, hypot } = Math
 // Green is guaranteed once in each pair. When both pilots stay wide,
@@ -423,13 +424,20 @@ export function drawBackfire(c, e) {
     r = e.r + 8
   ring(c, x, y, r, dark, 4)
   ring(c, x, y, r, h.open ? mint : h.sealed ? red : gold, h.open ? 4 : 2)
-  // Keep the two signal lamps and the actual green window beside the
-  // engine. All movement instructions now live in the shared header.
+  // Replace one lamp with the return boot. Draw it back before the
+  // 17-frame counter, without turning a sealed or cooling beat mint.
   const w = 48
   const yy = y > 135 ? y - r - 11 : y + r + 11
+  const left = h.lead - h.age
+  const raised = !h.sealed && !h.split && left <= 28 && left > 17 &&
+    !(e.kickHeat > (left - 17) / 60)
   rect(c, x - w / 2 - 4, yy - 4, w + 8, 9, dark)
   for (const d of [-1, 1]) {
     const lamp = x + d * (w / 2 + 5)
+    if (d === -1 && (raised || h.open)) {
+      kickStamp(c, lamp - 4, yy - (raised ? 3 : 0), h.tick / 60, h.open, 1, cream)
+      continue
+    }
     disk(c, lamp, yy, 6, dark)
     disk(c, lamp, yy, 4, h.open ? mint : h.sealed ? red : gold)
     if (h.open) disk(c, lamp, yy, 2, cream)

@@ -13,10 +13,11 @@ import { playfield } from '../view.js'
 
 export const order = [...midbosses, 'boss', 'ghost', ...loopBosses, ...Object.keys(guardianNames)]
 
-export function setup(job, seats, signature = false, seed = 612694) {
+export function setup(job, seats, signature = false, seed = 612694, late = false) {
   const g = start(seed, ['rivet', 'scatter'].slice(0, seats), fresh(), false, true,
     { difficulty: 0, totalLegs: 24 })
   if (job in guardianNames) {
+    if (late) g.level = 13
     g.sidingPass = job
     complete(g)
     choose(g, 0, true)
@@ -102,7 +103,7 @@ function sheets(dir) {
   }
 }
 
-if (resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   for (const seed of [612694, 314159, 731252])
     for (const job of order) for (const n of [1, 2]) console.log(baseline(job, n, seed).join(','))
   if (process.argv[2]) sheets(process.argv[2])

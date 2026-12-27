@@ -28,7 +28,7 @@ function stopSignal(pixels) {
 }
 
 // The spread of the pale talons gives a wind-up before the boot goes mint.
-function opened(pixels, boot) {
+export function opened(pixels, boot) {
   const mid = boot.x + (boot.y + 8) * 512
   for (let d = 11; d <= 16; d++)
     if (pixels[mid - d] === cream && pixels[mid + d] === cream) return true

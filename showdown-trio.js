@@ -1034,7 +1034,26 @@ function radius(c, b, charged, r = b.r) {
     if (y > 35 && y < 243) rect(c, x - 1, y - 1, 3, 3, charged ? gold : orange)
   }
 }
-function canister(c, b, at, fuse, ready = false) {
+// A pilot can land squarely over a bomb, hiding its whole face. Swing
+// the live boot out on a short arm. Keep the corners on the real charge.
+function bombBoot(c, x, y, at, ready, players) {
+  const covered = (u, v) => players.some((p) => p.hp && abs(p.x - u) < 26 && abs(p.y - v) < 19)
+  if (ready && covered(x, y)) {
+    for (const d of [side(x), -side(x)]) {
+      const u = x + d * 27, v = y - 18
+      if (u < 11 || u > 500 || covered(u, v)) continue
+      line(c, x - 2, y - 2, u - 2, v - 2, dark, 5)
+      line(c, x, y, u, v, ready)
+      disk(c, u, v, 10, dark)
+      disk(c, u, v, 8, ready)
+      disk(c, u, v, 7, shadow)
+      kickStamp(c, u, v, at, ready)
+      return
+    }
+  }
+  kickStamp(c, x, y, at, ready)
+}
+function canister(c, b, at, fuse, ready, players) {
   const x = round(b.px),
     y = round(b.py)
   if (b.back) {
@@ -1077,7 +1096,7 @@ function canister(c, b, at, fuse, ready = false) {
   disk(c, x, y, 9, b.back ? mint : fuse - at < 0.42 ? red : gold)
   disk(c, x, y, 7, b.back ? '#14738c' : shadow)
   if (!b.back) {
-    kickStamp(c, x, y, at, ready)
+    bombBoot(c, x, y, at, ready, players)
     if (ready) kickCorners(c, x, y, 14 + round(1.5 * sin(at * 8)), ready)
     return
   }
@@ -1196,28 +1215,35 @@ function sawMarks(c, t, at, e) {
   }
   if (rim?.shattered) return
   const from = at < t.wind ? t.origin : e.x
-  // A ripple runs up the tread before a straight low pass, including
+  // A ripple runs up the tread before a low pass or shallow hop, including
   // before launch for a partner standing by the rack. It's tied to the
   // same speed as the axle so there's no guessed distance or player lock.
-  const crest = t.rail === 216 && !t.hop && !t.tandem
-    ? t.origin + t.dir * 452 * (at - t.wind + 0.89) / t.run
-    : null
+  const crest = t.rail === 216 ? treadLift(t, at) : null
+  const overhead = t.rail === 155 && !t.hop && !t.tandem
   for (let i = 0; i < 38; i++) {
     const x = 6 + ((i * 14 + round(at * 42) * t.dir + 14 * 64) % 532)
     if ((x - from) * t.dir < 17) continue
     const track = wheelY(t, x)
-    if (crest != null && abs(x - crest) < 35) {
-      // Fold the same track arrows upward. The center lifts first,
-      // then the tips tuck back into the lane as the wheel follows.
-      const y = track - 3 - round(10 * (1 - abs(x - crest) / 35))
-      for (let d = -5; d <= 5; d++) rect(c, x + d, y + abs(d) - 2, 3, 7, dark)
-      for (let d = -5; d <= 5; d++) rect(c, x + d + 1, y + abs(d), 1, 3, mint)
+    if (crest != null && abs(x - crest) < 35) continue
+    if (overhead && i % 2) {
+      // The high pass clears a grounded pilot. Use half of the existing
+      // track marks to trace the bottom teeth and leave the deck empty.
+      const y = track + 33
+      rect(c, x - 2, y - 3, 11, 5, dark)
+      rect(c, x, y - 2, 7, 2, red)
+      rect(c, x + 2, y, 3, 1, cream)
       continue
     }
     rect(c, x - 1, track - 4, 8, 11, dark)
     for (let d = -4; d <= 4; d++)
       rect(c, x + 2 + t.dir * (2 - abs(d)), track + d, 3, 1, at >= t.wind ? cream : orange)
   }
+}
+
+function treadLift(t, at) {
+  if (t.tandem || t.crash) return null
+  if (t.rail === 155 ? t.hop : t.rail !== 216 || t.hop > 25) return null
+  return t.origin + t.dir * 452 * (at - t.wind + 0.89) / t.run
 }
 
 // A little mint projection springs off the first tread once. Its visor
@@ -1258,6 +1284,23 @@ export function springboard(c, g) {
   if (t.rim?.shattered || (!t.crash && at >= t.wind + t.run)) return
   const e = g.foes.find(q => q.uid === t.uid)
   if (!e || e.hp <= 0) return
+  // Fold the tread up in front of the wheel. The first and last
+  // ripples also cover the corners outside the ends of the rail.
+  const crest = treadLift(t, at)
+  if (crest != null && crest >= 24 && crest <= 488) {
+    for (let i = -2; i <= 2; i++) {
+      const X = round(crest) + 14 * i
+      if (X < 6 || X > 505) continue
+      // On a high pass only the side ledges are in the saw's way.
+      // Leave the safe lane below it and the top platform alone.
+      if (t.rail === 155 && !g.tiles.some(tile => abs(tile.y - t.rail) < 32 &&
+          X >= tile.x && X <= tile.x + tile.w)) continue
+      const lift = t.rail === 155 ? 19 : 13 + round(8 * unit((55 - min(X, 512 - X)) / 30))
+      const Y = round(wheelY(t, X)) - lift + abs(i) * 4
+      for (let d = -5; d <= 5; d++) rect(c, X + d, Y + abs(d) - 2, 3, 7, dark)
+      for (let d = -5; d <= 5; d++) rect(c, X + d + 1, Y + abs(d), 1, 3, mint)
+    }
+  }
   const jam = t.crash ? (at - t.crash.at) / 0.3 : 0
   const lead = unit(at / t.wind)
   const spread = t.crash ? 1 - unit(jam) : ease(unit((lead - 0.25) * 3))
@@ -1448,7 +1491,7 @@ export function trioDraw(c, g, s, e) {
     const first = !a.kickHeld && nearBomb(t, a)
     const second = b && !b.kickHeld && nearBomb(t, b)
     for (const bomb of t.bombs)
-      if (!bomb.spent) canister(c, bomb, at, t.fuse, kickTint(g.players, bomb === first, bomb === second))
+      if (!bomb.spent) canister(c, bomb, at, t.fuse, kickTint(g.players, bomb === first, bomb === second), g.players)
     for (const m of t.mines)
       if (!m.gone) {
         const x = m.x + m.dir * 35 * ease(unit((m.start - at) / 0.21))

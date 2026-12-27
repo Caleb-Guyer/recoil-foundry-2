@@ -15,6 +15,17 @@ export function fieldOffset(g) {
 }
 export const seat = (p) => (p.id ? '#ff9c3c' : '#53e3fc')
 
+// A raised sleeper travels just ahead of a low strike. It reaches
+// each stretch of deck in turn, even with pilots at opposite ends.
+export function risingRail(c, crest, y) {
+  for (const i of [-1, 0, 1]) {
+    const x = R(crest) + 17 * i, top = i ? y : y - 9
+    if (x < 7 || x > 505) continue
+    for (const d of [-1, 1]) line(c, x - 2, top - 2, x + 5 * d - 2, top + 3, dark, 5)
+    for (const d of [-1, 1]) line(c, x - 1, top - 1, x + 5 * d - 1, top + 4, i ? gold : cream, 3)
+  }
+}
+
 // The same concentric inlay marks the coin and the shootable thread knot.
 export function bullseye(c, x, y, armed) {
   disk(c, x, y, 8, dark)

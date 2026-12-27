@@ -1,5 +1,5 @@
 import { rect as r, line as l, disk, ring, mint, cream, gold, red, dark, clamp, R } from './ink.js'
-import { kickCorners, kickStamp } from './combat-ui.js'
+import { kickCorners, kickStamp, risingRail } from './combat-ui.js'
 import { mineArt, tideArt, novaArt, chordArt, plungeArt, diveY } from './reprisals.js'
 const { abs, min, max, sin, cos, PI, round } = Math
 const steel = '#7768a1',
@@ -10,10 +10,10 @@ const steel = '#7768a1',
   pink = '#ff75a4',
   purple = '#a765ef'
 const waves = (x, t) => R(1.5 * sin(x * 0.09 + t * 3) + sin(x * 0.16 - t * 7))
-function ray(c, q, angle, long = 475, col = gold) {
+function ray(c, q, angle, long = 475, col = gold, stride = 12, offset = 0) {
   const dx = cos(angle),
     dy = sin(angle)
-  for (let i = 8; i < long; i += 12) {
+  for (let i = 8 + offset; i < long; i += stride) {
     const x = q.x + i * dx,
       y = q.y + i * dy
     if (x < 2 || x > 510 || y < 34 || y > 241) break
@@ -131,12 +131,16 @@ export function quarry(c, g, s, e) {
       r(c, x - 5, 172, 11, 3, dark)
       r(c, x - 4, 173, 9, 1, b.locked && !frozen ? cream : tone)
     }
-    if (crest != null)
+    if (crest != null) {
+      // The two identity markers can sit directly on the white tip
+      // when pilots meet at the wall. Lift the whole ripple above them.
+      const lift = g.players.length > 1 ? 12 : 0
       for (const j of [-1, 0, 1]) {
         const x = crest + j * 22
-        if (x > lo + 10 && x < hi - 10 && x > 35 && x < 477)
-          heave(c, x, j ? 216 : 205, j ? gold : cream)
+        if (x > lo + 10 && x < hi - 10 && x > 24 && x < 488)
+          heave(c, x, (j ? 216 : 205) - lift, j ? gold : cream)
       }
+    }
     const layers = s.piers[b.side]
     if (layers && (!b.locked || b.baited)) {
       const edge = d > 0 ? 482 : 29,
@@ -208,13 +212,16 @@ export function quarry(c, g, s, e) {
 
 // A fixed kick plate slides out of a closed valve. Turn the links on in
 // sequence to show what the catch releases, then reel the loose chain in.
-function valve(c, v, e, t, ready, near) {
+function valve(c, v, e, t, ready, near, swings) {
   const x = R(v.x), y = R(v.y)
   const drained = v.drain != null
   const pull = drained ? clamp((t - v.drain) / 0.42, 0, 1) : 0
   if (pull === 1) return
   const openAt = v.rise + 1.13
-  const primed = !drained && t >= openAt - 1 && t < v.time - 0.85
+  // Later bells swing away on release. Expose the brass boot as pressure
+  // builds so riders can plan a launch before the first swing.
+  const reveal = swings ? v.rise * 0.4 : openAt - 1
+  const primed = !drained && t >= reveal && t < v.time - 0.85
   const beat = ((t - openAt + 10) * 1.6) % 1
   const strike = clamp(min((beat - 0.12) * 8, (0.51 - beat) * 5), 0, 1)
   const flash = 1 - clamp((beat - 0.24) * 1.45, 0, 1)
@@ -243,6 +250,14 @@ function valve(c, v, e, t, ready, near) {
     if (abs(j) < 17) r(c, x - w + 3, y + j, 2 * w - 5, 1, j < -12 ? cream : amber)
   }
   r(c, x - 20, y - 13, 41, 27, dark)
+  // Run the glint across the existing brass lip toward the launch side.
+  // The kick corners and boot keep their own timing and pilot colors.
+  if (swings && primed && !v.open) {
+    const u = 1 - clamp((openAt - t) / 0.92, 0, 1)
+    const travel = R((2 * u - 1) * 13) * v.side
+    r(c, x - 16, y - 16, 33, 3, gold)
+    r(c, x + travel - 3, y - 16, 7, 3, cream)
+  }
   if (primed || v.open) {
     // A rider can cross right in front of the boot as it opens. Cock
     // the heel on approach, before the rider's helmet masks the latch.
@@ -253,7 +268,7 @@ function valve(c, v, e, t, ready, near) {
     if (ready && strike > 0.82) for (const side of [-1, 1])
       l(c, x + 17, y + 3 + side * 3, x + 21, y + 3 + side * 7, cream, 2)
   }
-  const spread = v.open ? 1 : primed ? clamp((t - openAt + 1) / 0.18, 0, 1) : 0
+  const spread = v.open ? 1 : primed ? clamp((t - reveal) / 0.18, 0, 1) : 0
   for (const side of [-1, 1]) {
     const edge = x + side * (1 + R(17 * spread))
     const w = max(1, 20 - abs(edge - x))
@@ -346,7 +361,7 @@ export function ocean(c, g, s, e, ready, near) {
       glint(c, q.x, q.y, 7, red)
     }
   tideArt(c, s, v)
-  valve(c, v, e, t, ready, near)
+  valve(c, v, e, t, ready, near, s.index > 0)
   for (const p of g.players)
     if (p.hp && v.air[p.id] > 0.02) {
       const x = clamp(p.x, 14, 498),
@@ -463,22 +478,30 @@ export function colony(c, g, s, e) {
       for (const d of [-1, 1]) r(c, k.x + 4 * d - 1, k.y - 5, 3, 6, cream)
     }
     if (u < q.lead + q.span) {
+      // Only a straight low pass has a jump cue. The crest travels with
+      // the front of the dive, leaving the upper and banked paths alone.
+      const lift = !q.high && !q.bank
+      const crest = q.from + 412 * q.side * (u - q.lead + 0.87) / q.span
       for (let j = 0; j <= 34; j++) {
         const v = j / 34,
           x = q.from + 412 * q.side * v
         const y = diveY(q, v)
         if (v * q.span + q.lead < u) continue
-        if (j % 4 === 1) dart(c, x, y, q.side, red)
-        else {
-          r(c, x - 2, y - 2, 5, 5, dark)
-          r(c, x - 1, y - 1, 3, 3, gold)
+        if (!lift || abs(x - crest) >= 30) {
+          if (j % 4 === 1) dart(c, x, y, q.side, red)
+          else {
+            r(c, x - 2, y - 2, 5, 5, dark)
+            r(c, x - 1, y - 1, 3, 3, gold)
+          }
         }
         for (const d of [-1, 1]) {
           const edge = y + d * (q.high ? 48 : 45)
+          if (edge > 245) continue
           r(c, x - 3, edge - 1, 7, 3, dark)
           r(c, x - 2, edge, 5, 1, red)
         }
       }
+      if (lift) risingRail(c, crest, 198)
     }
   }
   if (h.aim && !h.shot)
@@ -486,7 +509,7 @@ export function colony(c, g, s, e) {
       ray(c, q, q.theta)
       const spread = s.hot || !s.early ? 3 : s.index ? 2 : 1
       for (let i = 1; i <= spread; i++)
-        for (const d of [-1, 1]) ray(c, q, q.theta + 0.37 * d * i, 205, red)
+        for (const d of [-1, 1]) ray(c, q, q.theta + 0.37 * d * i, 205, red, 18, R(t * 36) % 18)
       glint(c, q.x, q.y, 7, red)
     }
   const ally = h.ally
@@ -555,7 +578,20 @@ function traceStar(c, p, q, m, t, col) {
     const gap = (x - k.x) * d
     return !k.out && !k.caught && abs(y - k.y) < 30 && gap > 0 && gap < 102
   })
-  if (close || x - 45 * d < 0 || x - 45 * d > 511)
+  // Fold the approach arrows up underneath a high star or down
+  // from the ledge. Don't point across empty air on the wrong level.
+  const dy = y - p.y
+  if (abs(dy) > 34) {
+    const down = Math.sign(dy)
+    for (let j = 0; j < (close ? 1 : 2); j++) {
+      const h = y - down * (26 + j * 10 - R(t * 30) % 10)
+      for (const w of [5, 3])
+        for (const side of [-1, 1]) {
+          const a = (w - 1) / 2
+          l(c, x - a, h - a, x + side * 5 - a, h - down * 5 - a, w === 5 ? dark : j ? col : cream, w)
+        }
+    }
+  } else if (close || x - 45 * d < 0 || x - 45 * d > 511)
     dart(c, x - d * (24 + R(2 * sin(t * 10))), y, d, col)
   else
     for (let j = 0; j < 2; j++)

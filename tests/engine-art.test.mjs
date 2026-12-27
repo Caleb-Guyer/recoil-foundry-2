@@ -3,7 +3,10 @@ import assert from 'node:assert/strict'
 import { drawEngineAct, engineAct } from '../ironsides.js'
 import { drawGhost, ghostStep } from '../ghost.js'
 import { drawFinalBar } from '../finale.js'
-import { red, gold } from '../ink.js'
+import { drawBackfire } from '../backfire.js'
+import { drawHeart } from '../heart.js'
+import { drawNightAct } from '../nightfall.js'
+import { cream, dark, mint, red, gold } from '../ink.js'
 
 // Record world markings only. The dragon blits its sprite on a separate canvas.
 class Sprite {
@@ -104,5 +107,76 @@ test('Ember trails below the marks appear only when a downward shot will fire', 
     ghostStep(g, e, {}, 1 / 60, { sound() {}, shot(g, x, y, angle) { angles.push(angle) } })
     assert.equal(c.at(240, 55, gold), angles.includes(-Math.PI / 2))
     assert.equal(c.at(240, 183, gold), angles.includes(Math.PI / 2))
+  }
+})
+
+test('Backfire draws the boot back, then snaps it mint only when a kick can connect', () => {
+  function cuff(age, flags, kickHeat = 0) {
+    const c = marks()
+    const backfire = { kind: 'rail', marks: [], tick: 0, lead: 60, age, ...flags }
+    drawBackfire(c, { x: 240, y: 140, r: 32, kickHeat, backfire })
+    return c.spans.find((s) => s.w === 7 && s.h === 2)
+  }
+  const raised = cuff(34), open = cuff(43, { open: true })
+  assert.equal(raised.color, cream)
+  assert.equal(open.color, mint)
+  assert.ok(raised.y < open.y)
+  assert.equal(cuff(31), undefined)
+  assert.equal(cuff(34, { sealed: true }), undefined)
+  assert.equal(cuff(34, { split: true }), undefined)
+  assert.equal(cuff(34, {}, 1), undefined)
+  assert.equal(cuff(60), undefined)
+})
+
+test('Split hearts light only the occupied firing bands and show no text on the coil gauges', () => {
+  const heart = {
+    assisted: true, frame: 0, age: 80, lead: 64, first: 0, turn: 0, targets: [], ready: [true, true],
+    hp: [20, 17], max: [20, 20], flash: [0, 0], vent: -1,
+  }
+  const pair = [{ hp: 7, x: 122, y: 90 }, { hp: 7, x: 355, y: 226 }]
+  for (const kind of ['boss', 'ghost']) {
+    const x = kind === 'boss' ? 0 : 39, y = kind === 'boss' ? 36 : 0
+    for (const players of [[pair[0]], [pair[1]], pair, [{ hp: 7, x: 256, y: 178 }]]) {
+      const c = marks(), prompts = []
+      drawHeart(c, { players }, { kind, x: 256, y: 140, heart }, prompts)
+      assert.equal(c.at(256 - x, 140 - y, red), players.includes(pair[0]))
+      assert.equal(c.at(256 + x, 140 + y, red), players.includes(pair[1]))
+      assert.deepEqual(prompts.map((p) => p.coil), [1, 0])
+      for (const p of prompts) {
+        assert.equal(p.word, undefined)
+        p.draw(p.x, p.y)
+        assert.ok(c.at(p.x + 26, p.y, dark))
+      }
+    }
+  }
+})
+
+test('Shared exits draw inward arrows only inside each doorway, and stop on impact', () => {
+  const gaps = [{ x: 188, half: 62 }, { x: 324, half: 62 }]
+  function read(t, hit = false) {
+    const c = marks()
+    drawEngineAct(c, {}, { phase: 3, n: 0, t, close: 0, until: 1.95 - t, duo: true, shared: true, gaps, hit })
+    assert.ok(!c.spans.some((s) => s.w === 54 && s.h === 24))
+    return c.spans.filter((s) => s.color === mint && s.w === 3 && s.h === 3)
+  }
+  const early = read(0.02), late = read(0.25)
+  for (const arrows of [early, late]) {
+    assert.ok(arrows.length)
+    assert.ok(arrows.every((s) => gaps.some(({ x, half }) => Math.abs(s.x + 1 - x) < half)))
+  }
+  assert.ok(Math.min(...late.map((s) => s.x)) > Math.min(...early.map((s) => s.x)))
+  assert.deepEqual(read(1.96, true), [])
+})
+
+test('The echo, moon and final eclipse show the entire strike radius before contact', () => {
+  for (const [kind, r] of [['echo', 27], ['moon', 54], ['dawn', 68]]) {
+    for (const age of [1, 36, 60]) {
+      const c = marks(), m = { x: 210, y: 120, r, at: 61, face: 1 }
+      drawNightAct(c, {}, { phase: 2, t: age / 60, age, lead: 61, kind, marks: [m] })
+      for (const d of [-1, 1]) {
+        assert.ok(c.at(m.x + d * r, m.y, red))
+        assert.ok(c.at(m.x, m.y + d * r, red))
+      }
+    }
   }
 })

@@ -12,17 +12,23 @@ function position(g) {
   })
 }
 
-function spring(a) {
-  for (let i = 512 * 44; i < 512 * 230; i++) {
-    if (a[i] === mint && a[i + 54] === mint && a[i + 26] === mint &&
-        a[i + 10] === mint && a[i - 1] === dark && a[i + 55] === dark) return i % 512 + 27
+function clearance(a) {
+  const red = 0xff3753ff
+  let teeth = 0
+  for (let y = 165; y < 207; y++) for (let x = 4; x < 508; x++) {
+    const i = x + y * 512
+    if (a[i] === cream && a[i - 1] === cream && a[i + 1] === cream &&
+        a[i - 3 - 512] === red && a[i + 3 - 512] === red && a[i + 512] === dark &&
+        ++teeth >= 3) return y
   }
 }
-// An upward ripple reaches the pilot before the saw. Without one, judge
-// the distance by eye from the moving spring, as in the three-boss probe.
+// Follow the rising tread through shallow hops. A pilot falling into
+// a corner may still be on the way down as it reaches the wall.
 function lift(a, p) {
-  for (let y = p.y - 38; y <= p.y - 22; y++) {
-    for (let x = p.x - 12; x <= p.x + 12; x++) {
+  const center = Math.max(25, Math.min(487, p.x))
+  for (let y = 133; y <= 225; y++) {
+    if (y < 170 && (p.y < 116 || p.y > 194)) continue
+    for (let x = center - 13; x <= center + 13; x++) {
       const i = y * 512 + x
       if (a[i] === mint && a[i + 512] === mint && a[i - 4 + 4 * 512] === mint &&
           a[i + 4 + 4 * 512] === mint && a[i - 1 - 512] === dark && a[i + 1 - 512] === dark)
@@ -56,7 +62,9 @@ function coin(a) {
 
 export function scenario(job, seats) {
   const sent = new Set()
-  let approach = -Infinity, jumped = false
+  const lastY = [], still = []
+  const lastBoot = []
+  let approach = -Infinity, jumped = -Infinity, kicked = -Infinity
   if (job === 'kraken') return {
     limit: 335,
     prepare: position,
@@ -72,19 +80,21 @@ export function scenario(job, seats) {
         approach = t
         steps.push({ id: 0, name: 'approach', input: { move: Math.sign(dx), fire: false }, frames: 12 })
       }
-      if (!wheel.ready && !jumped && pilots[0].y > 237 && spentJet(a, pilots[0])) {
-        jumped = true
-        steps.push({ id: 0, name: 'spent jet', input: { jump: true } },
+      // A high bell can swing back above a grounded rider after the
+      // jet has launched or after a harpoon has knocked them down.
+      const high = wheel.y < 135 && Math.abs(dx) < 116
+      if (!wheel.ready && t - jumped > 42 && pilots[0].y > 237 && (high || spentJet(a, pilots[0]))) {
+        jumped = t
+        steps.push({ id: 0, name: high ? 'high valve' : 'spent jet', input: { jump: true } },
           { id: 0, name: 'hold', input: { hold: true }, frames: 22 })
       }
-      if (wheel.ready || wheel.lifted) {
+      if ((wheel.ready || wheel.lifted) && t - kicked >= 42) {
         const { id } = nearest(pilots, wheel)
-        sent.add(id)
+        kicked = t
         steps.push({ id, name: 'drain', input: { kick: true } })
       }
       return steps
     },
-    get done() { return sent.size > 0 },
     outcome(g) {
       const v = g.show?.tide
       if (v?.drain != null) return 'hit'
@@ -94,18 +104,30 @@ export function scenario(job, seats) {
     limit: 250,
     prepare: position,
     base: () => ({ fire: job === 'marshal' }),
-    see(a, pilots) {
+    see(a, pilots, t) {
       const list = []
       if (job === 'baron') {
+        // One pilot can intercept a crossing bomb, then catch the one
+        // left behind. Require the mint boot to actually go dark and
+        // light again. A flicker under a gun isn't a second signal.
         for (const boot of boots(a)) if (boot.ready) {
           const { id } = nearest(pilots, boot)
-          if (!sent.has(id)) list.push({ id, name: 'return', input: { kick: true } })
+          if (lastBoot[id] == null || t - lastBoot[id] > 15)
+            list.push({ id, name: 'return', input: { kick: true } })
+          lastBoot[id] = t
         }
       } else if (job === 'twins') {
-        const x = spring(a)
+        const lowEdge = clearance(a)
         for (const p of pilots) {
           if (sent.has(p.id)) continue
-          if (!lift(a, p) && (x == null || Math.abs(p.x - x) > 260)) continue
+          // A falling pilot can pause briefly at the apex of a jump.
+          still[p.id] = lastY[p.id] === p.y ? still[p.id] + 1 : 0
+          lastY[p.id] = p.y
+          if (lowEdge && still[p.id] >= 3 && (p.y > lowEdge + 20 || p.y < lowEdge - 80)) {
+            list.push({ id: p.id, name: p.y < lowEdge ? 'stay above' : 'hold low', input: { hold: false } })
+            continue
+          }
+          if (!lift(a, p)) continue
           list.push({ id: p.id, name: 'spring', input: { jump: true } },
             { id: p.id, name: 'hold', input: { hold: true }, frames: 15 })
         }
@@ -115,7 +137,7 @@ export function scenario(job, seats) {
       for (const e of list) sent.add(e.id)
       return list
     },
-    get done() { return sent.size === seats },
+    get done() { return job !== 'baron' && sent.size === seats },
     outcome(g) {
       const t = g.show?.trio
       if (!t) return

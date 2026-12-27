@@ -477,21 +477,28 @@ function drawDoors(c, g, s) {
       box(c, u - 2, top, 5, deck - top, dark)
       box(c, u - 1, top, 2, deck - top, fill)
       for (let i = 0; i < 5; i++) box(c, u - 1, top + (i * 42 + ((t * 80) % 42)), 2, 6, cream)
-      for (let i = 0; i < 3; i++) {
+      // The old chevrons travelled away from the doorway, sometimes
+      // right across a partner's opening. Sweep into this gap and settle
+      // before the shutter lands, even on the narrow central partition.
+      for (let i = 0; i < 3 && !s.hit; i++) {
         const v = 112 + i * 45,
-          z = u + d * (9 + ((t * 37) % 10))
+          z = u - d * (10 + ((t * 37) % 12))
         for (const f of [-1, 1]) {
           line(c, z - 2, v - 2, z + 7 * d - 2, v + 7 * f - 2, dark, 5)
           line(c, z - 1, v - 1, z + 7 * d - 1, v + 7 * f - 1, fill, 3)
         }
       }
     }
-    box(c, gap.x - 27, 51, 54, 24, dark)
-    box(c, gap.x - 25, 53, 50, 20, fill)
-    label(c, paired ? 'P' + (id + 1) : 'GO', gap.x, 56, dark, 2)
+    if (paired) {
+      box(c, gap.x - 27, 51, 54, 24, dark)
+      box(c, gap.x - 25, 53, 50, 20, fill)
+      label(c, 'P' + (id + 1), gap.x, 56, dark, 2)
+    }
     box(c, x + 2, 240, 2 * gap.half - 4, 4, fill)
     const ticks = round(9 * unit(s.until / (s.n === 0 ? 1.95 : 1.04)))
-    for (let i = 0; i < 9; i++) box(c, gap.x - 26 + i * 6, 78, 5, 4, i < ticks ? fill : coal)
+    const rail = paired ? 78 : 46
+    box(c, gap.x - 28, rail - 2, 56, 8, dark)
+    for (let i = 0; i < 9; i++) box(c, gap.x - 26 + i * 6, rail, 5, 4, i < ticks ? fill : coal)
     left = gap.x + gap.half
   }
   shutter(c, left, 512 - left, y)

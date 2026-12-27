@@ -1,11 +1,89 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { guardianField } from '../guardian-art.js'
+import { drawGuardian, guardianField } from '../guardian-art.js'
 import { canRing, playSpecial, windSpecial } from '../guardian-specials.js'
-import { mint, gold, cream } from '../ink.js'
+import { mint, gold, cream, red } from '../ink.js'
+import { seat } from '../combat-ui.js'
+import { touches } from '../guardians.js'
 
 const lit = '#fffdea'
 const slot = (pilot, x) => ({ pilot, x, top: 30, bottom: 244, slope: 0, half: 40 })
+
+function drawn(render) {
+  const marks = []
+  render({
+    save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}, scale() {}, translate() {},
+    fillRect(x, y, w, h) { marks.push({ x, y, w, h, color: this.fillStyle }) },
+  })
+  return (x, y) => marks.findLast(m =>
+    m.x <= x && x < m.x + m.w && m.y <= y && y < m.y + m.h)?.color
+}
+
+const field = guardian => drawn(c => guardianField(c, { guardian }, 0))
+
+test('The bell slam and seam dash warn through the full radius of their final contact', () => {
+  for (const [dx, dy] of [[0, 1], [-1, 0], [1, 0]]) {
+    const end = { x: 256, y: 215 }
+    const z = { type: 'rail', r: 23, x: end.x - dx * 140, y: end.y - dy * 140, X: end.x, Y: end.y }
+    const at = field({ zones: [z], wind: 0.5 })
+    const point = d => ({ x: end.x + d * dx, y: end.y + d * dy })
+    const pixel = d => at(point(d).x, point(d).y)
+    assert.equal(touches(end, point(19), z), true)
+    assert.equal(pixel(19), '#ff524339')
+    assert.equal(pixel(23), gold)
+    assert.equal(pixel(27), undefined)
+  }
+})
+
+test('Only isolated low snips lift their stitches just before the cut', () => {
+  const z = { type: 'wire', x: 0, y: 234, X: 512, Y: 234 }
+  const h = { zones: [z], delay: 1.5, wind: 0.5 }
+  const lifted = () => {
+    const at = field(h)
+    return Array.from({ length: 12 }, (_, i) => at(25, z.y - 7 - i)).includes(mint)
+  }
+  assert.ok(!lifted())
+  h.wind = 0.8
+  assert.ok(lifted())
+  h.zones.push({ ...z, Y: 120 })
+  assert.ok(!lifted())
+  h.zones.pop()
+  h.live = true
+  assert.ok(!lifted())
+  h.live = false
+  z.y = z.Y = 155
+  assert.ok(!lifted())
+})
+
+test('A falling Midas die leaves its path visible only below it', () => {
+  const z = { type: 'rain', x: 124, y: 128, r: 12 }
+  const h = { live: true, zones: [z] }
+  for (const x of [112, 136]) {
+    assert.equal(field(h)(x, 82), undefined)
+    assert.equal(field(h)(x, 210), red)
+  }
+  z.y = 241
+  assert.equal(field(h)(112, 210), undefined)
+})
+
+test('Each catch shutter lights for its eligible pilot only', () => {
+  const e = { uid: 7, hp: 1, mode: 'wind', guardian: 'mint', x: 0, y: 0 }
+  const players = [0, 1].map(id => ({ id, target: e.uid, hp: 3, springs: 1, dashCD: 0 }))
+  const g = { guardian: { wind: 0.6, counter: true }, players }
+  const lamps = () => {
+    const at = drawn(c => drawGuardian(c, g, e, 0))
+    return [at(-17, 16), at(17, 16)]
+  }
+  const [p, q] = players
+  assert.deepEqual(lamps(), [seat(p), seat(q)])
+  p.kickHeld = true
+  assert.deepEqual(lamps(), ['#833a34', seat(q)])
+  q.springs = 0
+  assert.deepEqual(lamps(), ['#833a34', '#833a34'])
+  p.kickHeld = false
+  players.pop()
+  assert.deepEqual(lamps(), [mint, mint])
+})
 
 test('The bell winds up at the launch wall and only snaps mint inside the live return window', () => {
   for (const dir of [1, -1]) {

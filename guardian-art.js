@@ -2,12 +2,13 @@ import { slideProgress } from './guardian-habits.js'
 import { canRing, windingRing, threadEdge } from './guardian-specials.js'
 import { direction, opening as assignedOpening } from './guardian-steps.js'
 import { insertCut } from './scanline.js'
-import { bullseye, kickStamp } from './combat-ui.js'
+import { bullseye, kickStamp, seat } from './combat-ui.js'
 // Secret siding machinery. Each figure articulates around its own hit centre.
 import { rect as r, line as l, disk, ring, R, clamp, dark, gold, cream, red, mint } from './ink.js'
 
 const { sin, cos, PI, min, max, ceil } = Math
 const sides = [-1, 1]
+const railCap = Array.from({ length: 13 }, (_, i) => [sin(i * PI / 12), cos(i * PI / 12)])
 const steel = '#4b5180',
   slate = '#282443',
   ice = '#b4edf6',
@@ -566,14 +567,21 @@ export function drawGuardian(c, g, e, t) {
   const winding = e.mode === 'wind' && !h.phrase && !h.braced && !e.kickHeat && h.wind > 0.28
   if (e.hp > 0 && (winding || h.counter)) {
     // Retract the two brass shutters to expose the catch below the face.
-    const ready = g.players?.some((p) =>
-      p.hp && p.target === e.uid && p.springs && p.dashCD < 0.075 && !p.kickHeld)
+    const eligible = p => h.counter && p?.hp && p.target === e.uid &&
+      p.springs && p.dashCD < 0.075 && !p.kickHeld
+    const duo = g.players?.length === 2
+    let ready = false
     const open = clamp(min(h.wind - 0.28, 1 - h.wind) / 0.21, 0, 1)
     for (const side of sides) {
       const x = side * R(h.counter ? 11 + 7 * open : 4 + 14 * open)
+      // Reuse the two shutters for the two seats. A teammate across the
+      // car or out of springs shouldn't see their own side light up.
+      const p = g.players?.[duo && side > 0 ? 1 : 0]
+      const lit = eligible(p)
+      ready ||= lit
       r(c, x - 3, 8, 7, 16, dark)
       r(c, x - 2, 10, 5, 12, brass)
-      r(c, x - 2 - side, 11, 4, 10, h.counter ? mint : rust)
+      r(c, x - 2 - side, 11, 4, 10, lit ? (duo ? seat(p) : mint) : rust)
       r(c, x - 2 - side, 12, 4, 2, white)
     }
     if (h.counter) kickStamp(c, 0, 16, t, ready)
@@ -625,6 +633,19 @@ function thread(c, z, h, t) {
     }
   }
   if (rail) {
+    // The hub can hit one radius beyond the center of its last stop.
+    // Carry the edges around that cap, even when the slam ends above
+    // the deck and a pilot's feet are below the rectangular track.
+    const end = []
+    for (const [rise, across] of railCap) {
+      const forward = half * rise
+      end.push(z.X + w * across + u * forward, z.Y + d * across + v * forward)
+    }
+    if (!h.live) plate(c, '#ff524339', ...end)
+    for (let j = 2; j < end.length; j += 2)
+      l(c, end[j - 2] - 1, end[j - 1] - 1, end[j] - 1, end[j + 1] - 1, dark, 4)
+    for (let j = 2; j < end.length; j += 2)
+      l(c, end[j - 2], end[j - 1], end[j], end[j + 1], h.live ? cream : hot, 2)
     for (let j = offset + ((t * 63) % 41); j < length; j += 41) {
       const x = z.x + j * u,
         y = z.y + j * v
@@ -640,9 +661,19 @@ function thread(c, z, h, t) {
   l(c, z.x - 1, z.y - 1, z.X - 1, z.Y - 1, dark, 4)
   l(c, z.x, z.y, z.X, z.Y, live ? red : rose, 2)
   if (live) l(c, z.x, z.y, z.X, z.Y, white)
+  // On an isolated low snip the stitches lift just before the shuttles
+  // meet. Do not suggest jumping through an upper or crossing thread.
+  const low = !live && !v && z.y >= 210 && h.zones.length === 1
+  const lift = low ? clamp(1 - (1 - h.wind) * (h.delay || 1.65) / 0.58, 0, 1) : 0
   for (let j = 6; j < length - 5; j += 19) {
     const x = z.x + u * j,
       y = z.y + v * j
+    if (lift && (j - 6) % 57 === 19) {
+      const tip = y - 8 - R(9 * lift)
+      for (const side of sides) l(c, x - 1, tip - 1, x + 5 * side - 1, tip + 4, dark, 4)
+      for (const side of sides) l(c, x, tip, x + 5 * side, tip + 5, mint, 2)
+      continue
+    }
     l(c, x - 3 * v, y + 3 * u, x + 3 * v, y - 3 * u, dark, 2)
     l(c, x - 2 * v, y + 2 * u, x + 2 * v, y - 2 * u, cream)
   }
@@ -751,22 +782,24 @@ function mine(c, z, h) {
   }
 }
 function rain(c, z, h, t) {
-  if (!h.live) {
-    r(c, z.x - z.r, 31, z.r * 2, 213, '#fd3a463a')
-    for (const d of sides) {
-      const x = z.x + d * z.r
-      for (let y = 33; y < 241; y += 16) {
-        r(c, x - 1, y, 3, 10, dark)
-        r(c, x, y + 1, 1, 8, h.wind > 0.68 ? flame : gold)
-      }
+  if (!h.live) r(c, z.x - z.r, 31, z.r * 2, 213, '#fd3a463a')
+  // The king can cover a descending die. Keep the two edges visible
+  // below it, and erase every section the die has already cleared.
+  for (const d of sides) {
+    const x = z.x + d * z.r
+    for (let y = 33; y < 241; y += 16) {
+      if (h.live && y <= z.y + z.r) continue
+      r(c, x - 1, y, 3, 10, dark)
+      r(c, x, y + 1, 1, 8, h.live ? red : h.wind > 0.68 ? flame : gold)
+    }
+    if (!h.live)
       for (let y = 54 + ((t * 47) % 48); y < 242; y += 48) {
         l(c, z.x - 1, y - 1, z.x + d * 5 - 1, y - 6, dark, 4)
         l(c, z.x, y, z.x + d * 5, y - 5, cream, 2)
       }
-    }
-  } else {
-    for (const d of [-4, 0, 4]) r(c, z.x + d - 1, z.y - 24, 3, 21, d ? red : lemon)
   }
+  if (h.live)
+    for (const d of [-4, 0, 4]) r(c, z.x + d - 1, z.y - 24, 3, 21, d ? red : lemon)
   stampDie(c, z.x, h.live ? z.y : 38, z.r)
 }
 // During the answer to a boss move, leave the openings completely clear.

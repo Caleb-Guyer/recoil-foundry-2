@@ -17,22 +17,23 @@ function star(pixels, color) {
     if (pixels[i - 13] === dark && pixels[i + 13] === dark &&
         pixels[i + 5 * W - 4] === color && pixels[i + 5 * W + 4] === color &&
         pixels[i + 12 * W - 7] === color && pixels[i + 12 * W + 7] === color &&
-        pixels[i + 12 * W] === dark) return i % W
+        pixels[i + 12 * W] === dark) return { x: i % W, y: Math.floor(i / W) + 3 }
   }
 }
 
 function seam(pixels) {
-  // Look for the gold diamond lit up inside a matching ring on either wall.
-  for (const x of [12, 499]) for (let i = W * 40 + x; i < W * 235; i += W) {
-    if (pixels[i] === gold && pixels[i - 4] === gold &&
-        pixels[i - 10] === gold && pixels[i + 10] === gold &&
-        pixels[i - W * 10] === gold && pixels[i + W * 10] === gold) return x
+  // The seam is already mint when the new turn finds us at the wall.
+  for (const x of [12, 499]) for (let i = W * 40 + x; i < W * 249; i += W) {
+    const col = pixels[i]
+    if ((col === gold || col === mint) && pixels[i - 4] === col &&
+        pixels[i - 10] === col && pixels[i + 10] === col &&
+        pixels[i - W * 10] === col && pixels[i + W * 10] === col) return x
   }
 }
 
 function lift(pixels, x) {
-  for (let y = 208; y <= 224; y++) {
-    for (let i = y * W + x - 15; i <= y * W + x + 15; i++) {
+  for (let y = 195; y <= 224; y++) {
+    for (let i = y * W + Math.max(7, x - 15); i <= y * W + Math.min(504, x + 15); i++) {
       if (pixels[i] === cream && pixels[i + 5 * W - 5] === cream &&
           pixels[i + 5 * W + 5] === cream && pixels[i + 5 * W] === dark &&
           pixels[i - 2 * W] === dark) return true
@@ -50,6 +51,7 @@ function closing(pixels, x, wall) {
 
 export function scenario(job, seats) {
   const responded = new Set()
+  const stars = new Map()
   let wall
   return {
     limit: job === 'digger' ? 300 : 260,
@@ -62,8 +64,8 @@ export function scenario(job, seats) {
         p.x = g.seed & 1 ? W - x : x
       }
     },
-    get done() { return responded.size === seats },
-    see(pixels, pilots) {
+    get done() { return job !== 'oracle' && responded.size === seats },
+    see(pixels, pilots, t) {
       const orders = []
       if (job === 'queen') {
         if (!openHive(pixels)) return []
@@ -72,19 +74,36 @@ export function scenario(job, seats) {
           orders.push({ id, name: 'open hive', input: { fire: true }, frames: 200 })
         }
       } else if (job === 'oracle') {
-        for (const { id, x } of pilots) {
-          if (responded.has(id)) continue
+        for (const { id, x, y } of pilots) {
           const target = star(pixels, id ? gold : mint)
-          if (target == null) continue
-          responded.add(id)
-          orders.push({ id, name: 'cross star', input: { move: Math.sign(target - x) },
-            frames: Math.ceil(Math.abs(target - x) / 3) + 15 })
+          if (!target) continue
+          const aim = Math.sign(target.x - x)
+          const key = [target.x, target.y, aim].join(':')
+          // A pilot can sail past a low star without touching it. Keep
+          // steering from the latest sighting until it becomes a visor.
+          const last = stars.get(id)
+          if (last?.key === key && t < last.until) continue
+          const travel = Math.ceil(Math.abs(target.x - x) / 3)
+          stars.set(id, { key, until: t + Math.max(12, travel - 5) })
+          const high = target.y < y - 32
+          orders.push({ id, name: 'cross star', input: { move: aim, drop: target.y > y + 32 }, frames: travel + 19 })
+          if (high && last?.key !== key) {
+            const offset = Math.max(0, travel - 20)
+            orders.push({ id, name: 'high star', input: { jump: true }, offset },
+              { id, name: 'hold', input: { hold: true }, frames: 34, offset })
+          }
         }
       } else if (wall == null) {
         wall = seam(pixels)
         if (wall == null) return []
-        for (const { id, x } of pilots)
-          orders.push({ id, name: 'lure', input: { move: Math.sign(wall - x) }, frames: 42 })
+        for (const { id, x } of pilots) {
+          // Stop short of the jaws. A prior pass can leave the pilot
+          // already standing on the lit side or across the entire deck.
+          const distance = Math.abs(wall - x)
+          const frames = distance < 170 ? Math.ceil((distance - 55) / 3) :
+            distance > 300 ? Math.ceil((distance - 104) / 3) : 42
+          if (frames > 0) orders.push({ id, name: 'lure', input: { move: Math.sign(wall - x) }, frames })
+        }
       } else {
         for (const { id, x } of pilots) {
           if (responded.has(id)) continue

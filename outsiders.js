@@ -14,6 +14,7 @@ import {
 } from './ink.js'
 import { intel, decide, signal } from './instinct.js'
 import { columns, lateStop, opening, partner } from './boss-pressure.js'
+import { bullseye, kickStamp, risingRail } from './combat-ui.js'
 
 export const outside = {
   kraken: ['Bell Diver', 'Kick the valve to stop the flood.', 1840, 38, 393, 132],
@@ -1083,16 +1084,16 @@ function arm(c, t, id, spread) {
     if (i % 2 === 0) disk(c, x - 2, y + r - 1, 2, chrome)
   }
 }
-export function drawValve(c, t) {
+export function drawValve(c, t, color = mint) {
   for (let i = 0; i < 5; i++) {
     const a = t * 3 + (i * circle) / 5
-    line(c, -1, 1, 19 * cos(a), 1 + 19 * sin(a), mint, 3)
+    line(c, -1, 1, 19 * cos(a), 1 + 19 * sin(a), color, 3)
   }
   disk(c, 0, 2, 6, dark)
-  disk(c, 0, 2, 4, mint)
-  ring(c, -1, 1, 20, mint, 3)
+  disk(c, 0, 2, 4, color)
+  ring(c, -1, 1, 20, color, 3)
 }
-function bell(c, e, t, who) {
+function bell(c, e, t, who, players) {
   sea(c, e, t)
   const x = e.x,
     y = e.y,
@@ -1190,7 +1191,12 @@ function bell(c, e, t, who) {
     plate(c, foam, -14, -6, -9, -13, -3, -14, -5, -10, -11, -5)
     block(c, 10, 12, 3, 2, chrome)
     if (e.mode === 'valve') {
-      drawValve(c, t)
+      // The wheel and boot change together, just like the later flood latch.
+      const ready = e.mark > 0 && !(e.kickHeat > 0) && players.some(p =>
+        p.hp && p.target === e.uid && p.springs && !p.kickHeld && p.dashCD <= 0.075)
+      drawValve(c, t, ready ? mint : gold)
+      disk(c, 0, 2, 15, dark)
+      kickStamp(c, 0, 2, t, ready, 2)
     } else if (e.mode === 'vent') {
       for (let i = 0; i < 7; i++) {
         const u = (t * 2 + i / 7) % 1
@@ -1211,9 +1217,14 @@ export function pod(c, h, t) {
   plate(c, glow, x - 10, y - 6, x, y - 12, x + 10, y - 6, x + 10, y + 6, x, y + 12, x - 10, y + 6)
   plate(c, copper, x - 8, y - 5, x, y - 9, x + 8, y - 5, x + 8, y + 5, x, y + 9, x - 8, y + 5)
   oval(c, x, y + 1, 6, 7, dark)
-  const lift = sin(t * 11)
-  block(c, x - 4, y - 3 + lift, 3, 4, glow)
-  block(c, x + 2, y - 3 + lift, 3, 4, glow)
+  if (h.silk) {
+    // The line's anchor can be shot even after the strand goes live.
+    bullseye(c, x, y, true)
+  } else {
+    const lift = sin(t * 11)
+    block(c, x - 4, y - 3 + lift, 3, 4, glow)
+    block(c, x + 2, y - 3 + lift, 3, 4, glow)
+  }
   block(c, x - 10, y - 20, 21, 4, dark)
   block(c, x - 9, y - 19, max(1, 19 * (1 - h.t / h.life)), 2, glow)
   if (h.sting != null) {
@@ -1574,16 +1585,20 @@ function quartz(c, x, y, lean, w, col) {
 }
 function boreWarnings(c, e, t) {
   if (e.hp <= 0) return
-  if (e.mode === 'rev') {
+  if (e.mode === 'rev' || e.mode === 'charge') {
     const y = 168
-    for (let x = 4; x <= 510; x += 14) block(c, x, y, 8, 2, alertCol(t))
-    for (let k = 0; k < 3; k++) {
-      const x = clamp(e.x + e.face * (112 + 16 * k + ((t * 70) % 16)), 20, 492)
-      for (const d of [-1, 1]) {
-        line(c, x, 200, x - e.face * 8, 200 + d * 9, dark, 5)
-        line(c, x + 1, 201, x + 1 - e.face * 8, 201 + d * 9, alertCol(t), 3)
-      }
-    }
+    const charging = e.mode === 'charge'
+    const dir = e.face, from = charging ? e.from : e.x
+    const span = charging ? e.span : e.phase ? 0.92 : 1.18
+    const to = dir < 0 ? 59 : 453
+    const elapsed = charging ? span - e.cd : -e.cd
+    // The nose is 70 pixels ahead of the axle. Lift the old arrows at
+    // the next section of rail instead of pinning them to the cab.
+    const nose = e.x + dir * 70
+    for (let x = 4; x <= 504; x += 14)
+      if ((x - nose) * dir > 0) block(c, x, y, 8, 2, alertCol(t))
+    const crest = mix(from, to, (elapsed + 0.84) / span) + dir * 70
+    risingRail(c, crest, 202)
   } else if (e.mode === 'tunnel') {
     lane(c, e.dest, 39, 38, t)
   }
@@ -1869,6 +1884,6 @@ export function drawOutside(c, g, e, t) {
   if (e.hp <= 0) c.globalAlpha = clamp(g.finish, 0, 0.6)
   if (e.hp > 0 && e.field && !g.show && !['idle', 'show'].includes(e.mode))
     fieldArt(c, e.field, t)
-  art[e.kind](c, e, t, who)
+  art[e.kind](c, e, t, who, g.players)
   c.restore()
 }

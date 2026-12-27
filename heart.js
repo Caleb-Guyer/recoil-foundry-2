@@ -1,11 +1,11 @@
 import { aimReturn, stepReturn, drawReturn } from './returnfire.js'
+import { bullseye } from './combat-ui.js'
 import { choose } from './read.js'
 import {
   rect,
   line,
   ring,
   disk,
-  label,
   dark,
   gold,
   mint,
@@ -399,6 +399,28 @@ export function drawCoil(c, x, y, color, center) {
   disk(c, x, y, 6, center)
 }
 
+// When the firing band is empty, the dashed seam opens toward it.
+// Once a pilot enters, light the seam and open the matching sight.
+function openSeam(c, night, d, edge, frame, on) {
+  const travel = 4 + floor(frame / 3) % 11
+  for (let i = 0; i < (night ? 3 : 6); i++) {
+    const u = night ? 70 + 70 * i : 46 + 84 * i
+    if (on) {
+      if (night) rect(c, edge - 1, u - 5, 4, 10, cream)
+      else rect(c, u - 5, edge - 1, 10, 4, cream)
+      continue
+    }
+    const x = night ? edge + d * travel : u
+    const y = night ? u : edge + d * travel
+    for (const side of [-1, 1]) {
+      const a = x + (night ? -5 * d : 5 * side)
+      const b = y + (night ? 5 * side : -5 * d)
+      line(c, x - 2, y - 2, a - 2, b - 2, dark, 4)
+      line(c, x - 1, y - 1, a - 1, b - 1, mint, 2)
+    }
+  }
+}
+
 export function drawHeart(c, g, e, prompts) {
   const h = e.heart
   const night = axis(e)
@@ -450,29 +472,34 @@ export function drawHeart(c, g, e, prompts) {
         }
       }
     }
-    const word = vent
-      ? 'VENT ' + labels[night][j]
-      : h.hp[j]
-        ? (h.ready[j] ? '' : next ? 'NEXT ' : 'LOCK ') + labels[night][j]
-        : 'BROKEN'
-    const draw = (u, v) => {
-      const w = 74
-      rect(c, u - w / 2 - 2, v - 3, w + 4, 19, dark)
-      label(c, word, u, v, h.ready[j] && h.hp[j] && on ? cream : color)
-      rect(c, u - w / 2, v + 10, w, 4, '#493650')
-      rect(c, u - w / 2, v + 10, (w * h.hp[j]) / h.max[j], 4, h.flash[j] ? cream : color)
-      if (h.overdrive && !h.unlatched[j]) rect(c, u - 1, v + 9, 2, 6, dark)
+    const open = h.hp[j] && h.ready[j] && !vent
+    if (open) openSeam(c, night, d, edge, h.frame, on)
+    if (h.hp[j]) {
+      const draw = (u, v) => {
+        const width = 54
+        rect(c, u - width / 2 - 2, v, width + 4, 8, dark)
+        rect(c, u - width / 2, v + 2, width, 4, '#493650')
+        rect(c, u - width / 2, v + 2, (width * h.hp[j]) / h.max[j], 4, h.flash[j] ? cream : color)
+        if (h.overdrive && !h.unlatched[j]) rect(c, u - 1, v + 1, 2, 6, dark)
+      }
+      if (prompts) prompts.unshift({ x: labelX, y: labelY, coil: j, draw })
+      else draw(labelX, labelY)
     }
-    if (prompts) prompts.unshift({ word, x: labelX, y: labelY - 1, coil: j, draw })
-    else draw(labelX, labelY - 1)
     const x = e.x + (night ? d * 39 : 0),
       y = e.y + (night ? 0 : d * 36)
-    const active = on && h.hp[j] && h.ready[j] && !vent
-    drawCoil(c, x, y, color, h.flash[j] || active ? cream : h.hp[j] ? gold : steel)
-    if (!h.ready[j]) {
-      rect(c, x - 5, y - 6, 11, 13, dark)
-      rect(c, x - 1, y - 4, 3, 9, color)
-    }
-    if (!h.hp[j]) line(c, x - 7, y + 6, x + 7, y - 6, dark, 3)
+    drawCoil(c, x, y, h.flash[j] ? cream : color, dark)
+    if (open) bullseye(c, x, y, on)
+    else if (vent) {
+      for (let row = -4; row <= 4; row += 4)
+        rect(c, x - 5, y + row - 1, 11, 2, h.live ? cream : red)
+    } else if (h.hp[j]) {
+      // The shackle lifts on the next coil to open.
+      const lift = next ? round(4 * min(1, h.age / h.lead)) : 0
+      rect(c, x - 3, y - 5 - lift, 7, 6 + lift, color)
+      rect(c, x - 1, y - 3 - lift, 3, 4 + lift, dark)
+      if (lift) rect(c, x + 2, y - lift, 2, lift, dark)
+      rect(c, x - 5, y, 11, 6, color)
+      rect(c, x - 1, y + 1, 3, 3, dark)
+    } else line(c, x - 7, y + 6, x + 7, y - 6, steel, 2)
   }
 }

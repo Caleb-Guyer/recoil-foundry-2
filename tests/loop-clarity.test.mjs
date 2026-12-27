@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { conductorCue, drawConductor } from '../conductor.js'
+import { conductorCue, conductorField, drawConductor } from '../conductor.js'
 import { cream, gold, mint, red } from '../ink.js'
 import { kickReady, loopCue } from '../loop-boss.js'
-import { loopField } from '../loop-boss-art.js'
+import { drawLoopBoss, loopField } from '../loop-boss-art.js'
 import { checkTrace } from './frame-trace.mjs'
 import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -49,6 +49,56 @@ test('The falling talons spread before reach, close on landing and never promise
       if (y === 219) assert.equal(at(220 + side * 23 + 1, 243), mint)
     }
   }
+})
+
+test('A diving Kestrel shows every kick corner inside the playfield at either rail', () => {
+  for (const x of [29, 483]) {
+    const p = { hp: 7, springs: 1, dashCD: 0, x, y: 234 }
+    const q = { type: 'dive', x, y: 221, live: true, start: 1, duration: 1.06, r: 32 }
+    const loopBoss = { kind: 'kestrel', t: 1.9, age: 2, locked: true, targets: [q] }
+    const at = sprite(c => drawLoopBoss(c, { loopBoss, players: [p] }, { x, y: 221, hp: 1 }))
+    for (const dx of [-35, 35]) for (const dy of [-35, 35])
+      assert.equal(at((x < 256 ? 37 : 474) + dx + 1, 207 + dy + 1), mint)
+  }
+})
+
+test('Only the low express lifts its rail, timed to the front of the train in either direction', () => {
+  for (const dir of [-1, 1]) {
+    const x = dir > 0 ? -40 : 552
+    const train = { dir, x, y: 222, launch: 2, speed: 350 }
+    const s = { tempo: 0.93, ink: [], trains: [train], tickets: [] }
+    const rail = t => {
+      s.t = t
+      train.x = x + dir * train.speed * Math.max(0, t - train.launch)
+      return sprite(c => conductorField(c, { conductor: s, players: [] }))
+    }
+    for (const t of [1.78, 2.38]) {
+      const at = rail(t)
+      const crest = x + dir * (37 + Math.round(train.speed * (t - train.launch + s.tempo * 0.65)))
+      assert.equal(at(crest, 190), cream)
+      assert.equal(at(crest + 17, 199), gold)
+      train.y = 155
+      assert.notEqual(rail(t)(crest, 190), cream)
+      train.y = 222
+    }
+    train.done = true
+    assert.equal(rail(3)(256, 199), undefined)
+  }
+})
+
+test('The live shockwave stays in front of the king, with its lift one jump ahead', () => {
+  const q = { from: 0, dir: 1, due: 2, v: 341, x: 101, live: true }
+  const loopBoss = {
+    kind: 'kiln', move: 'pour', age: 5, speed: 0.96, phase: 1,
+    t: 2 + q.x / q.v, launch: 1, land: 1.4, cool: 1.9, targets: [], hazards: [q],
+  }
+  const draw = () => sprite(c => drawLoopBoss(c, { loopBoss }, { hp: 10, x: 101, y: 197 }))
+  const at = draw()
+  assert.equal(at(115, 221), cream)
+  const crest = Math.round(q.x + 19 + q.v * loopBoss.speed * 0.65)
+  assert.equal(at(crest, 198), cream)
+  q.spent = true
+  assert.equal(draw()(crest, 198), undefined)
 })
 
 test('A ready ticket keeps the train instruction up through both kick windows', () => {
