@@ -218,6 +218,24 @@ export function quarry(c, g, s, e) {
   mineArt(c, s)
 }
 
+// A hit on either rider freezes the whole arena. During a close
+// approach, check whether a round will catch the partner first.
+function partnerImpact(g, s, p) {
+  const q = g.players[1 - p.id]
+  if (!q?.hp || g.timeLock || q.inv >= 0.25 || q.dash >= 0.25) return false
+  for (const b of g.enemy) {
+    if (b.remove || (b.reply && s.lost?.[q.id])) continue
+    const dx = b.x - q.x, dy = b.y - q.y
+    const vx = b.vx - q.vx, vy = b.vy - q.vy
+    const speed2 = vx * vx + vy * vy
+    if (!speed2) continue
+    const t = -(dx * vx + dy * vy) / speed2
+    if (t <= 0 || t > 0.25 || q.inv >= t || q.dash >= t) continue
+    if ((dx + vx * t) ** 2 + (dy + vy * t) ** 2 < (b.r + 7) ** 2) return true
+  }
+  return false
+}
+
 // The heel can start to lift before the rider reaches the valve. Trace a
 // third of a second of coasting, including decks and the next jet. This
 // forecast never fires a kick. Only the live proximity test lights mint.
@@ -284,13 +302,20 @@ function crossing(g, s, p) {
       const dx = x - b.x - b.vx * dt, dy = y - b.y - b.vy * dt
       if (dx * dx + dy * dy < (b.r + 7) ** 2) return false
     }
-    if ((!braced && !rising && i < 15) || at <= release || p.dashCD > dt) continue
+    // The usual quarter-second approach loses four ticks if the partner
+    // is hit. This extra check can defer a windup, never start one.
+    const checkPause = i === 15 - 4 && v.open && s.team && !rising
+    if (at <= release || p.dashCD > dt || (i < 15 && !braced && !rising && !checkPause)) continue
     const stroke = sin((at - release) * s.scale * 3)
     const dx = x - (base.x + v.side * 58 * stroke), dy = y - (base.y - 21 * stroke)
     const distance = dx * dx + dy * dy
     // A jet under the swing can bring the rider into reach from below.
     // Follow the launch to contact instead of stopping at its first frame.
     const lift = rising || (spent && v.open && abs(spent.x - base.x) <= 58)
+    if (checkPause) {
+      if (!lift && distance > 72 * 72 && partnerImpact(g, s, p)) return false
+      continue
+    }
     if (i === 15 && !lift && distance > 72 * 72) return false
     const margin = lift ? 72 : p.fireHeld && p.ready <= dt ? 56 : 66
     if (distance < margin * margin) return true
@@ -325,14 +350,19 @@ function valve(c, g, s, e, ready, near) {
   // Judge the overhang at the anchor. The moving housing crosses the
   // edge repeatedly, but the shutters must never close mid-stroke.
   const swing = v.surge || v
-  const overhang = swings && g.tiles.some(tile => {
+  const edge = swings && g.tiles.find(tile => {
     const inset = min(swing.x - tile.x, tile.x + tile.w - swing.x)
-    return abs(tile.y - swing.y) < 12 && inset >= 0 && inset < 24
+    return abs(tile.y - swing.y) < 12 && abs(inset) < 24
   })
-  // With two riders converging on the end of a shelf, let the hooks
-  // pass before revealing the boot. Otherwise show the destination early.
-  const crowded = overhang && s.team && g.players.every(p => p.hp)
-  const reveal = swings ? v.rise * (crowded ? 0.8 : 0.4) : openAt - 1
+  const overhang = edge && swing.x >= edge.x && swing.x <= edge.x + edge.w
+  // Both halves of the housing can obscure the end of a shared ledge.
+  // Let the hooks pass there. In open water a cable through the middle
+  // of the boot needs the opposite timing so the rider can jump clear.
+  const crowded = edge && s.team && g.players.every(p => p.hp || (s.hits & (1 << p.id)))
+  const pinned = v.hooks?.length === 2 && v.hooks.some(k => abs(k.x - swing.x) < 12)
+  let reveal = swings ? v.rise * 0.4 : openAt - 1
+  if (crowded) reveal = v.rise * 0.8
+  else if (swings && pinned) reveal = v.rise * 0.25
   const primed = !drained && t >= reveal && t < v.time - 0.85
   const beat = ((t - openAt + 10) * 1.6) % 1
   const strike = clamp(min((beat - 0.12) * 8, (0.51 - beat) * 5), 0, 1)

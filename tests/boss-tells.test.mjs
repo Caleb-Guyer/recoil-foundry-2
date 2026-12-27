@@ -279,6 +279,71 @@ test('The heel stays raised through jet ignition, but a spent nozzle cannot star
   assert.equal(rim(), gold)
 })
 
+test('The whole housing counts when two riders approach the corner of a shelf', () => {
+  for (const side of [-1, 1]) {
+    const g = encounter('kraken', 2), s = g.show, v = s.tide
+    s.index = 2
+    g.tiles = [{ x: 220, y: 103, w: 72 }]
+    const edge = side === 1 ? 292 : 220
+    Object.assign(v, { x: edge + side * 23, y: 105 })
+    const rim = () => field(g)(v.x + 18, v.y)
+    s.age = v.rise * 0.65
+    assert.notEqual(rim(), gold)
+    v.x += side * 2
+    assert.equal(rim(), gold)
+    v.x -= side * 2
+    // A hook hit during the throw must not snap the shutters open.
+    g.players[1].hp = 0
+    s.hits = 2
+    assert.notEqual(rim(), gold)
+    s.age = v.rise
+    assert.equal(rim(), gold)
+  }
+})
+
+test('A pair of hooks straddling the boot and approach jet exposes the destination first', () => {
+  const g = encounter('kraken', 2), s = g.show, v = s.tide
+  s.index = 3
+  g.tiles = []
+  Object.assign(v, { x: 276, y: 105, hooks: [{ x: 276, y: 236 }, { x: 390, y: 236 }] })
+  const rim = () => field(g)(294, 105)
+  s.age = v.rise * 0.25 - 0.01
+  assert.notEqual(rim(), gold)
+  s.age += 0.22
+  assert.equal(rim(), gold)
+  v.hooks[0].x = 240
+  assert.notEqual(rim(), gold)
+  v.hooks = [{ x: 276, y: 236 }]
+  assert.notEqual(rim(), gold)
+})
+
+test('A harpoon about to hit the partner can defer a windup but never a live kick', () => {
+  for (const id of [0, 1]) {
+    const g = encounter('kraken', 2), s = g.show, v = s.tide
+    Object.assign(s, { index: 4, scale: 1, age: 3.733 })
+    Object.assign(v, { x: 238, y: 84, side: 1, open: true, water: 124,
+      surge: { x: 180, y: 105, at: 3.233 } })
+    g.tiles = [{ x: 115, y: 140, w: 86 }]
+    const p = g.players[id], q = g.players[1 - id]
+    Object.assign(p, { x: 137, y: 130, vx: 195, vy: 0, ground: true,
+      fireHeld: false, springs: 1, dashCD: 0 })
+    Object.assign(q, { x: 116, y: 186, vx: 136, vy: 18, inv: 0, dash: 0, springs: 0 })
+    const rim = () => field(g)(256, 84)
+    assert.equal(rim(), cream)
+    const bolt = { x: 182, y: 176, vx: -260, vy: 95, r: 5 }
+    g.enemy.push(bolt)
+    assert.equal(rim(), gold)
+    q.inv = 0.4
+    assert.equal(rim(), cream)
+    q.inv = 0
+    bolt.vx = 260
+    assert.equal(rim(), cream)
+    bolt.vx = -260
+    p.x = 190
+    assert.equal(rim(), mint)
+  }
+})
+
 test('The cable heats upward, then the valve repeats the jet stroke before release', () => {
   for (const seats of [1, 2]) {
     const g = encounter('kraken', seats), s = g.show, v = s.tide
