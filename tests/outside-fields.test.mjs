@@ -5,6 +5,7 @@ import { fresh, blank, home } from '../catalog.js'
 import { observeRun } from '../instinct.js'
 import { step } from '../sim.js'
 import { stepOutside, outsideDamage, drawOutside } from '../outsiders.js'
+import { cream, gold, red } from '../ink.js'
 
 const kinds = { tide: 'kraken', spray: 'kraken', stars: 'oracle', honey: 'queen', quartz: 'digger' }
 const ctx = {
@@ -63,6 +64,34 @@ function scene(kind, mode) {
   }
   assert.fail('Missing opener ' + kind)
 }
+test('Bell Diver shows both harpoon ranks and keeps the launch tips above the flood', () => {
+  const { g, e } = scene('tide')
+  const lanes = [214, 330]
+  const deck = (t) => {
+    const columns = lanes.map(() => [])
+    drawOutside({ ...ctx, fillRect(x, y, w, h) {
+      for (const [i, lane] of lanes.entries()) {
+        if (x > lane || x + w <= lane) continue
+        for (let row = Math.max(170, y); row < Math.min(244, y + h); row++)
+          columns[i][row] = this.fillStyle
+      }
+    } }, g, e, t)
+    return columns
+  }
+  Object.assign(e, { lanes, secondWave: [330], mode: 'bubbles', field: null })
+  const [early, late] = deck(0)
+  assert.equal(early[240], red)
+  assert.equal(late[240], gold)
+  assert.ok(early.includes(cream) && !late.includes(cream))
+  Object.assign(e, { mode: 'flood', highTide: true, span: 2, cd: 1,
+    field: { kind: 'hooks', age: 0.7, lead: 1.08, lanes } })
+  for (let frame = 0; frame < 20; frame++)
+    for (const lane of deck(frame / 60)) {
+      assert.equal(lane[240], red)
+      assert.ok(lane.slice(186, 237).includes(cream))
+    }
+})
+
 for (const kind of Object.keys(kinds))
   test(
     kind +

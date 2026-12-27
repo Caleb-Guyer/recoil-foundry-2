@@ -10,7 +10,7 @@ const steel = '#7768a1',
   pink = '#ff75a4',
   purple = '#a765ef'
 const waves = (x, t) => R(1.5 * sin(x * 0.09 + t * 3) + sin(x * 0.16 - t * 7))
-function ray(c, q, angle, long = 475, col = gold, stride = 12, offset = 0) {
+function ray(c, q, angle, long = 475, col = gold, stride = 12, offset = 0, gleam = -Infinity) {
   const dx = cos(angle),
     dy = sin(angle)
   for (let i = 8 + offset; i < long; i += stride) {
@@ -18,7 +18,7 @@ function ray(c, q, angle, long = 475, col = gold, stride = 12, offset = 0) {
       y = q.y + i * dy
     if (x < 2 || x > 510 || y < 34 || y > 241) break
     r(c, x - 2, y - 2, 5, 5, dark)
-    r(c, x - 1, y - 1, 3, 3, col)
+    r(c, x - 1, y - 1, 3, 3, abs(i - gleam) < stride ? cream : col)
   }
 }
 function dart(c, x, y, d, col) {
@@ -560,12 +560,20 @@ export function ocean(c, g, s, e, ready, near) {
         r(c, k.x + 13 * d - 2, k.y, 5, 7, cream)
       }
     }
-  if (v.spray && !v.fired && !v.drain)
+  if (v.spray && !v.fired && !v.drain) {
+    // Trace both spreads from the bell. Light the existing dots at the
+    // relative speeds of the bolts. Coincident paths share one trace.
+    const travel = (t - v.rise + 0.18) * s.scale
+    const paired = v.spray.length > 1
+    if (s.hot || s.index)
+      for (const q of v.spray)
+        for (const d of [-1, 1])
+          ray(c, q, q.theta + d * 0.36, 475, red, paired ? 16 : 12, 0, 228 * travel)
     for (const q of v.spray) {
-      ray(c, q, q.theta)
-      if (s.hot || s.index) for (const d of [-1, 1]) ray(c, q, q.theta + d * 0.36, 400, red)
+      ray(c, q, q.theta, 475, gold, 12, 0, 278 * travel)
       glint(c, q.x, q.y, 7, red)
     }
+  }
   tideArt(c, s, v)
   valve(c, g, s, e, ready, near)
 }

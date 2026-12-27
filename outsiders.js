@@ -1004,6 +1004,22 @@ function lane(c, x, y, w, t) {
   block(c, x - w, 238, 2 * w, 6, dark)
   block(c, x - w + 2, 240, 2 * w - 4, 2, alertCol(t))
 }
+// Bell Diver's two ranks can be in the same water. The red rank races
+// up first. The gold rank gathers at the nozzle until the first throw.
+function harpoonLane(c, x, t, waiting = false) {
+  const color = waiting ? gold : red
+  const stride = 18
+  const shift = floor(t * (waiting ? 27 : 54)) % stride
+  block(c, x - 16, 42, 32, 202, '#ff37422b')
+  for (let y = 231 - shift; y >= 42; y -= stride) {
+    if (waiting && y > 198) continue
+    for (const d of [-1, 1]) line(c, x - 2, y - 1, x + d * 5 - 2, y + 4, dark, 4)
+    for (const d of [-1, 1]) line(c, x - 1, y, x + d * 5 - 1, y + 5, color, 2)
+    if (!waiting) block(c, x - 1, y, 2, 2, cream)
+  }
+  block(c, x - 16, 238, 32, 6, dark)
+  block(c, x - 14, 240, 28, 2, color)
+}
 function harpoon(c, x, y, t) {
   const h = 244 - y
   if (h < 4) return
@@ -1026,26 +1042,34 @@ function harpoon(c, x, y, t) {
 function sea(c, e, t) {
   if (e.mode === 'bubbles') {
     for (const x of e.lanes) {
-      lane(c, x, 42, 16, t)
-      if (e.secondWave?.includes(x)) {
+      const waiting = e.secondWave?.includes(x)
+      harpoonLane(c, x, t, waiting)
+      if (waiting) {
         ring(c, x, 219, 10, gold, 2)
         ring(c, x, 219, 5, gold, 2)
       }
-      for (let i = 0; i < 5; i++) {
-        const u = (t * 1.6 + i / 5) % 1
-        ring(c, x + 12 * sin(i * 9 + t * 5), 241 - 48 * u, 2 + (i % 3), foam)
+      for (const d of [-1, 1]) {
+        const u = (t * 1.6 + d * 0.25 + 1) % 1
+        ring(c, x + d * 13, 237 - 48 * u, 2, foam)
       }
     }
   } else if (e.mode === 'harpoons') {
     for (const x of e.lanes) {
       if (e.secondWave?.includes(x) && e.span - e.cd < 0.34) {
-        lane(c, x, 42, 16, t)
+        harpoonLane(c, x, t, true)
         ring(c, x, 219, 5 + R(18 * (0.34 - e.span + e.cd)), gold, 2)
       } else harpoon(c, x, 244 - tendrilHeight(e, x), t)
     }
   } else if (e.mode === 'valve') {
     const y = e.highTide ? 158 : 186
-    for (let x = 0; x < 512; x += 16) block(c, x, y, 9, 2, alertCol(t))
+    // The overhead spray lands first, just seven pixels above high
+    // tide. Leave the future waterline cool until the spray clears.
+    const next = e.field?.kind === 'spray'
+    const color = next ? sky : e.cd > 0.36 ? gold : red
+    for (let x = 0; x < 512; x += 16) {
+      block(c, x, y - 1, 11, 4, dark)
+      block(c, x + 1, y, 9, 2, color)
+    }
     // Bubbles rise to the actual high-water mark before the surge.
     for (let i = 0; i < 16; i++) {
       const u = (t * 1.4 + i * 0.37) % 1
@@ -1094,7 +1118,6 @@ export function drawValve(c, t, color = mint) {
   ring(c, -1, 1, 20, color, 3)
 }
 function bell(c, e, t, who, players) {
-  sea(c, e, t)
   const x = e.x,
     y = e.y,
     flash = e.flash > 0.69
@@ -1833,7 +1856,7 @@ function fieldArt(c, f, t) {
   } else if (f.kind === 'hooks') {
     for (const x of f.lanes) {
       if (f.live) harpoon(c, x, f.tip, t)
-      else lane(c, x, 41, 16, t)
+      else harpoonLane(c, x, t)
     }
   } else if (f.kind === 'tide') {
     block(c, 0, f.y, 512, 245 - f.y, f.live ? '#0759cfba' : wash)
@@ -1882,8 +1905,12 @@ export function drawOutside(c, g, e, t) {
   const who = g.players.find((p) => p.hp > 0) || g.players[0]
   c.save()
   if (e.hp <= 0) c.globalAlpha = clamp(g.finish, 0, 0.6)
+  // The rising water must never tint its own submerged hook warnings.
+  // Keep the overhead spray behind the separate high-water mark.
+  if (e.kind === 'kraken' && e.mode === 'flood') sea(c, e, t)
   if (e.hp > 0 && e.field && !g.show && !['idle', 'show'].includes(e.mode))
     fieldArt(c, e.field, t)
+  if (e.kind === 'kraken' && e.mode !== 'flood') sea(c, e, t)
   art[e.kind](c, e, t, who, g.players)
   c.restore()
 }

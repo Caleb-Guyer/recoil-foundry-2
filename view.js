@@ -1100,7 +1100,11 @@ export function playfield(
   const close = a?.hp && b?.hp && abs(a.x - b.x) < 31 && abs(a.y - b.y) < 26
   const helmets = close ? [] : null
   for (const p of pilots) {
-    if (!p.hp || (!pair && p.inv && floor(t * 18) % 2)) c.globalAlpha = 0.48
+    if (!p.hp) c.globalAlpha = 0.48
+    else if (!pair && p.inv && floor(t * 18) % 2) {
+      // Retain a silhouette against the deep water during a hit blink.
+      c.globalAlpha = e?.kind === 'kraken' ? 0.8 : 0.48
+    }
     at(c, p.x, p.y, 1, () => drawHero(c, p, t, pair && p.hp > 0, shoulderRoom(g, p, sx), helmets, load))
     c.globalAlpha = 1
   }

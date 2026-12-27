@@ -429,8 +429,11 @@ export function pilotBadge(c, p, x, y, w = 17) {
 function airGauge(c, t, y) {
   const w = t.width - 4, x = t.left + 2
   r(c, x - 2, y - 1, w + 4, 4, ink)
-  r(c, x, y, w, 2, '#363953')
-  r(c, x, y, max(1, R(w * (1 - t.air))), 2, t.air > 0.62 ? red : t.air > 0.32 ? gold : '#c8faff')
+  // At low air the empty part carries the warning. A one-pixel
+  // remainder alone gets lost next to a heart or a partner's rescue.
+  const critical = t.air > 0.62
+  r(c, x, y, w, 2, critical ? red : '#363953')
+  r(c, x, y, max(1, R(w * (1 - t.air))), 2, critical ? cream : t.air > 0.32 ? gold : '#c8faff')
 }
 
 export function drawTags(c, g, tags) {

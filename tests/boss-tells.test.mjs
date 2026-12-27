@@ -472,6 +472,24 @@ test('Bell Diver keeps both air gauges clear of the deck and each other without 
   }
 })
 
+test('Critical air fills the existing track with danger as the last breath shrinks', () => {
+  for (const seats of [1, 2]) {
+    const g = encounter('kraken', seats), p = g.players.at(-1)
+    Object.assign(p, { x: 222, y: 234, hp: seats === 1 ? 5 : 1 })
+    g.show.tide.air[p.id] = 0.99
+    const tags = pilotTags(g, 0, 10, true)
+    const tag = tags.find(t => t.p === p)
+    const bars = []
+    drawTags({ fillRect(x, y, w, h) {
+      if (h === 2 && (this.fillStyle === red || this.fillStyle === cream))
+        bars.push([this.fillStyle, x, y, w])
+    } }, g, tags)
+    const [warn, last] = bars
+    assert.deepEqual(warn, [red, tag.left + 2, warn[2], tag.width - 4])
+    assert.deepEqual(last, [cream, warn[1], warn[2], 1])
+  }
+})
+
 test('The submerged jet rebuilds from the nozzle and disappears as the valve drains', () => {
   const g = encounter('kraken', 2), v = g.show.tide
   const jet = v.jets[0]
