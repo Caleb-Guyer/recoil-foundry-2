@@ -199,6 +199,13 @@ test('The moving latch leads both reversals, while only a real kick can light it
       p.inv = 0.5
       assert.equal(field(g)(v.x + 18, v.y), cream)
       g.enemy.pop()
+      v.net = [{ at: s.age - 0.88, x: p.x - 15 * d, y: 42 }]
+      assert.equal(field(g)(v.x + 18, v.y), cream)
+      p.inv = 0
+      assert.equal(field(g)(v.x + 18, v.y), gold)
+      v.net[0].hit = true
+      assert.equal(field(g)(v.x + 18, v.y), cream)
+      v.net = null
       p.springs = 0
       assert.equal(field(g)(v.x - 22, v.y - 8), cream)
       Object.assign(p, { x: v.x, y: v.y, springs: 1 })
@@ -220,7 +227,17 @@ test('The cable heats upward, then the valve repeats the jet stroke before relea
     assert.equal(rope(48, 163), red)
     assert.equal(rope(48, 93), gold)
     v.hooks = null
+    g.tiles = [] // free-hanging valve
+    v.spray = g.players.map(() => ({ x: 38, y: 160, theta: Math.PI }))
+    s.age = v.rise + 0.01
+    if (seats === 1) assert.equal(field(g)(252, 118), cream)
+    else assert.notEqual(field(g)(252, 118), cream)
     s.age = v.rise + 1.13 - 0.84
+    if (seats === 2) {
+      assert.notEqual(field(g)(252, 126), cream)
+      g.players[1].hp = 0 // the second fan is already aimed
+      s.age += 0.30
+    }
     assert.equal(field(g)(252, 126), cream)
     s.age += 0.36
     const lifted = field(g)
@@ -229,6 +246,47 @@ test('The cable heats upward, then the valve repeats the jet stroke before relea
     assert.equal(lifted(234, 105), gold)
     v.drain = s.age
     assert.notEqual(field(g)(262, 123), cream)
+  }
+})
+
+test('A shelf edge separates the two-pilot hook throw from the destination reveal', () => {
+  for (const x of [212, 268]) {
+    const g = encounter('kraken', 2), s = g.show, v = s.tide
+    s.index = 2
+    g.tiles = [{ x: 200, y: 103, w: 80 }]
+    Object.assign(v, { x, y: 105 })
+    s.age = v.rise * 0.65
+    assert.notEqual(field(g)(x - 18, 105), gold)
+    s.age = v.rise
+    assert.equal(field(g)(x - 18, 105), gold)
+    assert.equal(field(g)(x + 18, 105), gold)
+    g.players[0].hp = 0
+    v.spray = [{ x: 20, y: 40, theta: Math.PI }]
+    s.age += 0.01
+    assert.equal(field(g)(x, 126), cream)
+    assert.equal(field(g)(x - 18, 105), gold)
+  }
+})
+
+test('A falling rider keeps both shutters clear without flipping the heart and air strip', () => {
+  for (const id of [0, 1]) {
+    const g = encounter('kraken', 2), v = g.show.tide, p = g.players[id]
+    Object.assign(v, { x: 270, y: 105 })
+    Object.assign(p, { x: 270, hp: 1, vx: 0, vy: 120 })
+    g.players[1 - id].x = 50
+    v.air[id] = 0.6
+    let last
+    for (let y = 90; y <= 180; y += 2) {
+      p.y = y
+      g.clock += 1 / 60
+      const tag = pilotTags(g, 4, -3, true).find(t => t.p === p)
+      assert.ok(tag.low && tag.air)
+      assert.ok(tag.left + tag.width <= 254 || tag.left > 294 ||
+        tag.top + 15 <= 90 || tag.top > 114)
+      if (last) assert.ok(Math.hypot(tag.left - last.left, tag.top - last.top) < 6)
+      last = tag
+    }
+    assert.equal(last.left, 274 - (last.width >> 1))
   }
 })
 

@@ -113,7 +113,10 @@ export const shotPadding = (b) => R(b.r) + (b.piercing ? 10 : b.reply ? 5 : 3)
 // row, keeping the pointer over the pilot and clear of the other seat.
 function clearShots(t, tags, g, dx, dy, offsets) {
   const id = t.p.id
-  if (locator(t)) {
+  const v = g.show?.tide
+  const lock = v && v.drain == null && g.show.age < v.time - 0.85 &&
+    abs(v.x - t.p.x) < 72 && abs(v.y - t.p.y) < 88
+  if (locator(t) && !lock) {
     offsets[id] = null
     return
   }
@@ -129,12 +132,23 @@ function clearShots(t, tags, g, dx, dy, offsets) {
     left = min(left, x - pad - t.width)
     right = max(right, x + pad + 1)
   }
+  // Keep the boot and both shutter edges visible during a close pass.
+  const cx = lock && R(v.x) + dx, cy = lock && R(v.y) + dy
+  const obscures = (x, y) => lock && abs(cy - y - 7) <= 19 &&
+    x <= cx + 20 && x + t.width > cx - 20
+  if (obscures(home, row)) {
+    left = min(left, cx - 21 - t.width)
+    right = max(right, cx + 21)
+  }
   const last = offsets[id]
-  if (left === right && !last) return
+  const passing = lock && t.slim && abs(cy - row - 7) < 39 && abs(cx - t.x) <= 28 &&
+    (last?.edge || abs(t.p.vy) > abs(t.p.vx))
+  if (left === right && !last && !passing) return
   const fits = (x, y = t.top, side = 0) =>
     x >= 2 &&
     x + t.width <= 510 &&
     (side || (x <= t.x + 10 && x + t.width >= t.x - 10)) &&
+    !obscures(x, y) &&
     !tags.some(
       (o) =>
         o !== t &&
@@ -159,6 +173,19 @@ function clearShots(t, tags, g, dx, dy, offsets) {
   const drift =
     last?.width === t.width && elapsed >= 0 ? max(0, abs(last.rise) - R(elapsed * 300)) : 0
   const next = row + (t.below ? drift : -drift)
+  // Sweep around the shutter instead of jumping between opposite rows.
+  // Stay on the same edge while the pilot is passing behind the plate.
+  if (passing) {
+    const side = last?.edge || (t.x < cx ? -1 : 1)
+    const stop = side < 0 ? cx - 21 - t.width : cx + 21
+    const travel = R((39 - abs(cy - row - 7)) * 1.5)
+    const x = home + side * clamp(side * (stop - home), 0, travel)
+    if (x !== home && abs(x - home) <= 32 && fits(x, row, side)) {
+      t.left = x
+      offsets[id] = { offset: x - home, rise: 0, edge: side, time: g.clock, width: t.width }
+      return
+    }
+  }
   if (drift && next >= minY && next <= 239 && fits(home, next)) t.top = next
   else if (bias && fits(home + bias)) t.left = home + bias
   else if (left !== right) {
@@ -351,7 +378,7 @@ export function pilotTags(g, dx, dy, compact = false) {
   last[0] = last[1] = null
   for (const t of visible) {
     const id = t.p.id
-    if (g.enemy && (g.enemy.length || last.shots[id]))
+    if (g.enemy && (g.enemy.length || last.shots[id] || g.show?.tide))
       clearShots(t, tags, g, dx, dy, last.shots)
     if (t.outer) {
       last.stack = true

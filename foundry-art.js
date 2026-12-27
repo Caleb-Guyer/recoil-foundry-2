@@ -260,6 +260,14 @@ function crossing(g, s, p) {
       break
     }
     if (y > v.water + 6) vy = min(vy, 125)
+    // A net falling across the approach can knock the rider off course.
+    // It hits below its teeth until the leading edge passes the deck.
+    if (v.net && p.inv <= dt && p.dash <= dt) for (const k of v.net) {
+      const fall = at - k.at - 0.88
+      if (k.hit || fall <= 0 || abs(x - k.x) >= 27) continue
+      const teeth = 42 + fall * 420
+      if (teeth - 420 / 60 <= 240 && y < teeth) return false
+    }
     // Do not start a windup through an incoming harpoon. The live
     // shutters still light instantly if the rider dodges or parries it.
     if (p.inv <= dt && p.dash <= dt && !g.timeLock) for (const b of g.enemy) {
@@ -303,14 +311,21 @@ function valve(c, g, s, e, ready, near) {
   const pull = drained ? clamp((t - v.drain) / 0.42, 0, 1) : 0
   if (pull === 1) return
   const openAt = v.rise + 1.13
-  // Later bells swing away on release. Expose the brass boot as pressure
-  // builds so riders can plan a launch before the first swing.
-  const reveal = swings ? v.rise * 0.4 : openAt - 1
+  // Judge the overhang at the anchor. The moving housing crosses the
+  // edge repeatedly, but the shutters must never close mid-stroke.
+  const swing = v.surge || v
+  const overhang = swings && g.tiles.some(tile => {
+    const inset = min(swing.x - tile.x, tile.x + tile.w - swing.x)
+    return abs(tile.y - swing.y) < 12 && inset >= 0 && inset < 24
+  })
+  // With two riders converging on the end of a shelf, let the hooks
+  // pass before revealing the boot. Otherwise show the destination early.
+  const crowded = overhang && s.team && g.players.every(p => p.hp)
+  const reveal = swings ? v.rise * (crowded ? 0.8 : 0.4) : openAt - 1
   const primed = !drained && t >= reveal && t < v.time - 0.85
   const beat = ((t - openAt + 10) * 1.6) % 1
   const strike = clamp(min((beat - 0.12) * 8, (0.51 - beat) * 5), 0, 1)
   const flash = 1 - clamp((beat - 0.24) * 1.45, 0, 1)
-  const swing = v.surge || v
   const remaining = v.time - 0.85 - t
   const lead = 1 / 3
   const ahead = t + min(lead, remaining) - (v.surge?.at ?? openAt)
@@ -394,9 +409,18 @@ function valve(c, g, s, e, ready, near) {
     for (const dy of [-8, 8]) disk(c, x + side * 22, y + dy, 2, studs)
   }
   const cycle = PI / (3 * s.scale)
-  const age = t - openAt + 0.85
-  if (swings && primed && !ready && !cock && age >= 0 && remaining > 0.55 && age % cycle < 0.58)
-    springLip(c, x, y, age % cycle)
+  // Let both harpoon fans establish their aim before the jaw lifts.
+  // Spray is latched for this tide, even if a rider falls or revives.
+  const paired = v.spray?.length === 2
+  const start = paired ? openAt - 0.55 : overhang ? v.rise : openAt - 0.85
+  const age = t - start
+  // On the first moving bell a lone jet rider can crest before the
+  // upstroke. Compress the same tread, then release it on the normal beat.
+  const compress = !paired && s.index === 1 && t >= v.rise && age < 0
+  if (swings && primed && !ready && !cock && remaining > 0.55) {
+    if (compress) springLip(c, x, y, 0.32 * -age / (start - v.rise))
+    else if (age >= 0 && age % cycle < 0.58) springLip(c, x, y, age % cycle)
+  }
   if (!spread) {
     disk(c, x, y, 9, dark)
     gem(c, x, y, gold)
