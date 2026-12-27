@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { drawEngineAct, engineAct } from '../ironsides.js'
 import { drawGhost, ghostStep } from '../ghost.js'
+import { drawFinalBar } from '../finale.js'
 import { red, gold } from '../ink.js'
 
 // Record world markings only. The dragon blits its sprite on a separate canvas.
@@ -13,7 +14,7 @@ class Sprite {
 function marks() {
   const spans = []
   return {
-    canvas: new Sprite(), globalAlpha: 1,
+    spans, canvas: new Sprite(), globalAlpha: 1,
     save() {}, restore() {}, translate() {}, scale() {}, drawImage() {},
     fillRect(x, y, w, h) {
       assert.ok(Number.isFinite(x + y + w + h))
@@ -25,6 +26,28 @@ function marks() {
     },
   }
 }
+
+test('Both finales keep action prompts out of the footer and preserve the escape clock', () => {
+  for (const job of ['boss', 'ghost']) {
+    const e = { hp: 100, max: 100, read: { cue: 'SIDESTEP' } }
+    const g = { job, totalLegs: 24, difficulty: 0 }
+    const read = finale => {
+      const c = marks()
+      drawFinalBar(c, { ...g, finale }, e)
+      return c.spans.filter(s => s.y >= 275 && s.x >= 320)
+    }
+    assert.deepEqual(read({ phase: 0 }), [])
+    if (job === 'boss') g.brake = {}
+    else e.shroud = true
+    assert.deepEqual(read({ phase: 1, duel: true }), [])
+    g.brake = null
+    e.shroud = false
+    e.backfire = { first: 0, age: 8, lead: 40 }
+    assert.deepEqual(read({ phase: 2, duel: true, backfire: true }), [])
+    const clock = read({ phase: 3, remaining: 4.2 })
+    assert.ok(clock.length && clock.every(s => s.x >= 470))
+  }
+})
 
 test('Solid piston rails stop at the live face and switch off on release at every difficulty', () => {
   for (const difficulty of [0, 1, 2]) {
@@ -39,6 +62,11 @@ test('Solid piston rails stop at the live face and switch off on release at ever
       engineAct(g, s, a)
       const c = marks()
       drawEngineAct(c, g, s)
+      if (frame === 1) for (const d of [-1, 1]) {
+        assert.ok(c.at(p.x + d * 28, 164, red))
+        assert.ok(c.at(p.x + d * 27, 164, gold))
+        assert.ok(!c.at(p.x + d * 29, 164, gold))
+      }
       // Sample between warning dashes, underneath any impact sparks.
       assert.equal(c.at(p.x - 28, p.y, red), hit)
     }
@@ -54,6 +82,12 @@ test('The Lantern sweep clears the space behind the train in both directions', (
     assert.ok(!c.at(256 - 150 * face, 130))
     assert.ok(!c.at(e.to + 40 * face, 110))
     assert.ok(c.at(e.to + 40 * face, 150))
+    // Every row around the outer turn follows the round stop, so it
+    // cannot be mistaken for the separate dotted echo at a pilot's feet.
+    for (let y = -42; y <= 42; y++) {
+      const dx = Math.round(Math.sqrt(44 ** 2 - y ** 2))
+      assert.ok(c.at(e.to + face * dx, 150 + y, gold))
+    }
   }
 })
 

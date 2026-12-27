@@ -254,14 +254,17 @@ function feather(c, x, y, t, color) {
       color,
     )
 }
-function claw(c, x, y, t, color) {
+function claw(c, x, y, t, color, dropping) {
+  // Splay the fingers as the winch drops, then clamp shut at deck
+  // height. The boot itself stays gold until a kick can connect.
+  const open = dropping ? unit((y - 112) / 60) * unit((219 - y) / 26) : 0
+  const w = 10 + R(2 * sin(t * 12) + 8 * open), tip = 6 + R(10 * open)
   for (const side of sides) {
-    const w = 10 + R(2 * sin(t * 12))
     bar(c, x, y - 6, x + side * w, y, 7, dark)
-    bar(c, x + side * w, y, x + side * 6, y + 9, 7, dark)
+    bar(c, x + side * w, y, x + side * tip, y + 9, 7, dark)
     bar(c, x, y - 6, x + side * w, y, 3, color)
-    bar(c, x + side * w, y, x + side * 6, y + 9, 3, color)
-    r(c, x + side * 6 - 2, y + 7, 5, 3, cream)
+    bar(c, x + side * w, y, x + side * tip, y + 9, 3, color)
+    r(c, x + side * tip - 2, y + 7, 5, 3, cream)
   }
   rivet(c, x, y - 6)
 }
@@ -301,10 +304,13 @@ function hawkField(c, g, s) {
     if (q.type !== 'dive') {
       const x = q.x,
         y = q.y
-      if (q.type === 'claw') claw(c, x, y, t, color)
+      if (q.type === 'claw') claw(c, x, y, t, color, live && !spent && x === q.to)
       else feather(c, x, y, t, color)
     }
-    if (q.type !== 'dive' && wingCatch(q, t)) catchPlate(c, g, q, q.y, q.r + 3)
+    // A 30px frame put the lower claw corners under the attack meter
+    // just as the winch touched down. Fit the open jaws above the deck.
+    if (q.type !== 'dive' && wingCatch(q, t))
+      catchPlate(c, g, q, q.y, q.type === 'claw' ? 23 : q.r + 3)
   }
 }
 

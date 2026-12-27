@@ -22,7 +22,7 @@ Highlight **Pair** on an early ticket to see how it works with a part you alread
 
 On Easy, press X for **Choose gear** if you want to pick your own loadout, try Express or find all the optional pickups from the beginning. Once you clear three legs, reach 90 XP or win a run, Enter goes straight to gear selection. Use **Q** on Easy for **Ride now** on an established career, including when introducing a friend. On a controller, use A to confirm, X for Choose gear and Y for the returning player's Ride now shortcut.
 
-This 59th desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 24 weapon evolutions, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
+This 60th desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 24 weapon evolutions, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
 
 ## Weapon evolutions
 
@@ -636,6 +636,16 @@ In Backfire, follow the lights on the engine. During the escape from Old Ironsid
 Run `node --test tests/hud.test.mjs` to check the counters and pilot markers with in-memory input.
 
 Run `node tests/first-look.mjs` for three seeds of all 15 encounters in solo and co-op with stock equipment. Fixed inputs run for up to 90 seconds per fight. These traces check for gameplay changes. They cannot tell you what a human player understood. With `@napi-rs/canvas` installed, pass a folder name to also export 30 anonymous contact sheets. The first seven sheets in each mode start at the takeover so early deaths cannot hide the cues.
+
+### Visual reactions
+
+With `@napi-rs/canvas` installed, run `npm run test:reactions` for 900 scripted checks. Six seeds cover all 15 bosses with stock equipment on Easy. The same-delay tests use 250, 300, 350 and 400 ms. Two more co-op tests per seed swap a 250 ms pilot with a 400 ms partner. Some early patterns are deterministic, so some tests also mirror the encounter or change the starting spread.
+
+Each trial covers one counter or dodge. The first seven start at a takeover. Secret guardians start at the special attack. Loop and final bosses use their openings. The scripts know what to try. Every third frame they look for particular shapes and colors in the rendered field and use the pilots' positions to choose inputs. The game checks what happened after the delayed input. A hit in the log means the crew completed the response. These results measure cue timing and visibility, not fight difficulty or how quickly a person learns a move.
+
+- `node tests/visual-reactions.mjs --jobs twins,kraken --seeds 11 --delays 24 --debug` logs the input queue. Delays are in 60 Hz ticks.
+- Add `--capture folder` to save frames at recognition, first input and resolution. Add `--source ../other-checkout` to run identical scenarios on an older build with the same first-look fixture.
+- `node tests/visual-reactions.mjs --withhold` leaves baseline movement intact while suppressing reactions. Check that no counter succeeds by accident.
 
 ## Menus in 0.18.2
 

@@ -2,7 +2,6 @@ import { charges, helmet } from './instruments.js'
 import { entrance, cleared } from './entrances.js'
 import { drawTurns, drawFalls } from './encounter-art.js'
 import { visualLoad, quietSky, platformEdge, impactPass, drawRay, drawRipple } from './clarity.js'
-import { slideProgress } from './guardian-habits.js'
 import { drawApproach as drawGuardianApproach } from './guardian-approach.js'
 import { drawApproach as drawFinalApproach, drawBrakeGrip } from './final-approach.js'
 import { drawForeman } from './foreman.js'
@@ -1346,85 +1345,19 @@ function guardianBar(c, g, e) {
       r(c, u + 2, 259, 2, 4, cream)
     }
   }
-  if (h.phrase?.signature && !clear) {
-    text(c, h.phrase.note, 256, 275, h.phrase.heavy ? '#ff996f' : cream, 1, 'center')
-    return
-  }
+  // The field owns the warning. Keep only progress, the cost of a
+  // heavy beat and confirmation of an actual return in the footer.
   if (h.phrase && !clear) {
-    const { number, total, heavy, slots } = h.phrase
-    const split = !h.phrase.shared && slots.length > 1 && g.players.every((p) => p.hp)
-    const turning = slots[0].returning
-    const slide = slots[0].slide
-    const wait = h.phrase.rest
-    const command =
-      h.phrase.short && !live
-        ? 'Short sweep'
-        : wait && (!live || !slideProgress(h))
-          ? live
-            ? 'Hold'
-            : 'Hold then run'
-          : live
-            ? turning && slideProgress(h) > 0.5
-              ? 'Back'
-              : slide
-                ? 'Move with it'
-                : 'Hold'
-            : split
-              ? 'Match your number'
-              : slots.length > 1
-                ? 'Either opening'
-                : 'Find the gap'
-    text(c, 'Beat ' + number + '/' + total, 9, 275, hudFog)
-    text(
-      c,
-      command +
-        (turning && !live ? ' / Return' : '') +
-        (heavy && g.difficulty !== 0 ? ' / 2 HP' : ''),
-      256,
-      275,
-      heavy ? '#ff996f' : cream,
-      1,
-      'center',
-    )
-    const read = h.phrase.read
-    if (!h.duo && read) {
-      const note = {
-        floor: 'Floor',
-        air: 'Flight',
-        wall: 'Corner',
-        lead: 'Early run',
-        trail: 'Trailing',
-        drift: 'Drift',
-        run: 'Sprint',
-      }[read.reason]
-      text(c, 'Read / ' + note, 503, 275, sun, 1, 'right')
-    } else if (!live && slide && g.difficulty !== 0)
-      text(c, 'Parry or dodge', 503, 275, sun, 1, 'right')
+    const { number, total, heavy, returned, signature } = h.phrase
+    if (total > 1) text(c, 'Beat ' + number + '/' + total, 9, 275, hudFog)
+    if (returned) text(c, signature === 'mint' ? 'Gold stolen' : 'Counter', 256, 275, mint, 1, 'center')
+    else if (heavy) text(c, '2 HP', 503, 275, '#ff996f', 1, 'right')
     return
   }
-  const note = clear
-    ? 'Clear'
-    : h.cut
-      ? 'Counter!'
-      : counter
-        ? 'Kick to interrupt'
-        : h.encore
-          ? g.difficulty === 0
-            ? 'Dodge'
-            : 'Heavy hit / 2 HP'
-          : live
-            ? 'Dodge'
-            : h.braced
-              ? 'Braced / No interrupt'
-              : 'Kick on mint'
-  const color =
-    counter || clear || h.cut ? mint : h.encore || live ? '#ff8966' : h.braced ? sun : cream
   text(c, e.phase ? 'Phase 2' : 'Phase 1', 9, 275, hudFog)
-  if (counter) {
-    const width = note.length * 6 + 14
-    r(c, 256 - width / 2, 273, width, 12, mint)
-  }
-  text(c, note, 256, 275, counter ? hudInk : color, 1, 'center')
+  if (clear || h.cut) text(c, clear ? 'Clear' : 'Counter!', 256, 275, mint, 1, 'center')
+  else if (h.encore && !h.assist) text(c, '2 HP', 256, 275, '#ff996f', 1, 'center')
+  else if (h.braced) text(c, 'Braced', 256, 275, sun, 1, 'center')
   const waiting = Math.min(e.hp, h.banked)
   if (!clear && waiting > 0) text(c, 'Banked ' + Math.ceil(waiting), 503, 275, sun, 1, 'right')
 }

@@ -133,6 +133,58 @@ test('The spring tread lights only on a moving, unbroken saw', () => {
   assert.notEqual(pad(t.wind + 0.001), mint)
 })
 
+test('The launch-side pilot sees the tread lift before the wheel starts moving', () => {
+  const g = encounter('twins', 2), s = g.show, t = s.trio
+  for (const dir of [-1, 1]) {
+    t.dir = dir
+    t.origin = dir < 0 ? 482 : 30
+    const x = t.origin + dir * 72
+    const lift = ahead => {
+      s.age = t.start + t.wind + 72 * t.run / 452 - ahead
+      const at = field(g)
+      for (let y = 202; y < 209; y++)
+        for (let i = x - 10; i <= x + 10; i++)
+          if (at(i, y) === mint && at(i - 5, y + 5) === mint && at(i + 5, y + 5) === mint) return true
+      return false
+    }
+    assert.ok(!lift(1.2))
+    assert.ok(lift(0.89))
+    assert.ok(s.age - t.start < t.wind)
+    assert.ok(!lift(0.45))
+  }
+})
+
+test('The valve lifts its heel before a rider masks it without claiming a kick too early', () => {
+  const g = encounter('kraken'), s = g.show, v = s.tide
+  const [p] = g.players
+  Object.assign(p, { x: v.x - 50, y: v.y, springs: 1, dashCD: 0, kickHeld: false })
+  s.age = v.rise + 1.13 - 0.15
+  const preview = () => field(g)(v.x - 10, v.y - 12)
+  assert.equal(preview(), cream)
+  assert.notEqual(field(g)(v.x + 25, v.y + 25), mint)
+  p.springs = 0
+  assert.notEqual(preview(), cream)
+  p.springs = 1
+  p.x -= 30
+  assert.notEqual(preview(), cream)
+})
+
+test('The submerged jet rebuilds from the nozzle and disappears as the valve drains', () => {
+  const g = encounter('kraken', 2), v = g.show.tide
+  const jet = v.jets[0]
+  Object.assign(v, { pressure: true, water: 158 })
+  const tip = (cd, y) => {
+    jet.cd = cd
+    const at = field(g)
+    return at(jet.x, y) === gold && at(jet.x + 6, y + 6) === gold
+  }
+  assert.ok(tip(0.72, 215))
+  assert.ok(tip(0.36, 190))
+  assert.ok(!tip(0, 165))
+  v.drain = g.show.age
+  assert.ok(!tip(0.36, 190))
+})
+
 test('Jet light tracks pressure, cooldown and drainage through a complete tide', () => {
   for (const seats of [1, 2]) {
     const g = encounter('kraken', seats), s = g.show, v = s.tide

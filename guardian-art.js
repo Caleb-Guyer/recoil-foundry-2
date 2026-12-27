@@ -1,5 +1,5 @@
 import { slideProgress } from './guardian-habits.js'
-import { canRing, threadEdge } from './guardian-specials.js'
+import { canRing, windingRing, threadEdge } from './guardian-specials.js'
 import { direction, opening as assignedOpening } from './guardian-steps.js'
 import { insertCut } from './scanline.js'
 import { bullseye, kickStamp } from './combat-ui.js'
@@ -1161,7 +1161,10 @@ function peal(c, q, h, crew, secondary = false) {
   const bottom = low ? 244 : edge
   const y = R((top + bottom) / 2)
   const canKick = crew.some(p => p.hp && !p.kickHeld && p.springs && !p.dashCD && canRing(q, p))
-  const color = canKick ? mint : h.live ? cream : gold
+  const wait = h.live ? 0 : h.delay - h.age
+  const windup = !canKick && crew.some(p => p.hp && !p.kickHeld && p.springs &&
+    p.dashCD <= 0.19 && windingRing(q, p, wait))
+  const color = canKick ? mint : windup || h.live ? cream : gold
   if (!h.live && !secondary) {
     r(c, 0, top, 512, bottom - top, '#ea442b2c')
     // Sound waves point the way the bell will travel. The arrows are
@@ -1184,14 +1187,18 @@ function peal(c, q, h, crew, secondary = false) {
       r(c, x + d * q.r, top, 1, bottom - top, color)
     }
   }
+  // The shell opens and the pale heel lifts before the mint snap.
+  // Keep the boot on the launch lip while the leading edge enters.
+  const lip = dir > 0 ? max(15, x) : min(497, x)
+  const lift = windup ? 5 : 0
   for (const i of [0, 2]) {
-    const cx = x + (13 - i * 13) * dir
+    const cx = lip + (1 - i) * (13 + lift) * dir
     for (const d of sides) {
       l(c, cx - 2, y - 1, cx - dir * 6 - 2, y + 11 * d - 1, dark, 5)
       l(c, cx - 1, y, cx - dir * 6 - 1, y + 11 * d, i ? gold : color, 3)
     }
   }
-  kickStamp(c, x, y, h.age, canKick)
+  kickStamp(c, lip - lift * dir, y - lift, h.age, canKick, 1, windup ? cream : gold)
 }
 
 // The perimeter is fixed at the detonation point, even while the prize

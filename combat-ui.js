@@ -36,10 +36,10 @@ export function pistol(c, x, y, color) {
 
 // Emboss the same spring boot into loose wrecks and returnable hardware.
 // The heel draws back, then the toe snaps out when a kick can connect.
-export function kickStamp(c, x, y, time, ready, scale = 1) {
+export function kickStamp(c, x, y, time, ready, scale = 1, idle = gold) {
   const beat = (time * 1.8) % 1
   const snap = ready && beat >= 0.28 && beat < 0.68
-  const color = ready ? mint : gold
+  const color = ready ? mint : idle
   x = R(x) + (snap ? 1 : -1)
   y = R(y)
   function block(dx, dy, w, h, ink) {

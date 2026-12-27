@@ -548,7 +548,11 @@ export function showBar(c, g, cue) {
   }
 
   text(c, s.name + '  ' + (s.index + 1) + '/' + s.count, 9, 275, fog)
-  if (cue.note) text(c, cue.note, 236, 275, cream, 1, 'center')
+  // Calls remain available to practice and simulations, never as a
+  // second line of commands under the fight.
+  if (cue.note === 'GUNS BLOCKED' || cue.note === 'PIERCING  /  1 HP' ||
+      cue.note === 'COUNTER MISSED' || cue.note === 'TWIN PARRY / GUNS BLOCKED')
+    text(c, cue.note, 236, 275, cream, 1, 'center')
   if (s.team && !(s.easyTier && s.intro && !s.hot)) {
     const mode = deckOnly(s) ? 'DECK ONLY' : s.hot ? 'RALLY MAX' : s.index ? 'MAX NEXT' : 'MAX IN 2'
     text(c, mode, 405, 275, s.hot ? gold : fog, 1, 'right')

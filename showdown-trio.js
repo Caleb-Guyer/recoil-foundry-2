@@ -1050,8 +1050,11 @@ function canister(c, b, at, fuse, ready = false) {
         if (abs(h) < 12) rect(c, x + h, y - 17 - hgt, 1, hgt - 2, abs(h) < 5 ? cream : orange)
       }
     }
-    const f = round(4 + 6 * unit(1 - at / fuse))
+    // Leave enough wick to watch it burn once the charge reaches the deck.
+    const left = unit(1 - at / fuse)
+    const f = round(2 + 11 * unit(left / 0.55))
     rect(c, x - 2, y - 9 - f, 5, f + 5, dark)
+    rect(c, x - 1, y - 8 - f, 3, f + 4, left < 0.2 ? red : orange)
     rect(c, x, y - 8 - f, 1, f + 4, gold)
     const h = 3 + round(sin(at * 38))
     rect(c, x - h, y - 9 - f, h * 2 + 1, 2, cream)
@@ -1071,7 +1074,7 @@ function canister(c, b, at, fuse, ready = false) {
     return
   }
   disk(c, x, y, 11, dark)
-  disk(c, x, y, 9, b.back ? mint : gold)
+  disk(c, x, y, 9, b.back ? mint : fuse - at < 0.42 ? red : gold)
   disk(c, x, y, 7, b.back ? '#14738c' : shadow)
   if (!b.back) {
     kickStamp(c, x, y, at, ready)
@@ -1193,10 +1196,24 @@ function sawMarks(c, t, at, e) {
   }
   if (rim?.shattered) return
   const from = at < t.wind ? t.origin : e.x
+  // A ripple runs up the tread before a straight low pass, including
+  // before launch for a partner standing by the rack. It's tied to the
+  // same speed as the axle so there's no guessed distance or player lock.
+  const crest = t.rail === 216 && !t.hop && !t.tandem
+    ? t.origin + t.dir * 452 * (at - t.wind + 0.89) / t.run
+    : null
   for (let i = 0; i < 38; i++) {
     const x = 6 + ((i * 14 + round(at * 42) * t.dir + 14 * 64) % 532)
     if ((x - from) * t.dir < 17) continue
     const track = wheelY(t, x)
+    if (crest != null && abs(x - crest) < 35) {
+      // Fold the same track arrows upward. The center lifts first,
+      // then the tips tuck back into the lane as the wheel follows.
+      const y = track - 3 - round(10 * (1 - abs(x - crest) / 35))
+      for (let d = -5; d <= 5; d++) rect(c, x + d, y + abs(d) - 2, 3, 7, dark)
+      for (let d = -5; d <= 5; d++) rect(c, x + d + 1, y + abs(d), 1, 3, mint)
+      continue
+    }
     rect(c, x - 1, track - 4, 8, 11, dark)
     for (let d = -4; d <= 4; d++)
       rect(c, x + 2 + t.dir * (2 - abs(d)), track + d, 3, 1, at >= t.wind ? cream : orange)
@@ -1382,7 +1399,10 @@ function coinMarks(c, t, at, e, players) {
       if (!ray || !p.hp) continue
       const ready = !p.fireHeld
       cocked ||= ready
-      const d = 47 - round((((at - t.toss) * 3) % 1) * 20)
+      // A held shot bumps into the shutter and springs back. On release
+      // the round travels in one direction with a bright nose.
+      const beat = ((at - t.toss) * 3) % 1
+      const d = 47 - round((ready ? beat : 1 - abs(beat * 2 - 1)) * 20)
       const offset = ray.seats === 3 ? (p.id ? 3 : -3) : 0
       const px = x + ray.u * d + ray.v * offset, py = y + ray.v * d - ray.u * offset
       line(c, px - 2, py - 2, px + ray.u * 7 - 2, py + ray.v * 7 - 2, dark, 5)
@@ -1390,6 +1410,13 @@ function coinMarks(c, t, at, e, players) {
       if (ready) rect(c, px - 1, py - 1, 3, 3, cream)
     }
     bullseye(c, cx, cy, cocked)
+    if (!cocked) {
+      const gap = 1 + round(2 * abs(sin((at - t.toss) * PI * 3)))
+      for (const side of [-1, 1]) {
+        rect(c, cx + side * (gap + 2) - 1, cy - 1, 3, 3, orange)
+        rect(c, cx + side * (gap + 1), cy - 1, 1, 3, cream)
+      }
+    }
   } else if (w >= 6) {
     for (let j = -5; j <= 5; j++) rect(c, cx - 3 + abs(j) * 0.6, cy + j, 7 - abs(j) * 1.2, 1, dark)
     rect(c, cx - 1, cy - 3, 3, 6, cream)

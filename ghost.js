@@ -9,6 +9,26 @@ const enter = (e, mode, t) => {
 const pale = '#94eafe'
 // Warn for the full center-to-center collision distance, including the pilot.
 const trackRadius = 44
+// The curved stops of the sweep form a continuous rim. Detached dots
+// here used to merge with the two echo countdowns on a crowded deck.
+// Precompute the two half-rings as horizontal runs. Each row needs just
+// one fill per layer, even on a moving or translucent train.
+const cap = [2, 1].map(width => {
+  const rows = []
+  for (let y = -trackRadius - width; y <= trackRadius + width; y++) {
+    const inner = Math.ceil(Math.sqrt(max(0, (trackRadius - width - 0.5) ** 2 - y * y)))
+    const outer = Math.floor(Math.sqrt((trackRadius + width + 0.5) ** 2 - y * y))
+    rows.push({ y, inner, outer })
+  }
+  return rows
+})
+function trackEnd(c, x, y, d, edge) {
+  for (let i = 0; i < cap.length; i++) {
+    c.fillStyle = i ? edge : dark
+    for (const row of cap[i])
+      c.fillRect(x + (d < 0 ? -row.outer : row.inner), Math.round(y) + row.y, row.outer - row.inner + 1, 1)
+  }
+}
 export function ghostDamage(g, e, dmg, p, a) {
   if (e.shroud) return 0
   const wall = [0.69, 0.34][e.phase]
@@ -167,21 +187,15 @@ export function drawGhost(c, g, e, t) {
     // the warning at both ends to leave the two corner refuges visible.
     const left = Math.round(min(e.x, e.to)), right = Math.round(max(e.x, e.to))
     const edge = moving ? gold : e.cd < 0.28 ? cream : red
-    const tint = '#cb183751'
+    const tint = '#790e3560'
     rect(c, left, y - trackRadius, right - left + 1, 2 * trackRadius + 1, tint)
     for (let i = 1; i <= trackRadius; i++) {
       const h = Math.round(Math.sqrt(trackRadius ** 2 - i ** 2))
       rect(c, left - i, y - h, 1, 2 * h + 1, tint)
       rect(c, right + i, y - h, 1, 2 * h + 1, tint)
     }
-    for (let i = -8; i <= 8; i++) {
-      const dx = Math.cos(i * PI / 16) * trackRadius
-      const v = y + Math.sin(i * PI / 16) * trackRadius
-      for (const x of [left - dx, right + dx]) {
-        rect(c, x - 2, v - 2, 5, 5, dark)
-        rect(c, x - 1, v - 1, 3, 3, edge)
-      }
-    }
+    trackEnd(c, left, y, -1, edge)
+    trackEnd(c, right, y, 1, edge)
     for (const d of [-trackRadius, trackRadius]) {
       for (let x = left; x < right; x += 18) {
         const w = min(13, right - x)

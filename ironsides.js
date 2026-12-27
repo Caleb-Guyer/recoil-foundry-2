@@ -279,10 +279,14 @@ function drawPress(c, s) {
       box(c, x - 28, deck - 4, 57, 4, dark)
       box(c, x - 27, deck - 3, 28 - gap, 2, light)
       box(c, x + gap, deck - 3, 28 - gap, 2, light)
+      // Keep the warning inside the collision width. A bright inner edge
+      // separates the two dashed guides from red brickwork at sunset.
       for (const d of [-1, 1])
         for (let y = top; y < deck; y += 13) {
-          box(c, x + d * 28 - 1, y, 3, 7, dark)
-          box(c, x + d * 28, y, 1, 7, s.local > 0.56 ? cream : red)
+          const rail = x + (d < 0 ? -28 : 27)
+          box(c, rail - 1, y - 1, 4, 9, dark)
+          box(c, rail, y, 2, 7, s.local > 0.56 ? cream : red)
+          if (s.local <= 0.56) box(c, x + d * 27, y, 1, 7, gold)
         }
       for (let i = 0; i < 4; i++) {
         const y = 50 + i * 45 + ((s.local * 94) % 45)

@@ -68,6 +68,11 @@ function seam(c, b, x, y, t) {
   gem(c, x, y, b.locked ? cream : col)
 }
 
+function heave(c, x, y, col) {
+  for (const side of [-1, 1]) l(c, x - 2, y - 2, x + 6 * side - 2, y + 4, dark, 5)
+  for (const side of [-1, 1]) l(c, x - 1, y - 1, x + 6 * side - 1, y + 5, col, 3)
+}
+
 export function quarry(c, g, s, e) {
   const b = s.bore,
     t = s.age
@@ -109,12 +114,29 @@ export function quarry(c, g, s, e) {
     r(c, lo, 173, hi - lo, 71, frozen ? '#54bdfe45' : b.locked ? '#f8424b52' : '#eba63426')
     r(c, lo, 241, hi - lo, 3, tone)
     const shift = frozen ? 0 : R(t * (b.locked ? 95 : 54)) % 25
+    // Once committed, a ripple lifts the existing lane chevrons ahead
+    // of the drill's leading edge. Include the remaining wind-up so the
+    // crest sweeps past near and far pilots in turn, even after a thaw.
+    const crest = b.locked && !frozen ? b.from + d * (72 + b.speed * (t - b.launch + 0.74)) : null
     for (let i = 9 + shift; i < hi - lo - 9; i += 25) {
       const x = d > 0 ? lo + i : hi - i
-      if (x > 35 && x < 477) dart(c, x, y, d, frozen ? ice : b.locked ? cream : gold)
+      if (x > 35 && x < 477) {
+        const ahead = crest == null ? Infinity : d * (x - crest)
+        if (ahead > 40) dart(c, x, y, d, frozen ? ice : b.locked ? cream : gold)
+        else if (ahead < -40) {
+          r(c, x - 3, y - 3, 7, 7, dark)
+          r(c, x - 2, y - 2, 5, 5, red)
+        }
+      }
       r(c, x - 5, 172, 11, 3, dark)
       r(c, x - 4, 173, 9, 1, b.locked && !frozen ? cream : tone)
     }
+    if (crest != null)
+      for (const j of [-1, 0, 1]) {
+        const x = crest + j * 22
+        if (x > lo + 10 && x < hi - 10 && x > 35 && x < 477)
+          heave(c, x, j ? 216 : 205, j ? gold : cream)
+      }
     const layers = s.piers[b.side]
     if (layers && (!b.locked || b.baited)) {
       const edge = d > 0 ? 482 : 29,
@@ -186,7 +208,7 @@ export function quarry(c, g, s, e) {
 
 // A fixed kick plate slides out of a closed valve. Turn the links on in
 // sequence to show what the catch releases, then reel the loose chain in.
-function valve(c, v, e, t, ready) {
+function valve(c, v, e, t, ready, near) {
   const x = R(v.x), y = R(v.y)
   const drained = v.drain != null
   const pull = drained ? clamp((t - v.drain) / 0.42, 0, 1) : 0
@@ -222,9 +244,12 @@ function valve(c, v, e, t, ready) {
   }
   r(c, x - 20, y - 13, 41, 27, dark)
   if (primed || v.open) {
-    // A preview is always brass. Only a real in-range kick turns it mint.
-    const shove = ready ? R(6 * strike) : 3
-    kickStamp(c, x - 3 + shove, y, t, ready, 2)
+    // A rider can cross right in front of the boot as it opens. Cock
+    // the heel on approach, before the rider's helmet masks the latch.
+    // Only an available kick gets the mint snap and pilot corners.
+    const cock = near && t >= openAt - 0.22 && t <= openAt
+    const shove = ready ? R(6 * strike) : cock ? 0 : 3
+    kickStamp(c, x - 3 + shove, y - (cock ? 2 : 0), t, ready, 2, cock ? cream : gold)
     if (ready && strike > 0.82) for (const side of [-1, 1])
       l(c, x + 17, y + 3 + side * 3, x + 21, y + 3 + side * 7, cream, 2)
   }
@@ -245,7 +270,7 @@ function valve(c, v, e, t, ready) {
 
 // The foam is attached to the waterline, not the camera. Bubbles trace
 // each jet up from its nozzle and the wheel is tethered to the bell.
-export function ocean(c, g, s, e, ready) {
+export function ocean(c, g, s, e, ready, near) {
   const v = s.tide,
     y = R(v.water),
     t = s.age
@@ -278,6 +303,15 @@ export function ocean(c, g, s, e, ready) {
         const h = 237 - ((t * 0.74 + j / 7) % 1) * (246 - bottom)
         ring(c, x + R(10 * sin(j * 42 + t * 3)), h, 2 + (j % 3), ice)
       }
+    }
+    // On a shared vent, let the next rider see pressure rebuilding
+    // below the water. It only breaks the surface once the jet can lift.
+    if (v.pressure && jet.cd > 0 && v.drain == null) {
+      const fill = clamp(1 - jet.cd / 0.72, 0, 1)
+      const high = min(211, y + 7)
+      const tip = 215 - R((215 - high) * fill)
+      for (let d = -6; d <= 6; d++) r(c, x + d - 1, tip + abs(d) - 1, 3, 5, dark)
+      for (let d = -6; d <= 6; d++) r(c, x + d, tip + abs(d), 1, 3, gold)
     }
     r(c, x - 18, 233, 36, 11, dark)
     r(c, x - 16, 235, 32, 3, active ? mint : steel)
@@ -312,7 +346,7 @@ export function ocean(c, g, s, e, ready) {
       glint(c, q.x, q.y, 7, red)
     }
   tideArt(c, s, v)
-  valve(c, v, e, t, ready)
+  valve(c, v, e, t, ready, near)
   for (const p of g.players)
     if (p.hp && v.air[p.id] > 0.02) {
       const x = clamp(p.x, 14, 498),

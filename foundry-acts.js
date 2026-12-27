@@ -509,8 +509,9 @@ export const flood = {
   },
   draw(c, g, s, e) {
     const v = s.tide
-    const ready = (p) => v.open && p?.hp && !p.kickHeld && byValve(v, p)
-    ocean(c, g, s, e, kickTint(g.players, ready(g.players[0]), ready(g.players[1])))
+    const near = (p) => p?.hp && !p.kickHeld && byValve(v, p)
+    const tint = kickTint(g.players, near(g.players[0]), near(g.players[1]))
+    ocean(c, g, s, e, v.open && tint, !v.open && tint)
   },
 }
 

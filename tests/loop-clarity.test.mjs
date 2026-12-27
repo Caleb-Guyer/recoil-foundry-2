@@ -1,12 +1,55 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { conductorCue } from '../conductor.js'
+import { conductorCue, drawConductor } from '../conductor.js'
+import { cream, gold, mint, red } from '../ink.js'
 import { kickReady, loopCue } from '../loop-boss.js'
 import { loopField } from '../loop-boss-art.js'
 import { checkTrace } from './frame-trace.mjs'
 import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+
+// Final color in sprite-local space, including any overlapping strokes.
+function sprite(draw) {
+  const spans = []
+  draw({
+    save() {}, restore() {}, translate() {}, scale() {},
+    fillRect(x, y, w, h) { spans.push({ x, y, w, h, ink: this.fillStyle }) },
+  })
+  return (u, v) => spans.findLast(({ x, y, w, h }) =>
+    x <= u && u < x + w && y <= v && v < y + h)?.ink
+}
+
+test('The paddle crosses the pistol in amber before red and clears it again on green', () => {
+  const paddle = (t, lit = false) =>
+    sprite(c => drawConductor(c, { conductor: { t, lit } }, { x: 0, y: 0, face: -1 }, 0))
+  for (const [t, lit, color] of [
+    [0.52, false, mint], [0.6, false, gold], [0.8, true, red], [1.48, false, mint],
+  ]) {
+    const at = paddle(t, lit)
+    assert.equal(at(-35, -1), color)
+    assert.equal(at(-35, -12), color)
+  }
+  assert.notEqual(paddle(0.57)(-41, -7), gold)
+  assert.equal(paddle(0.76)(-41, -7), gold)
+})
+
+test('The falling talons spread before reach, close on landing and never promise an early kick', () => {
+  const p = { hp: 7, x: 190, y: 234, springs: 2, dashCD: 0 }
+  for (const [y, wide, color] of [
+    [80, false, gold], [148, true, gold], [190, true, mint], [219, false, mint],
+  ]) {
+    const claw = { type: 'claw', x: 220, y, from: 431, to: 220, start: 1, duration: 1.68, r: 27 }
+    const loopBoss = { kind: 'kestrel', t: 1.5, locked: true, targets: [claw], hazards: [] }
+    const at = sprite(c => loopField(c, { loopBoss, players: [p] }))
+    assert.equal(at(218, y - 5), color)
+    for (const side of [-1, 1]) {
+      const tips = [11, 12, 13, 14, 15, 16].some(d => at(220 + side * d, y + 8) === cream)
+      assert.equal(tips, wide)
+      if (y === 219) assert.equal(at(220 + side * 23 + 1, 243), mint)
+    }
+  }
+})
 
 test('A ready ticket keeps the train instruction up through both kick windows', () => {
   const pilot = { hp: 7, springs: 2, dashCD: 0, x: 230, y: 210 }

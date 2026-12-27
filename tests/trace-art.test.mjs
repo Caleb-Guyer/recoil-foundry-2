@@ -64,6 +64,36 @@ test('Motherlode lights only a reachable seam and clears the lane behind the dri
   }
 })
 
+test('The lift travels ahead of the drill, waits for thaw, and leaves time to clear the tip', () => {
+  for (const d of [-1, 1]) {
+    const x = 256 + 140 * d
+    const g = room('digger', x)
+    const b = g.show.bore
+    if (d > 0) g.foes.find((e) => e.boss).ice = 5
+    for (let i = 0; i < 160 && !b.locked; i++) step(g, [blank()])
+    assert.ok(b.locked && b.baited)
+    assert.equal(!!b.thaw, d > 0)
+    assert.equal(field(g)(156, 204, 200, 4, cream), 0)
+    if (b.thaw) {
+      for (let i = 0; i < 40 && g.show.age < b.thaw - 0.1; i++) step(g, [blank()])
+      assert.equal(field(g)(36, 204, 440, 4, cream), 0)
+    }
+    // The same three chevrons pass through empty space and then by the pilot.
+    for (const across of [256, x]) {
+      const entry = b.launch + ((across - b.from) * d - 72) / b.speed
+      for (let i = 0; i < 140 && g.show.age < entry - 0.75; i++) step(g, [blank()])
+      const count = field(g)
+      assert.ok(count(across - 4, 204, 9, 3, cream), 'bright upward point')
+      for (const side of [-1, 1])
+        assert.ok(count(across + side * 22 - 4, 215, 9, 3, gold), 'rising shoulders')
+    }
+    for (let i = 0; i < 23; i++) step(g, [blank()])
+    for (let i = 0; i < 60 && !b.stopped; i++) step(g, [{ ...blank(), jump: !i, hold: true }])
+    assert.ok(b.crash && !b.hits)
+    assert.equal(field(g)(x - 4, 204, 9, 3, cream), 0)
+  }
+})
+
 test('Star Reader switches from an approach arrow to the echo visor and stops the trail at contact', () => {
   const g = room('oracle', 75)
   const m = g.show.sky,

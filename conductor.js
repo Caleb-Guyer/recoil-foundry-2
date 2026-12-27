@@ -451,7 +451,10 @@ export function drawConductor(c, g, e, t) {
   const s = g.conductor
   at(c, e.x, e.y, 1, () => {
     c.scale(-e.face, 1)
-    const glow = s.lit ? red : mint,
+    // The baton winds up before the red light. Grow the slash across
+    // the pistol itself so the stop signal doesn't rely on hue alone.
+    const amber = s.t >= 0.56 && s.t < 0.78
+    const glow = s.lit ? red : amber ? gold : mint,
       accent = e.flash > 0.45 ? cream : gold
     // Torn tailcoat streamed out behind a floating stationmaster.
     for (let j = 0; j < 4; j++) {
@@ -500,10 +503,11 @@ export function drawConductor(c, g, e, t) {
     disk(c, u - 4, v - 25, 15, ink)
     disk(c, u - 4, v - 25, 12, glow)
     disk(c, u - 4, v - 25, 9, ink)
-    pistol(c, u - 4, v - 25, s.lit ? cream : mint)
-    if (s.lit) {
-      line(c, u - 13, v - 34, u + 2, v - 19, ink, 5)
-      line(c, u - 12, v - 33, u + 3, v - 18, red, 3)
+    pistol(c, u - 4, v - 25, s.lit || amber ? cream : mint)
+    if (s.lit || amber) {
+      const inset = amber ? round(5 * unit((0.78 - s.t) / 0.22)) : 0
+      line(c, u - 13 + inset, v - 34 + inset, u + 2 - inset, v - 19 - inset, ink, 5)
+      line(c, u - 12 + inset, v - 33 + inset, u + 3 - inset, v - 18 - inset, glow, 3)
     }
   })
 }

@@ -1,6 +1,6 @@
 import { backfire, drawBackfire } from './backfire.js'
 import { reserve, heartStep, drawHeart } from './heart.js'
-import { runaway, drawRunaway, kickCoupler, canKickPin } from './runaway.js'
+import { runaway, drawRunaway, kickCoupler } from './runaway.js'
 import { parallax, drawParallax } from './parallax.js'
 import { engineAct, drawEngineAct } from './ironsides.js'
 import { nightAct, drawNightAct } from './nightfall.js'
@@ -20,10 +20,6 @@ export function phaseName(g) {
   if (s?.heart) return g.job === 'boss' ? 'Split boiler' : 'Twin stars'
   if (s?.duel) return g.job === 'boss' ? 'Runaway' : 'Parallax'
   return phases[g.job]?.[s?.phase || 0]
-}
-export function brakeHint(g) {
-  if (!g.brake?.twin) return 'GRAB THE BRAKE'
-  return g.players.every((p) => p.hp > 0) ? 'GRAB BOTH BRAKES' : 'EITHER BRAKE'
 }
 
 // Once the handles or lamps are clear, shots load the current segment
@@ -173,37 +169,16 @@ export function drawFinale(c, g, prompts) {
   if (g.job === 'boss') drawEngineAct(c, g, s)
   else drawNightAct(c, g, s)
 }
-function objectiveText(g, e, s) {
-  if (s.phase === 3)
-    return s.escaped ? 'CLEAR' : 'SURVIVE   ' + (Math.ceil(s.remaining * 10) / 10).toFixed(1) + ' S'
-  if (g.brake) return brakeHint(g)
-  if (s.duel && !s.backfire && g.players.some(p => canKickPin(g, e, p)))
-    return 'KICK THE GREEN PIN'
-  if (e.shroud) return 'BREAK THE LAMPS'
-  if (s.heart) {
-    const h = e.heart
-    const exposed = h.ready.some(
-      (v, i) => v && h.hp[i] > 0 && !(h.age < h.lead + 10 && (h.twin || h.vent === i)),
-    )
-    return exposed ? 'FIRE FROM MINT ZONES' : h.cut ? 'DODGE THE RETURN' : 'DODGE TO EXPOSE COILS'
-  }
+// Keep the footer for state only. The arena shows which action is available.
+function phaseStatus(g, e, s) {
+  if (s.phase === 3) return s.escaped ? 'CLEAR' : (Math.ceil(s.remaining * 10) / 10).toFixed(1) + ' S'
   if (s.backfire) {
-    const h = e.backfire
-    if (h.cancelled) return 'COUNTER'
-    if (h.sealed) return h.reply ? 'DODGE REBOUND' : 'RED / DODGE'
-    if (h.age >= h.lead) return 'DODGE'
-    if (e.kickHeat > 0) return 'COOLING'
-    if (h.first != null) return 'P' + (2 - h.first) + ' KICK TO FINISH'
-    return 'KICK ON GREEN'
+    if (e.backfire.cancelled) return 'COUNTER'
+    return e.kickHeat > 0 && !e.backfire.sealed && e.backfire.age < e.backfire.lead ? 'COOLING' : ''
   }
-  const main = g.totalLegs === 24
-  if (s.duel) {
-    if (e.loaded) return main ? 'FULL / BACKFIRE NEXT' : 'LOADED / DODGE'
-    return main ? 'FIRE / FULL = BACKFIRE' : 'FIRE TO LOAD CHARGE'
-  }
+  if (s.duel && e.loaded) return g.totalLegs === 24 ? 'FULL / BACKFIRE NEXT' : 'LOADED'
   if (g.raidEvent) return 'BACKUP / ' + raids[g.raidEvent.kind][0]
-  if (s.phase === 2) return main ? 'FIRE TO EXPOSE COILS' : 'BREAK IT THEN ESCAPE'
-  return 'FIRE AT THE ENGINE'
+  return ''
 }
 
 export function drawFinalBar(c, g, e) {
@@ -212,7 +187,7 @@ export function drawFinalBar(c, g, e) {
     night = g.job === 'ghost',
     accent = night ? '#acf1ff' : gold
   const pulse = clamp(s.progress || 0, 0, 1)
-  const objective = objectiveText(g, e, s)
+  const status = phaseStatus(g, e, s)
   bossMeter(c, night ? 'Last Lantern' : 'Old Ironsides', [e], {
     locked: g.brake || e.shroud,
     accent,
@@ -223,22 +198,8 @@ export function drawFinalBar(c, g, e) {
   text(c, s.phase + 1 + '/4  ' + phaseName(g), 10, 275, last ? mint : cream)
   const light = g.difficulty === 0 || (!last && s.light)
   if ((last || s.duel || s.heart) && !s.escaped)
-    text(
-      c,
-      last
-        ? (light ? '1 HP PER HIT' : '2 HP PER HIT')
-        : e.read?.cue
-          ? e.read.cue + (light ? ' / 1 HP' : ' / 2 HP')
-          : light
-            ? '1 HP PER HIT'
-            : 'HEAVY / 2 HP',
-      256,
-      275,
-      '#ff7866',
-      1,
-      'center',
-    )
-  text(c, objective, 499, 275, last || g.brake || e.shroud ? mint : gold, 1, 'right')
+    text(c, light ? '1 HP PER HIT' : '2 HP PER HIT', 256, 275, '#ff7866', 1, 'center')
+  if (status) text(c, status, 499, 275, last ? mint : gold, 1, 'right')
   if (!last && !s.escaped) {
     const hot = s.backfire && e.backfire.open
     attackTimer(c, pulse, hot ? mint : pulse > 0.73 ? red : accent)

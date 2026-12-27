@@ -55,7 +55,6 @@ export function openSpecial(g, e, h, crew, a, index, total) {
       q.pin = clamp(round(p.x + side * (25 + toss * 60)), 28, 484)
     }
     h.hint = 'Shoot the knot'
-    q.note = q.low ? 'Or jump the thread' : 'Or drop below'
     q.tip = 'Shoot the glowing knot to cut the thread, or dodge the red band.'
   } else if (e.guardian === 'bells') {
     // Travel across the car, never teleport a pulse onto a waiting pilot.
@@ -76,11 +75,9 @@ export function openSpecial(g, e, h, crew, a, index, total) {
       q.speed = (512 + 2 * q.r) / h.duration
       q.twin = { dir: -q.dir, x: 512 - q.x, low: q.low, edge: q.edge, r: q.r, speed: q.speed }
     }
-    q.note = q.echo ? 'Kick on mint to stop the echo' : 'Kick on mint to send it back'
     q.tip = 'Jump a low pulse or drop under a high one. Kick on mint to return it.'
   } else {
     h.hint = 'Grab the gold'
-    q.note = 'Steal the coin or clear the blast'
     q.tip = 'Touch gold before it bursts for bonus scrap. Outside the red circle is safe.'
     // The coin lands on the deck. A player already in the air can
     // deliberately stay outside its radius instead of chasing it.
@@ -101,7 +98,6 @@ export function openSpecial(g, e, h, crew, a, index, total) {
       }
     }
   }
-  if (heavy) q.note += ' / 2 HP'
   q.left = h.delay
   a.sound(g, 'warning', e.x)
 }
@@ -114,6 +110,13 @@ export function threadEdge(q, x) {
 const inPath = (q, p) => (q.low ? p.y > threadEdge(q, p.x) : p.y < threadEdge(q, p.x))
 const range = (q, p) => hypot(p.x - q.x, p.y - q.y)
 const approaching = (q, p) => (p.x - q.x) * q.dir
+
+// Give the boot time to draw back, even at the launch wall. This is
+// only a visual wind-up. canRing still owns the real contact window.
+export function windingRing(q, p, wait) {
+  const left = (approaching(q, p) - q.r) / q.speed + wait
+  return !q.returned && inPath(q, p) && left > 0 && left <= 0.46
+}
 
 export function canRing(q, p) {
   const d = approaching(q, p)
@@ -177,10 +180,8 @@ function returnStrike(g, e, h, q, p, a) {
     const scrap = (g.mod === 'jackpot' ? 6 : 3) + (bonus ? 2 : 0)
     g.scrap += scrap
     h.hint = '+' + scrap + ' scrap'
-    q.note = 'Gold stolen'
   } else {
     h.hint = q.signature === 'bells' ? 'Return chime' : 'Thread cut'
-    q.note = 'Counter'
     if (q.signature === 'loom' && (g.m.pierce || g.cargo?.needle || g.oddities?.includes('guillotine'))) {
       q.slice = true
       h.hint = 'Double cut'
@@ -227,7 +228,6 @@ export function echoSpecial(g, e, h, a) {
   e.mode = 'wind'
   q.left = h.delay
   h.hint = q.low ? 'Jump the echo' : 'Drop below'
-  q.note = 'Kick on mint / 2 HP'
   a.sound(g, 'warning', q.x)
 }
 

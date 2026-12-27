@@ -1,11 +1,40 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { guardianField } from '../guardian-art.js'
-import { playSpecial, windSpecial } from '../guardian-specials.js'
+import { canRing, playSpecial, windSpecial } from '../guardian-specials.js'
 import { mint, gold, cream } from '../ink.js'
 
 const lit = '#fffdea'
 const slot = (pilot, x) => ({ pilot, x, top: 30, bottom: 244, slope: 0, half: 40 })
+
+test('The bell winds up at the launch wall and only snaps mint inside the live return window', () => {
+  for (const dir of [1, -1]) {
+    const x = dir > 0 ? 0 : 512
+    const p = { hp: 7, x: x + dir * 90, y: 234, springs: 1, dashCD: 0 }
+    const q = { signature: 'bells', dir, speed: 300, r: 15, x: x - dir * 15, low: true, edge: 189 }
+    const h = { phrase: q, age: 0, delay: 1.68, wind: 0 }
+    const cuff = () => {
+      const colors = []
+      guardianField({
+        save() {}, restore() {}, beginPath() {}, rect() {}, clip() {},
+        fillRect(u, v, w, height) {
+          if (w === 7 && height === 2) colors.push(this.fillStyle)
+        },
+      }, { guardian: h, players: [p] }, 0)
+      return colors.at(-1)
+    }
+    assert.equal(cuff(), gold)
+    h.age = h.delay - 0.1
+    assert.equal(cuff(), cream)
+    assert.ok(!canRing(q, p))
+    q.live = h.live = true
+    q.x = x + dir * 30
+    assert.ok(canRing(q, p))
+    assert.equal(cuff(), mint)
+    p.springs = 0
+    assert.equal(cuff(), gold)
+  }
+})
 
 test('Midas marks the actual blast edges from the first frame of a roll or a bounce', () => {
   for (const roll of [54, -54]) for (const lift of [0, 80]) {
