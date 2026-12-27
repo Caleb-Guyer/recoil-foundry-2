@@ -980,6 +980,12 @@ export function trioCue(g, s, e) {
 // The fuse and flash change every tick, but each bomb's blast outline
 // stays fixed. Store its visible scanlines separately from the colors.
 const warnings = new WeakMap()
+// Near the top and bottom of a blast the edge can move twelve pixels
+// between rows. Bridge that distance along the inside of the circle.
+function rimStart(r, j, w) {
+  const y = abs(j)
+  return y < w ? w : round(Math.sqrt(max(0, r * r - (y + 1) ** 2)))
+}
 function blastOutline(c, b, r, lo, hi, charged) {
   const { x, y } = b
   let shape = warnings.get(b)
@@ -989,11 +995,12 @@ function blastOutline(c, b, r, lo, hi, charged) {
       spans = []
     for (let j = lo; j <= hi; j++) {
       const w = round(Math.sqrt(r * r - j * j))
+      const start = rimStart(r, j, w)
       spans.push(w)
       for (const sign of [-1, 1]) {
-        const u = round(x + sign * w)
-        rim.rect(u - 1, round(y + j), 3, 1)
-        light.rect(u, round(y + j), 1, 1)
+        const u = round(x) + (sign < 0 ? -w : start)
+        rim.rect(u - 1, round(y + j), w - start + 3, 1)
+        light.rect(u, round(y + j), w - start + 1, 1)
       }
     }
     shape = { x, y, r, spans, rim, light }
@@ -1020,12 +1027,13 @@ function radius(c, b, charged, r = b.r) {
   } else
     for (let y = lo; y <= hi; y++) {
       const w = round(Math.sqrt(r * r - y * y))
+      const start = rimStart(r, y, w)
       rect(c, b.x - w, b.y + y, w * 2 + 1, 1, charged ? '#f3215254' : '#bc144b38')
-      for (const sign of [-1, 1]) {
-        const x = b.x + sign * w
-        rect(c, x - 1, b.y + y, 3, 1, dark)
-        rect(c, x, b.y + y, 1, 1, charged ? cream : red)
-      }
+      const left = b.x - w, right = b.x + start, width = w - start + 1
+      rect(c, left - 1, b.y + y, width + 2, 1, dark)
+      rect(c, right - 1, b.y + y, width + 2, 1, dark)
+      rect(c, left, b.y + y, width, 1, charged ? cream : red)
+      rect(c, right, b.y + y, width, 1, charged ? cream : red)
     }
   for (let i = 0; i < 28; i++) {
     const a = (i * PI) / 14
@@ -1414,7 +1422,10 @@ function coinMarks(c, t, at, e, players) {
         for (const sign of [-1, 1]) {
           const u = l.v * t.scatter * sign,
             v = -l.u * t.scatter * sign
-          line(c, x + u, y + v, X + u, Y + v, fired ? cream : '#ff644cd2', fired ? 3 : 1)
+          // A translucent red hairline disappears over the mesas. Keep
+          // the hot edge on the exact pellet boundary until the relock.
+          line(c, x + u - 1, y + v - 1, X + u - 1, Y + v - 1, fired ? cream : dark, 3)
+          if (!fired) line(c, x + u, y + v, X + u, Y + v, red)
         }
         ring(c, x, y, t.scatter, red)
       }

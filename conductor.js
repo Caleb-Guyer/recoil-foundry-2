@@ -362,11 +362,16 @@ function express(c, tr, t, tempo) {
   for (let j = 0; j < 512; j += 20) {
     const u = j + (round(t * 48) % 20)
     const at = dir > 0 ? u : 512 - u
-    if ((at - front) * dir < 3 || at < 5 || at > 506) continue
+    const distance = (at - front) * dir
+    if (distance < 3 || at < 5 || at > 506) continue
     for (const sign of [-1, 1]) {
-      if (low && sign < 0 && Math.abs(at - crest) < 27) continue
-      r(c, at - 5, y + sign * 23 - 1, 11, 3, ink)
-      r(c, at - 4, y + sign * 23, 9, 1, until > 0 ? coral : red)
+      // The lower rail of the ground track was sliding along the
+      // deck trim. Keep the useful edge bright against the sunset
+      // and let the headlamp catch the nearest two sleepers.
+      if (low && (sign > 0 || Math.abs(at - crest) < 27)) continue
+      const edge = y + sign * 23 - (sign > 0 ? 1 : 0)
+      r(c, at - 5, edge - 1, 11, 4, ink)
+      r(c, at - 4, edge, 9, 2, distance < 43 ? cream : until > 0 ? coral : red)
     }
   }
   if (low) risingRail(c, crest, y - 23)
@@ -385,8 +390,8 @@ function express(c, tr, t, tempo) {
     c.scale(dir, 1)
     for (const yy of [-10, 0, 10]) r(c, -56, yy, 32, 2, coral)
     r(c, -33, -16, 44, 29, ink)
-    r(c, -35, -21, 33, 7, ink)
-    r(c, -33, -19, 29, 2, coral)
+    r(c, -35, -23, 33, 9, ink)
+    r(c, -33, -22, 29, 2, coral)
     r(c, -30, -13, 23, 18, velvet)
     for (let i = 0; i < 2; i++) r(c, -27 + 10 * i, -11, 7, 9, gold)
     r(c, -7, -9, 32, 21, ink)
@@ -468,7 +473,12 @@ export function conductorField(c, g) {
       }
       const ready = kickTint(g.players, q === first, q === second)
       ticket(c, q, t, ready)
-      if (ready) kickCorners(c, q.x, q.y, 18 + round(1.5 * sin(t * 8)), ready)
+      if (ready) {
+        // The ticket's center crosses the wall before the bracket
+        // fits. Tuck the corners in without shifting the ticket.
+        const size = 18 + round(1.5 * sin(t * 8))
+        kickCorners(c, clamp(q.x, size + 1, 508 - size), min(q.y, 241 - size), size, ready)
+      }
     }
 }
 export function drawConductor(c, g, e, t) {

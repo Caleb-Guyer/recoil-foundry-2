@@ -304,9 +304,11 @@ function hawkField(c, g, s) {
         const step = u + i / count
         if (step > 1) break
         const v = wingPoint(q, step)
-        // Dim the return arc while the first dive is active, then
-        // promote it as the bird turns. A counter removes both paths.
-        if (q.extra && q.type === 'dive' && !s.targets[0].finished) {
+        // Both winches retract toward the same perch. Keep their
+        // overlapping sweeps in the background until the claws drop,
+        // just as the second dive waits for the bird to turn.
+        const sweep = q.type === 'claw' && !live && step > 0.46
+        if (sweep || (q.extra && q.type === 'dive' && !s.targets[0].finished)) {
           if (i % 2 === 0) pen(c, v.x, v.y, steel, 2)
         } else pen(c, v.x, v.y, i % 4 === 0 ? color : gold, i % 4 === 0 ? 3 : 2)
       }
@@ -333,7 +335,7 @@ function hawkField(c, g, s) {
   }
 }
 
-function ingot(c, x, y, cool, t, rolling) {
+function ingot(c, x, y, cool, t, rolling, stompable) {
   if (rolling) {
     disk(c, x, y, 17, dark)
     disk(c, x, y, 14, red)
@@ -354,7 +356,7 @@ function ingot(c, x, y, cool, t, rolling) {
   }
   r(c, x - 10, y - 5, 20, 1, cream)
   for (let j = -4; j <= 4; j++) r(c, x - 4 + abs(j), y + j + 1, 9 - 2 * abs(j), 1, top)
-  if (cool) {
+  if (stompable) {
     const a = R(2 * sin(12 * t))
     for (const d of sides) l(c, x, y - 20 + a, x + d * 6, y - 26 + a, mint, 3)
   }
@@ -409,8 +411,11 @@ function kilnField(c, g, s) {
       // Draw the rolling mould in front of the King's feet below.
       if (s.move === 'wheel' && !land) continue
       const cool = t >= s.cool
-      ingot(c, q.x, q.y, cool, t, false)
-      if (cool && t < s.end && q.sent == null) catchPlate(c, g, q, q.y, 21)
+      // A kicked ingot stays cool on its way back. Retire the stomp
+      // chevron with the boot as soon as it leaves the mould.
+      const stompable = cool && t < s.end && q.sent == null
+      ingot(c, q.x, q.y, cool, t, false, stompable)
+      if (stompable) catchPlate(c, g, q, q.y, 21)
       // Steam vents before the mould unlocks. The ingot stays orange
       // and keeps the full lava boundary until the actual cooling tick.
       if (hot && s.cool - t < 0.38) {
@@ -477,6 +482,8 @@ function wave(c, s, q) {
       y = q.extra ? 189 : 207
     for (let i = 0; i < 4; i++) {
       const at = x + q.dir * (8 + i * 11 + R(sin(12 * s.t) * 4))
+      // A crest can be winding up behind the orange lava surface.
+      for (const d of sides) bar(c, at, y + 5 * d, at + q.dir * 5, y, 5, dark)
       for (const d of sides) bar(c, at, y + 5 * d, at + q.dir * 5, y, 3, i % 2 ? red : cream)
     }
     return

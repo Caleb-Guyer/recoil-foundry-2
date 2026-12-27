@@ -730,13 +730,19 @@ export function fx(c, f, g, load = 0, sparks = f.n) {
     l(c, x, y, x2, y2, cream)
   }
   if (f.type === 'warn') {
-    let a = Math.max(1, Math.floor(Math.hypot(x2 - x, y2 - y) / 6))
-    c.globalAlpha = 0.55 + u * 0.45
+    // Keep the first dots distinct from the sunset and cave silhouettes.
+    // The second gun uses a sparse gold trail through the saw's red turn.
+    const rival = f.silhouette && (g.job === 'baron' || g.job === 'marshal' || g.job === 'twins')
+    const cover = rival && f.battery != null
+    const stride = cover ? 11 : rival ? 8 : 6
+    const a = Math.max(1, floor(Math.hypot(x2 - x, y2 - y) / stride))
+    c.globalAlpha = rival ? 1 : 0.55 + u * 0.45
     for (let i = 0; i < a; i++) {
       const px = x + ((x2 - x) * i) / a,
         py = y + ((y2 - y) * i) / a
-      if (f.patrol || f.silhouette) r(c, px - 1, py - 1, 5, 4, dark)
-      r(c, px, py, 3, 2, u > 0.74 ? cream : red)
+      const h = rival && !cover ? 3 : 2
+      if (f.patrol || f.silhouette) r(c, px - 1, py - 1, 5, h + 2, dark)
+      r(c, px, py, 3, h, u > 0.74 ? cream : cover ? gold : red)
     }
     c.globalAlpha = 1
   }
@@ -1020,7 +1026,11 @@ export function playfield(
       }
     }
   drawSpecimen(c, g, t, prompts)
-  if (g.guardian && !g.finish) guardianField(c, g, t)
+  // After a slam the bell sits in the path of its own pulse. Let the
+  // moving boot cross the shell, still below both pilots and their tags.
+  const pulse = g.guardian?.phrase
+  const ringing = pulse?.signature === 'bells' && g.guardian.live && !pulse.returned
+  if (g.guardian && !g.finish && !ringing) guardianField(c, g, t)
   drawWorldEvents(c, g)
   drawOddities(c, g)
   if (g.loop) {
@@ -1042,6 +1052,7 @@ export function playfield(
     else if (e.kind === 'boss' || (e.x > cam - 57 && e.x < cam + 571)) {
       if (!e.boss || e.hp > 0) machine(c, g, e, t, pads, prompts)
     }
+  if (ringing && !g.finish) guardianField(c, g, t)
   if (!g.finish && g.show?.kind === 'twins' && g.show.trio) springboard(c, g)
   drawFinale(c, g, prompts)
   if (!g.finish && g.show?.rush && !g.show.gate) drawRush(c, g, g.show)
@@ -1102,8 +1113,9 @@ export function playfield(
   for (const p of pilots) {
     if (!p.hp) c.globalAlpha = 0.48
     else if (!pair && p.inv && floor(t * 18) % 2) {
-      // Retain a silhouette against the deep water during a hit blink.
-      c.globalAlpha = e?.kind === 'kraken' ? 0.8 : 0.48
+      // Keep the solo pilot visible through boss scenery and overlapping
+      // warnings, including the short flash after a successful kick.
+      c.globalAlpha = boss ? 0.8 : 0.48
     }
     at(c, p.x, p.y, 1, () => drawHero(c, p, t, pair && p.hp > 0, shoulderRoom(g, p, sx), helmets, load))
     c.globalAlpha = 1

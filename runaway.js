@@ -424,11 +424,11 @@ function route(c, s) {
   }
   for (let i = 0; i < 8; i++) {
     const x = round((i * 64 + 1024 + s.t * d * (s.running ? 220 : 91)) % 512)
-    const y = edge + side * 20
-    for (const v of [-1, 1]) {
-      line(c, x - 2, y - 2, x - 10 * d - 2, y + v * 8 - 2, dark, 5)
-      line(c, x - 1, y - 1, x - 10 * d - 1, y + v * 8 - 1, gold, 3)
-    }
+    // The raised track occupies rows 134–146. Clear the sleepers with
+    // the entire arrow, including during the faster return pass.
+    const y = s.low ? edge + 20 : 120
+    for (const v of [-1, 1]) line(c, x - 2, y - 2, x - 10 * d - 2, y + v * 8 - 2, dark, 5)
+    for (const v of [-1, 1]) line(c, x - 1, y - 1, x - 10 * d - 1, y + v * 8 - 1, gold, 3)
     if (!s.running) {
       const u = x0 - d * (i * 64 + 31),
         w = edge - side * (17 + ((s.t * 61) % 15))

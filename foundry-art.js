@@ -659,6 +659,10 @@ export function colony(c, g, s, e) {
     const q = h.sting,
       u = t - q.at
     if (q.spokes && (!q.sent || (!q.twist && s.index))) {
+      // Both volleys have their own windup. Chase the existing dots
+      // outward once, restarting on the offset spokes after release.
+      const spin = u - q.lead - q.span
+      const wind = q.sent ? (spin - 0.84) / 0.73 : spin / 0.84
       for (const angle of q.spokes)
         ray(
           c,
@@ -666,6 +670,7 @@ export function colony(c, g, s, e) {
           angle + (q.sent ? q.side * (s.hot ? 0.12 : 0.145) : 0),
           184,
           q.sent ? red : gold,
+          12, 0, 54 + wind * 124,
         )
     }
     for (const k of q.brood || []) {
@@ -704,8 +709,8 @@ export function colony(c, g, s, e) {
         for (const d of [-1, 1]) {
           const edge = y + d * (q.high ? 48 : 45)
           if (edge > 245) continue
-          r(c, x - 3, edge - 1, 7, 3, dark)
-          r(c, x - 2, edge, 5, 1, red)
+          r(c, x - 3, edge - 2, 7, 4, dark)
+          r(c, x - 2, edge - 1, 5, 2, red)
         }
       }
       if (lift) risingRail(c, crest, 198)
@@ -874,7 +879,11 @@ export function constellation(c, g, s, e) {
     for (const k of [q.firstFlare, q.flare])
       if (k) {
         for (const theta of k.angles) ray(c, k, theta, s.sky.goal === 3 ? 100 : 256, red)
-        ring(c, k.x, k.y, 9 + R((12 * (k.at - m.frame)) / m.delay), red, 2)
+        // The rim must survive a low flare crossing the sunset or a
+        // second pilot's recording. Hold its center on the shot origin.
+        const radius = 9 + R((12 * (k.at - m.frame)) / m.delay)
+        ring(c, k.x - 1, k.y - 1, radius, dark, 4)
+        ring(c, k.x, k.y, radius, red, 2)
         glint(c, k.x, k.y, 8, pink)
       }
     if (q.caught) {

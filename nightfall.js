@@ -334,7 +334,12 @@ function moon(c, m, t, k) {
   // Keep the lethal radius legible against the clock face. The eye
   // expands to meet this fixed rim, even when the pilot has moved away.
   disk(c, x, y, r, hot ? '#ff4683bf' : '#ad18455a')
-  if (!hot) ring(c, x, y, r, red)
+  if (!hot) {
+    // Separate the fixed blast edge from the rotating clock behind it.
+    // The red rim stays on the hit radius while the pupil opens inside.
+    ring(c, x - 2, y - 2, r, ink, 5)
+    ring(c, x - 1, y - 1, r, red, 3)
+  }
   beads(c, x, y, r, 20, -PI / 2, hot ? cream : red, hot ? 0 : k)
   for (let i = 0; i < 12; i++) {
     const a = (i * PI) / 6 + t * 0.55

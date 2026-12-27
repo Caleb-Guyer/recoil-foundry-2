@@ -401,7 +401,9 @@ export function drawArea(c, g, t) {
           for (const end of [-1, 1]) line(c, edge - 1, y + end * 5 - 1, tip - 1, y - 1, gold, 3)
         }
       }
-  if (g.job === 'pulse' && g.clock < 18 && !replacedWave(g)) {
+  // A direct entry into Dead Ringer can start before the stage clock
+  // reaches 18. Job hazards have already stopped when the keeper arrives.
+  if (g.job === 'pulse' && !g.guardian && g.clock < 18 && !replacedWave(g)) {
     const phase = g.clock % 3,
       lane = [227, 149, 227, 82, 170, 227][Math.floor(g.clock / 3)]
     if (phase < 1.3)

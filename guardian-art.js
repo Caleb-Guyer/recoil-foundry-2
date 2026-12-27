@@ -610,6 +610,7 @@ function thread(c, z, h, t) {
   const live = h.live && !rail
   const offset = h.live && rail ? length * h.progress : 0
   const hot = live ? cream : h.wind > 0.72 ? flame : gold
+  const travel = length * (1 - h.wind) * 0.48
   if (!h.live || !rail)
     plate(
       c,
@@ -628,8 +629,12 @@ function thread(c, z, h, t) {
       y = z.y + d * sign
     for (let i = offset; i < length; i += 15) {
       const n = min(i + 8, length)
-      l(c, x + u * i - 1, y + v * i - 1, x + u * n - 1, y + v * n - 1, dark, 3)
-      l(c, x + u * i, y + v * i, x + u * n, y + v * n, hot)
+      // The shuttles pull the seam taut behind them. Let the existing
+      // edge dashes carry that motion past crossing wires and the moth.
+      const taut = !rail && (live || Math.abs((i + n - length) / 2) >= travel)
+      const width = taut ? 2 : 1
+      l(c, x + u * i - 1, y + v * i - 1, x + u * n - 1, y + v * n - 1, dark, width + 2)
+      l(c, x + u * i, y + v * i, x + u * n, y + v * n, taut && !live ? red : hot, width)
     }
   }
   if (rail) {
@@ -680,7 +685,7 @@ function thread(c, z, h, t) {
   // Two shuttles spool out to meet at the strike frame.
   if (!live)
     for (const side of sides) {
-      const j = length * (0.5 + (1 - h.wind) * side * 0.48)
+      const j = length / 2 + side * travel
       const x = z.x + u * j,
         y = z.y + v * j
       cut(c, x, y, 7, 7, dark)
@@ -800,7 +805,10 @@ function rain(c, z, h, t) {
   }
   if (h.live)
     for (const d of [-4, 0, 4]) r(c, z.x + d - 1, z.y - 24, 3, 21, d ? red : lemon)
-  stampDie(c, z.x, h.live ? z.y : 38, z.r)
+  // Draw the die back into the press to meet its true release
+  // height instead of snapping up on the first live tick.
+  const cock = clamp((h.wind - 0.78) / 0.22, 0, 1)
+  stampDie(c, z.x, h.live ? z.y : 38 + (z.y - 38) * cock, z.r)
 }
 // During the answer to a boss move, leave the openings completely clear.
 // The world-space marks do not follow the pilots as they move.
@@ -1146,8 +1154,6 @@ function weave(c, q, h) {
   const bottom = low ? 244 : edge
   const color = h.live ? cream : h.wind > 0.69 ? flame : rose
   r(c, 0, top, 512, bottom - top, h.live ? '#ea3554a6' : '#d734603c')
-  r(c, 0, edge - 1, 512, 3, dark)
-  r(c, 0, edge, 512, 1, color)
   for (let a = top + 6; a < bottom; a += 13) {
     const u = h.live ? 0 : R(6 * (1 - h.wind))
     for (let j = -12; j < 512; j += 32) {
@@ -1156,6 +1162,9 @@ function weave(c, q, h) {
       l(c, j + 16, a + bend, j + 32, a, color)
     }
   }
+  // Keep the boundary above the moving stitches, just like a pinned edge.
+  r(c, 0, edge - 2, 512, 5, dark)
+  r(c, 0, edge - 1, 512, 3, color)
 }
 function knot(c, q, h, t) {
   const { x, y } = q
@@ -1258,7 +1267,7 @@ function bullion(c, q, h, t, crew) {
         if ((i - 7) / 12 >= h.wind) star(c, U, V, 4, cream)
       } else {
         r(c, X - 2, Y - 2, 5, 5, dark)
-        r(c, X - 1, Y - 1, 3, 3, steel)
+        r(c, X - 1, Y - 1, 3, 3, lilac)
       }
     }
   }

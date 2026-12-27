@@ -991,34 +991,25 @@ function glint(c, x, y, w, col = cream) {
 function diamond(c, x, y, w, h, col) {
   plate(c, col, x - w, y, x, y - h, x + w, y, x, y + h)
 }
-function lane(c, x, y, w, t) {
-  block(c, x - w, y, 2 * w, 244 - y, '#ff37422b')
-  for (let v = 238; v > y; v -= 12) {
-    const yy = v - (floor(t * 44) % 12)
-    if (yy < y) continue
-    for (const side of [-1, 1]) {
-      line(c, x, yy, x + side * 4, yy + 4, dark, 3)
-      line(c, x + 1, yy + 1, x + side * 4 + 1, yy + 5, alertCol(t))
-    }
-  }
-  block(c, x - w, 238, 2 * w, 6, dark)
-  block(c, x - w + 2, 240, 2 * w - 4, 2, alertCol(t))
-}
-// Bell Diver's two ranks can be in the same water. The red rank races
-// up first. The gold rank gathers at the nozzle until the first throw.
-function harpoonLane(c, x, t, waiting = false) {
+// Each chevron keeps a continuous outline, even against bright quartz
+// or foam. A cave-in flips this whole rail with its collision geometry.
+function lane(c, x, top, w, t, waiting = false) {
   const color = waiting ? gold : red
   const stride = 18
   const shift = floor(t * (waiting ? 27 : 54)) % stride
-  block(c, x - 16, 42, 32, 202, '#ff37422b')
-  for (let y = 231 - shift; y >= 42; y -= stride) {
+  block(c, x - w, top, 2 * w, 244 - top, '#ff37422b')
+  for (let y = 231 - shift; y >= top; y -= stride) {
     if (waiting && y > 198) continue
     for (const d of [-1, 1]) line(c, x - 2, y - 1, x + d * 5 - 2, y + 4, dark, 4)
     for (const d of [-1, 1]) line(c, x - 1, y, x + d * 5 - 1, y + 5, color, 2)
     if (!waiting) block(c, x - 1, y, 2, 2, cream)
   }
-  block(c, x - 16, 238, 32, 6, dark)
-  block(c, x - 14, 240, 28, 2, color)
+  block(c, x - w, 238, 2 * w, 6, dark)
+  block(c, x - w + 2, 240, 2 * w - 4, 2, color)
+}
+// The gold second rank gathers at the nozzle until the first throw.
+function harpoonLane(c, x, t, waiting = false) {
+  lane(c, x, 42, 16, t, waiting)
 }
 function harpoon(c, x, y, t) {
   const h = 244 - y
@@ -1447,8 +1438,8 @@ export function clockFace(c, e, t, preview = true) {
         if (!prev || hypot(v[0] - prev[0], v[1] - prev[1]) > 9) {
           if (prev && hypot(v[0] - prev[0], v[1] - prev[1]) < 32)
             line(c, prev[0], prev[1], v[0], v[1], dark)
-          disk(c, v[0], v[1], 2, dark)
-          disk(c, v[0], v[1], 1, e.mode === 'read' ? pink : alertCol(t))
+          disk(c, v[0], v[1], 3, dark)
+          disk(c, v[0], v[1], 2, e.mode === 'read' ? pink : gold)
           prev = v
         }
       }
@@ -1481,13 +1472,20 @@ export function clockFace(c, e, t, preview = true) {
       const u = d * cos(e.angle),
         v = d * sin(e.angle)
       if (e.mode === 'dial') {
-        for (let i = 36; i < reach; i += 10) disk(c, e.x + u * i, e.y + v * i, 2, alertCol(t))
+        // The still hand marks the start. Run a single highlight round
+        // the existing arc in the actual direction of the upcoming sweep.
+        const lead = R(16 * progress(e))
+        for (let i = 45; i <= reach; i += 10) {
+          const x = e.x + u * i, y = e.y + v * i
+          disk(c, x, y, 3, dark)
+          disk(c, x, y, 2, e.cd < 0.3 ? red : gold)
+        }
         for (let j = 0; j < 17; j++) {
           const ang = e.angle + e.arc * (j / 16)
           const x = e.x + cos(ang) * d * 73,
             y = e.y + sin(ang) * d * 73
-          disk(c, x, y, 2, dark)
-          disk(c, x, y, 1, j / 17 < progress(e) ? gold : pink)
+          disk(c, x, y, j === lead ? 5 : 3, dark)
+          disk(c, x, y, j === lead ? 4 : 2, j === lead ? cream : j < lead ? gold : pink)
         }
       } else {
         const x = e.x + u * reach,
@@ -1618,8 +1616,11 @@ function boreWarnings(c, e, t) {
     // The nose is 70 pixels ahead of the axle. Lift the old arrows at
     // the next section of rail instead of pinning them to the cab.
     const nose = e.x + dir * 70
-    for (let x = 4; x <= 504; x += 14)
-      if ((x - nose) * dir > 0) block(c, x, y, 8, 2, alertCol(t))
+    for (let x = 4; x <= 504; x += 14) {
+      if ((x - nose) * dir <= 0) continue
+      block(c, x - 1, y - 1, 10, 4, dark)
+      block(c, x, y, 8, 2, charging ? cream : e.cd < 0.35 ? red : gold)
+    }
     const crest = mix(from, to, (elapsed + 0.84) / span) + dir * 70
     risingRail(c, crest, 202)
   } else if (e.mode === 'tunnel') {
@@ -1895,6 +1896,7 @@ function fieldArt(c, f, t) {
         }
         for (let y = 77; y < 238; y += 38) {
           const v = y + R(16 * q)
+          for (const d of [-1, 1]) line(c, x - 1, v - 1, x + d * 5 - 1, v - 6, dark, 4)
           for (const d of [-1, 1]) line(c, x, v, x + d * 5, v - 5, color, 2)
         }
       }
