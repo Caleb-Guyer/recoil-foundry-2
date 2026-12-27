@@ -66,7 +66,8 @@ function run(job, seats, seed, delay, scenario) {
       const frame = img.data()
       const pixels = new Uint32Array(frame.buffer, frame.byteOffset, 512 * 288)
       const pilots = g.players.map((p, id) => ({ id, x: Math.round(p.x), y: Math.round(p.y + 10) }))
-      const events = test.see(pixels, pilots, t) ?? []
+      const riders = job === 'kraken' ? pilots.filter(p => g.players[p.id].hp) : pilots
+      const events = test.see(pixels, riders, t) ?? []
       if (events.length) capture('seen')
       for (const { id, name, input, frames = 1, offset = 0 } of events) {
         if (!pilots[id] || !Number.isInteger(offset) || offset < 0 || !(frames > 0)) throw Error('Invalid reaction')

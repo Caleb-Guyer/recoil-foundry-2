@@ -5,9 +5,10 @@ import { stage, start } from '../run.js'
 import { step } from '../sim.js'
 import { dark, cream, red, mint, gold } from '../ink.js'
 import { seat } from '../combat-ui.js'
-import { pilotTags } from '../pilot-hud.js'
+import { drawTags, pilotTags } from '../pilot-hud.js'
 import { springboard } from '../showdown-trio.js'
 import { showField } from '../show-view.js'
+import { scenario } from './reaction-rivals.mjs'
 
 function encounter(job, seats = 1) {
   const g = start(612694, ['rivet', 'scatter'].slice(0, seats), fresh(), false, true,
@@ -190,12 +191,96 @@ test('The moving latch leads both reversals, while only a real kick can light it
       assert.equal(before(x + 4, y), gold)
       assert.equal(before(v.x - 22, v.y - 8), seat(p))
       assert.notEqual(before(v.x + 25, v.y + 25), seat(p))
-      assert.notEqual(before(v.x + 18, v.y), mint)
+      assert.equal(before(v.x + 18, v.y), cream)
+      // An imminent impact breaks the approach. Never suppress a live catch.
+      Object.assign(p, { inv: 0, dash: 0 })
+      g.enemy.push({ x: p.x - 9 * d, y: p.y - 2, vx: 0, vy: 0, r: 6 })
+      assert.equal(field(g)(v.x + 18, v.y), gold)
+      p.inv = 0.5
+      assert.equal(field(g)(v.x + 18, v.y), cream)
+      g.enemy.pop()
       p.springs = 0
       assert.equal(field(g)(v.x - 22, v.y - 8), cream)
       Object.assign(p, { x: v.x, y: v.y, springs: 1 })
       assert.equal(field(g)(v.x + 25, v.y + 25), seat(p))
     }
+  }
+})
+
+test('The cable heats upward, then the valve repeats the jet stroke before release', () => {
+  for (const seats of [1, 2]) {
+    const g = encounter('kraken', seats), s = g.show, v = s.tide
+    s.index = 1
+    Object.assign(v, { x: 252, y: 105, hooks: [{ x: 48, y: 236 }] })
+    s.age = 1.46 / s.scale - 0.85
+    assert.equal(field(g)(48, 163), gold)
+    s.age += 0.34
+    const rope = field(g)
+    assert.equal(rope(48, 160), cream)
+    assert.equal(rope(48, 163), red)
+    assert.equal(rope(48, 93), gold)
+    v.hooks = null
+    s.age = v.rise + 1.13 - 0.84
+    assert.equal(field(g)(252, 126), cream)
+    s.age += 0.36
+    const lifted = field(g)
+    assert.equal(lifted(252, 118), cream)
+    assert.equal(lifted(262, 123), cream)
+    assert.equal(lifted(234, 105), gold)
+    v.drain = s.age
+    assert.notEqual(field(g)(262, 123), cream)
+  }
+})
+
+test('A covered valve can change hands between kicks and a lone P2 keeps the right controls', () => {
+  const test = scenario('kraken', 2)
+  const g = encounter('kraken', 2), s = g.show, v = s.tide
+  Object.assign(v, { open: true, x: 256, y: 145 })
+  s.age = v.rise + 1.2
+  const read = (seat, t, pilots) => {
+    for (const p of g.players)
+      Object.assign(p, { x: seat === p.id ? 256 : 64, y: 145, springs: 1, dashCD: 0, kickHeld: false })
+    const at = field(g), a = new Uint32Array(512 * 288)
+    // Leave the center dark to simulate a pilot over the boot.
+    for (let y = 133; y <= 157; y++) for (let x = 231; x <= 281; x++) {
+      if (Math.abs(x - 256) < 15) continue
+      const ink = at(x, y)
+      if (ink) a[y * 512 + x] = parseInt('ff' + ink.slice(5, 7) + ink.slice(3, 5) + ink.slice(1, 3), 16)
+    }
+    return test.see(a, pilots, t)
+  }
+  const both = [0, 1].map(id => ({ id, x: 256, y: 155 }))
+  const drain = events => events.filter(e => e.input.kick).map(e => e.id)
+  assert.deepEqual(drain(read(1, 0, both)), [1])
+  assert.deepEqual(drain(read(0, 6, both)), [0])
+  assert.deepEqual(drain(read(0, 9, both)), [])
+  const lone = read(1, 48, [{ id: 1, x: 100, y: 155 }])
+  assert.ok(lone.some(e => e.input.move === 1))
+  assert.ok(lone.every(e => e.id === 1))
+})
+
+test('Bell Diver keeps both air gauges clear of the deck and each other without adding a label', () => {
+  for (const seats of [1, 2]) {
+    const g = encounter('kraken', seats), v = g.show.tide
+    for (const p of g.players) {
+      Object.assign(p, { x: 504, y: 234, hp: p.id ? 1 : 5 })
+      v.air[p.id] = p.id ? 0.8 : 0.4
+    }
+    const tags = pilotTags(g, 0, 10, true)
+    assert.equal(tags.length, seats)
+    const bars = []
+    drawTags({ fillRect(x, y, w, h) {
+      if (this.fillStyle === gold || this.fillStyle === red) bars.push({ x, y, w })
+    } }, g, tags)
+    assert.equal(bars.length, seats)
+    assert.ok(bars.every(b => b.y < 228 && b.x + b.w <= 510))
+    if (seats === 1) assert.ok(tags[0].airOnly)
+    else {
+      const [a, b] = bars
+      assert.ok(a.y !== b.y || a.x + a.w <= b.x || b.x + b.w <= a.x)
+    }
+    v.drain = g.show.age
+    assert.ok(pilotTags(g, 0, 10, true).every(t => !t.air))
   }
 })
 

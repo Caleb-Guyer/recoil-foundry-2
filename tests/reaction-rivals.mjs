@@ -55,12 +55,25 @@ function spentJet(a, p) {
 // side. Their inner spacing and two rows of rivets exclude the jets.
 function openShutters(a) {
   for (let i = 512 * 70; i < 512 * 188; i++) {
-    if (a[i] !== mint || a[i + 36] !== mint || a[i - 1] !== mint || a[i + 37] !== mint) continue
-    if (a[i - 10 * 512] !== mint || a[i + 10 * 512] !== mint ||
-        a[i - 10 * 512 + 36] !== mint || a[i + 10 * 512 + 36] !== mint) continue
+    const rim = a[i]
+    if ((rim !== mint && rim !== cream) || a[i + 36] !== rim || a[i - 1] !== rim || a[i + 37] !== rim) continue
+    if (a[i - 10 * 512] !== rim || a[i + 10 * 512] !== rim ||
+        a[i - 10 * 512 + 36] !== rim || a[i + 10 * 512 + 36] !== rim) continue
+    if (rim === cream) {
+      let solid = true
+      for (let j = -11; j <= 11; j++) {
+        const k = i + j * 512
+        if (a[k] !== rim || a[k + 36] !== rim || a[k + 1] !== rim || a[k + 35] !== rim) {
+          solid = false
+          break
+        }
+      }
+      if (!solid) continue
+    }
     const c = a[i - 4 - 8 * 512]
-    if ((c === cream || c === cyan || c === orange) && a[i + 40 + 8 * 512] === c)
-      return { x: i % 512 + 18, y: Math.floor(i / 512), ready: true }
+    if ((c === cream || c === cyan || c === orange) && a[i + 40 + 8 * 512] === c &&
+        (rim === mint || (a[i + 2] === dark && a[i + 34] === dark)))
+      return { x: i % 512 + 18, y: Math.floor(i / 512) - (rim === cream ? 2 : 0), ready: rim === mint, lifted: rim === cream }
   }
 }
 
@@ -73,9 +86,117 @@ function rider(a, pilots, wheel) {
     const i = (wheel.y + (wheel.lifted ? 2 : 0)) * 512 + wheel.x + dx
     const color = a[i - 22 - 8 * 512]
     if ((color === cyan || color === orange) && a[i + 22 + 8 * 512] === color)
-      return pilots[Number(color === orange)]
+      return pilots.find(p => p.id === Number(color === orange)) ?? nearest(pilots, wheel)
   }
   return nearest(pilots, wheel)
+}
+
+// Break off an approach for an urgent trip to the surface when the
+// depleted gauge and low-health heart are visible on the same badge.
+function shortOfAir(a, p) {
+  if (p.y < 237) return false
+  const rim = 0xff271312, empty = 0xff533936, heart = 0xff6576ff
+  for (let y = p.y - 32; y < p.y - 12; y++) {
+    for (let x = Math.max(3, p.x - 16); x <= Math.min(505, p.x + 16); x++) {
+      const i = y * 512 + x
+      if (a[i] !== empty || a[i - 1] !== 0xff47bcff) continue
+      if (a[i - 3] !== a[i - 1] || a[i - 1 + 512] !== a[i - 1] ||
+          a[i + 512] !== empty || a[i + 2] !== empty || a[i - 512] !== rim || a[i + 1024] !== rim) continue
+      const center = i - 7 * 512
+      if (a[center - 3] === heart && a[center - 1] === heart && a[center] === heart) return true
+    }
+  }
+}
+
+// The warning travels up the cable in pairs of cream-tipped red links.
+function risingHook(a, p) {
+  const red = 0xff3753ff
+  for (let y = 50; y <= 210; y += 10) {
+    for (let x = Math.max(p.x - 22, 4); x <= Math.min(p.x + 22, 507); x++) {
+      const i = y * 512 + x
+      if (a[i] !== cream || a[i + 3 * 512] !== red || a[i - 2] !== cream || a[i + 2] !== cream) continue
+      if (a[i + 10 * 512] === cream && a[i + 13 * 512] === red && a[i + 3 * 512 - 2] === dark &&
+          a[i + 3 * 512 + 2] === dark) return x
+    }
+  }
+}
+
+// A matched pair of folded brass plates under the boot rises like
+// the jet tread. Find the center crease and both cream shoulders.
+function risingLip(a, w) {
+  const gold = 0xff47bcff
+  for (let y = w.y + 12; y <= w.y + 23; y++) for (let x = w.x - 2; x <= w.x + 3; x++) {
+    const i = y * 512 + x
+    if (a[i] !== cream || a[i - 512] !== dark || a[i + 2 * 512] !== gold) continue
+    if (a[i + 5 * 512 - 10] === cream && a[i + 5 * 512 + 10] === cream &&
+        a[i + 7 * 512 - 10] === gold && a[i + 7 * 512 + 10] === gold) return true
+  }
+}
+
+// Each pilot has a separate spring. The first surviving pilot steers
+// for the valve, and either can ride a jet or kick on a handoff.
+function bellCrew() {
+  const lifted = [-Infinity, -Infinity], kicked = [-Infinity, -Infinity]
+  const dodged = new Set(), previousY = []
+  let approach = -Infinity, jumped = -Infinity, lead = 0
+  return {
+    limit: 335,
+    prepare: position,
+    base: (t, id) => id === lead ? { fire: true } : { ...buttons(t, id), kick: false },
+    see(a, pilots, t) {
+      const pilot = pilots[0]
+      if (!pilot) return
+      lead = pilot.id
+      const wheel = boots(a, 2, true)[0] ?? openShutters(a)
+      const steps = []
+      for (const p of pilots) {
+        const last = previousY[p.id]
+        previousY[p.id] = p.y
+        // If the hook pins us between its cable and a wall, the only
+        // way out is through the lane before the barb lifts.
+        if (!dodged.has(p.id) && (p.x < 32 || p.x > 480) && risingHook(a, p)) {
+          dodged.add(p.id)
+          steps.push({ id: p.id, name: 'hook', input: { move: p.x < 256 ? 1 : -1, fire: false }, frames: 16 })
+        }
+        if (t - lifted[p.id] < 45) continue
+        // Ride a fast plume into the rising jaw, or recover from
+        // well below it. Judge ascent from consecutive 20 Hz samples.
+        const rising = last - p.y > 4
+        const surface = shortOfAir(a, p)
+        const below = wheel && !wheel.ready && !wheel.lifted && Math.abs(wheel.x - p.x) <= 106 &&
+          p.y >= wheel.y && (rising || p.y - wheel.y >= 60)
+        if (surface || (below && risingLip(a, wheel))) {
+          lifted[p.id] = t
+          steps.push({ id: p.id, name: surface ? 'surface' : 'lift', input: { jump: true } },
+            { id: p.id, name: 'recoil', input: { down: true, fire: true, hold: true }, frames: 15 })
+        }
+      }
+      if (!wheel) return steps
+      const dx = wheel.x - pilot.x
+      if (Math.abs(dx) > 64 && t - approach >= 9) {
+        approach = t
+        steps.unshift({ id: lead, name: 'approach', input: { move: Math.sign(dx), fire: false }, frames: 12 })
+      }
+      // Both heights can leave a rider on the deck below kick range.
+      const overhead = Math.abs(dx) < 116
+      if (!wheel.ready && t - jumped > 42 && pilot.y > 237 && (overhead || spentJet(a, pilot))) {
+        jumped = t
+        steps.push({ id: lead, name: overhead ? 'valve' : 'spent jet', input: { jump: true } },
+          { id: lead, name: 'hold', input: { hold: true }, frames: 22 })
+      }
+      if (wheel.ready || wheel.lifted) {
+        const { id } = rider(a, pilots, wheel)
+        if (t - kicked[id] >= 42) {
+          kicked[id] = t
+          steps.push({ id, name: 'drain', input: { kick: true } })
+        }
+      }
+      return steps
+    },
+    outcome(g) {
+      if (g.show?.tide?.drain != null) return 'hit'
+    },
+  }
 }
 
 function coin(a) {
@@ -91,42 +212,7 @@ export function scenario(job, seats) {
   const sent = new Set()
   const lastY = [], still = []
   const lastBoot = []
-  let approach = -Infinity, jumped = -Infinity, kicked = -Infinity
-  if (job === 'kraken') return {
-    limit: 335,
-    prepare: position,
-    base: (t, id) => id ? { ...buttons(t, id), kick: false } : { fire: true },
-    see(a, pilots, t) {
-      const wheel = boots(a, 2, true)[0] ?? openShutters(a)
-      if (!wheel) return
-      const steps = []
-      const dx = wheel.x - pilots[0].x
-      // Keep walking until the valve is about one reaction away. Check
-      // again as the pilot gets pushed back or carried up by the water.
-      if (Math.abs(dx) > 64 && t - approach >= 9) {
-        approach = t
-        steps.push({ id: 0, name: 'approach', input: { move: Math.sign(dx), fire: false }, frames: 12 })
-      }
-      // A high bell can swing back above a grounded rider after the
-      // jet has launched or after a harpoon has knocked them down.
-      const high = wheel.y < 135 && Math.abs(dx) < 116
-      if (!wheel.ready && t - jumped > 42 && pilots[0].y > 237 && (high || spentJet(a, pilots[0]))) {
-        jumped = t
-        steps.push({ id: 0, name: high ? 'high valve' : 'spent jet', input: { jump: true } },
-          { id: 0, name: 'hold', input: { hold: true }, frames: 22 })
-      }
-      if ((wheel.ready || wheel.lifted) && t - kicked >= 42) {
-        const { id } = rider(a, pilots, wheel)
-        kicked = t
-        steps.push({ id, name: 'drain', input: { kick: true } })
-      }
-      return steps
-    },
-    outcome(g) {
-      const v = g.show?.tide
-      if (v?.drain != null) return 'hit'
-    },
-  }
+  if (job === 'kraken') return bellCrew()
   return {
     limit: 250,
     prepare: position,

@@ -22,7 +22,7 @@ Highlight **Pair** on an early ticket to see how it works with a part you alread
 
 On Easy, press X for **Choose gear** if you want to pick your own loadout, try Express or find all the optional pickups from the beginning. Once you clear three legs, reach 90 XP or win a run, Enter goes straight to gear selection. Use **Q** on Easy for **Ride now** on an established career, including when introducing a friend. On a controller, use A to confirm, X for Choose gear and Y for the returning player's Ride now shortcut.
 
-This 62nd desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 24 weapon evolutions, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
+This 63rd desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 24 weapon evolutions, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
 
 ## Weapon evolutions
 
@@ -657,6 +657,7 @@ These separate checks use the same detached canvas as the opening tests. They sa
 
 - `node tests/late-rivals.mjs` branches from live exchanges in seven fights at 250 and 400 ms delays. It probes counter opportunities, skipping the Baron's spike turns. A counter, a clean pass, a miss and a missing cue are separate outcomes. An unavailable kick can leave a pilot without a cue.
 - To compare the same exchanges against an earlier checkout, run `node tests/late-rivals.mjs digger,kraken 15,24 1347,5426 --art ../previous-build` and repeat without `--art`. Only the renderer changes. Both runs use the current simulation, pixel detectors and controls. A safe pass on Motherlode avoids the drill but earns no wall break. A missed drain on Bell Diver means the valve expired, even if the pilot survived.
+- Bell Diver’s pilot follows the rising cable and the lower edge of the valve. Each seat can react to the kick separately. When P1 is down, P2 takes over the approach. Use the same test script on both versions when comparing the art. To check the older control strategy as well, run the previous checkout’s script with `--art` pointing at this one. A missed approach can end before the first kick window.
 - `node tests/full-stitches.mjs` compares jumping on the raised stitch to staying put through Seam Ripper's strike.
 - `node tests/late-loop-reactions.mjs` probes Kestrel's barbs, Kiln King's shock and the Conductor's expresses, including a second check for an overlapping claw.
 - `node tests/escape-reactions.mjs` hands both final escapes to a visual controller for the full sequence, with delays from 250 to 400 ms.

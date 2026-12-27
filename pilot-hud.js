@@ -1,4 +1,4 @@
-import { rect as r, text, clamp, R, cream, mint } from './ink.js'
+import { rect as r, text, clamp, R, cream, mint, gold, red } from './ink.js'
 import { seat, fieldOffset, ink, fog } from './combat-ui.js'
 import { hasShield, wideCover, inCover } from './showdown.js'
 import { reviveTime } from './pressure.js'
@@ -90,14 +90,16 @@ export function finalOrder(g, p, e) {
 function tag(g, p, dx, dy, compact) {
   const shield = p.hp && hasShield(g.show, p)
   const low = p.hp > 0 && p.hp <= 2 && !g.show?.plates?.[p.id]
-  if (g.players.length === 1 && !low && !shield) return
+  const tide = g.show?.tide, spent = tide?.air?.[p.id]
+  const air = p.hp && spent > 0.02 && tide.drain == null && g.show.age < tide.time - 0.85 ? spent : 0
+  if (g.players.length === 1 && !low && !shield && !air) return
   const x = R(p.x) + dx,
     y = R(p.y) + dy
   if (y > 263 || x < -12 || x > 523) return
   const slim = compact && !!p.hp
   const icons = (low || !p.hp ? 11 : 0) + (shield ? 12 : 0)
   const width = slim ? max(13, 4 + icons) : icons ? 19 + icons : 15
-  return { p, x, y, shield, low, slim, width }
+  return { p, x, y, shield, low, slim, width, air }
 }
 
 // A pair hovering in one opening can straddle a pixel boundary for
@@ -229,7 +231,7 @@ const locator = (t) => t.slim && !t.low && !t.shield
 function placePair(g, tags, visible, top, last) {
   const [a, b] = leftSeat(g) === 0 ? tags : [tags[1], tags[0]]
   const both = visible.length === 2
-  const quiet = both && locator(a) && locator(b)
+  const quiet = both && last.crossing && locator(a) && locator(b)
   const gap = abs(a.y - b.y)
   const high = a.y < b.y ? a : b
   const low = high === a ? b : a
@@ -324,7 +326,12 @@ export function pilotTags(g, dx, dy, compact = false) {
   const extra = last.crossing ? 6 : 0
   last.crossing = q?.hp && p.hp && abs(p.x - q.x) < 34 + extra && abs(p.y - q.y) < 26 + extra
   const tags = crew.map((p) => tag(g, p, dx, dy, compact)).filter(Boolean)
-  const visible = compact && !last.crossing ? tags.filter((t) => !locator(t)) : tags
+  const visible = compact && !last.crossing ? tags.filter(t => {
+    if (!locator(t)) return true
+    if (!t.air) return false
+    t.airOnly = true
+    return true
+  }) : tags
   const pair = tags.length === 2
   // Ignore camera shake when choosing a side. Keep paired markers on
   // their row through a crossing until they really need the other edge.
@@ -390,10 +397,23 @@ export function pilotBadge(c, p, x, y, w = 17) {
   text(c, 'P' + (p.id + 1), x + ((w - 11) >> 1), y + 2, ink)
 }
 
+// The old underfoot gauge could disappear behind a grounded rider.
+// Keep it in the same protected slot as the pilot's other indicators.
+function airGauge(c, t, y) {
+  const w = t.width - 4, x = t.left + 2
+  r(c, x - 2, y - 1, w + 4, 4, ink)
+  r(c, x, y, w, 2, '#363953')
+  r(c, x, y, max(1, R(w * (1 - t.air))), 2, t.air > 0.62 ? red : t.air > 0.32 ? gold : '#c8faff')
+}
+
 export function drawTags(c, g, tags) {
   for (const t of tags) {
     const { p, left: x, top: y, width: w, shield } = t
     const tone = seat(p)
+    if (t.airOnly) {
+      airGauge(c, t, y + (t.below ? 3 : 12))
+      continue
+    }
     if (locator(t)) {
       // Two vents, one dome. No names covering a stacked partner.
       const cx = x + (w >> 1),
@@ -404,6 +424,7 @@ export function drawTags(c, g, tags) {
         if (i > 0) r(c, cx - 6 + i, cy + d * (i - 1), 13 - i * 2, 1, tone)
       }
       if (p.id) for (const dx of [-4, 2]) r(c, cx + dx, cy - d * 2, 3, 2, tone)
+      if (t.air) airGauge(c, t, y + (t.below ? 10 : 3))
       continue
     }
     r(c, x, y, w, 15, ink)
@@ -429,6 +450,8 @@ export function drawTags(c, g, tags) {
       r(c, u + 1, y + 5, 9, 3, col)
       r(c, x + 2, y + 12, w - 4, 2, '#65627c')
       r(c, x + 2, y + 12, (w - 4) * min(1, p.revive / reviveTime), 2, mint)
+    } else if (t.air) {
+      airGauge(c, t, y + 12)
     } else if (t.slim) {
       r(c, x + 2, y + 12, w - 4, 2, tone)
     } else {

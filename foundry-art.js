@@ -218,6 +218,81 @@ export function quarry(c, g, s, e) {
   mineArt(c, s)
 }
 
+// The heel can start to lift before the rider reaches the valve. Trace a
+// third of a second of coasting, including decks and the next jet. This
+// forecast never fires a kick. Only the live proximity test lights mint.
+function crossing(g, s, p) {
+  if (!p.hp || p.kickHeld || !p.springs || p.dashCD > 1 / 3) return false
+  const v = s.tide, base = v.surge || v
+  const release = v.surge?.at ?? v.rise + 1.13
+  const gravity = (400 / 60) * (g.m.cloud ? 0.81 : 1) * (g.mod === 'light' ? 0.73 : 1)
+  let { x, y, vx, vy, ground } = p
+  let spent
+  for (let i = 1; i <= 20; i++) {
+    const dt = i / 60, at = s.age + dt
+    if (at >= v.time - 0.85) break
+    // Carry a running stride across the lip. A slow landing brakes.
+    if (ground && abs(vx) < 130) vx *= g.mod === 'frost' ? 0.957 : 0.72
+    vx *= 0.992
+    vy = vy * 0.992 + gravity
+    x = clamp(x + vx / 60, g.left, g.right)
+    const old = y
+    y += vy / 60
+    if (y < g.ceiling) {
+      y = g.ceiling
+      vy = 0
+    }
+    let floor = 234
+    if (vy >= 0 && !(p.drop > dt)) for (const tile of g.tiles) {
+      if (x > tile.x - 4 && x < tile.x + tile.w + 4 && old + 10 <= tile.y + 0.02 && y + 10 >= tile.y)
+        floor = min(floor, tile.y - 10)
+    }
+    ground = y >= floor
+    if (ground) {
+      y = floor
+      vy = 0
+    }
+    if (v.pressure && y >= v.water - 7) for (const j of v.jets) {
+      if (spent === j || j.cd > dt || abs(x - j.x) >= 24) continue
+      spent = j
+      vy = -292
+      ground = false
+      break
+    }
+    if (y > v.water + 6) vy = min(vy, 125)
+    // Do not start a windup through an incoming harpoon. The live
+    // shutters still light instantly if the rider dodges or parries it.
+    if (p.inv <= dt && p.dash <= dt && !g.timeLock) for (const b of g.enemy) {
+      if (b.remove || (b.reply && s.lost?.[p.id])) continue
+      const dx = x - b.x - b.vx * dt, dy = y - b.y - b.vy * dt
+      if (dx * dx + dy * dy < (b.r + 7) ** 2) return false
+    }
+    if (i < 15 || at <= release || p.dashCD > dt) continue
+    const stroke = sin((at - release) * s.scale * 3)
+    const dx = x - (base.x + v.side * 58 * stroke), dy = y - (base.y - 21 * stroke)
+    const distance = dx * dx + dy * dy
+    // Wait for the leading edge, then require a little room to spare.
+    if (i === 15 && distance > 72 * 72) return false
+    const margin = p.fireHeld && p.ready <= dt ? 56 : 66
+    if (distance < margin * margin) return true
+  }
+  return false
+}
+
+// The bottom of the valve is a sprung jaw. It bows up like the jet
+// tread on the way into the first lift and each return. The bright rim
+// takes the place of the existing amber trim, below the boot.
+function springLip(c, x, y, age) {
+  const rise = clamp(age / 0.32, 0, 1)
+  const lift = R(8 * (1 - rise) ** 2)
+  for (let i = -12; i <= 12; i++) {
+    const h = y + 13 + lift + R(abs(i) / 2)
+    r(c, x + i, y + 13, 1, h - y - 7, dark)
+    r(c, x + i, h, 1, 4, gold)
+    r(c, x + i, h, 1, 2, cream)
+  }
+}
+
 // Feed the last links through the moving cleat. Its brass end travels
 // along the bell's actual stroke, so it turns back before the valve does.
 // The chain keeps the same number of links, even on a double reversal.
@@ -293,18 +368,13 @@ function valve(c, g, s, e, ready, near) {
     r(c, x - width, y - 16, 2 * width + 1, 3, gold)
     if (width > 3) r(c, x + clamp(travel, 3 - width, width - 3) - 3, y - 16, 7, 3, cream)
   }
+  let cock = false
   let studs = ready && ready !== mint ? ready : cream
   if (primed || v.open) {
-    // The white heel winds back on approach. Use a short coast with
-    // drag and gravity, leaving one pilot's width inside the radius.
-    // Only the actual kick check can make the boot and shutters mint.
-    let cock = !swings && near && t >= openAt - 0.22 && t <= openAt
-    if (swings && t > openAt - 0.27 && !ready && remaining > lead) {
+    cock = !swings && near && t >= openAt - 0.22 && t <= openAt
+    if (swings && t > openAt - 0.25 && !ready && remaining > 0.25) {
       for (const p of g.players) {
-        if (!p.hp || p.kickHeld || !p.springs || p.dashCD > 0) continue
-        const dx = p.x + p.vx * lead * 0.9 - tipX
-        const dy = min(234, p.y + p.vy * lead * 0.9 + (p.ground ? 0 : 180 * lead * lead)) - tipY
-        if (dx * dx + dy * dy < 56 * 56) {
+        if (crossing(g, s, p)) {
           studs = !cock && g.players.length === 2 ? seat(p) : cream
           cock = true
         }
@@ -320,9 +390,13 @@ function valve(c, g, s, e, ready, near) {
     const edge = x + side * (1 + R(17 * spread))
     const w = max(1, 20 - abs(edge - x))
     r(c, side < 0 ? edge - w + 1 : edge, y - 11, w, 23, rust)
-    r(c, edge - 1, y - 11, 3, 23, ready ? mint : gold)
+    r(c, edge - 1, y - 11, 3, 23, ready ? mint : cock ? cream : gold)
     for (const dy of [-8, 8]) disk(c, x + side * 22, y + dy, 2, studs)
   }
+  const cycle = PI / (3 * s.scale)
+  const age = t - openAt + 0.85
+  if (swings && primed && !ready && !cock && age >= 0 && remaining > 0.55 && age % cycle < 0.58)
+    springLip(c, x, y, age % cycle)
   if (!spread) {
     disk(c, x, y, 9, dark)
     gem(c, x, y, gold)
@@ -392,7 +466,16 @@ export function ocean(c, g, s, e, ready, near) {
   if (v.hooks)
     for (const k of v.hooks) {
       if (k.y < 18) continue
-      for (let h = 40; h < k.y - 10; h += 10) r(c, k.x - 1, h, 3, 5, gold)
+      // The existing dashed cable pulls upward before the barb. Its
+      // leading links stay visible even with a rider over the anchor.
+      const wind = clamp((t - 1.46 / s.scale + 0.85) / 0.85, 0, 1)
+      const head = 226 - 186 * wind
+      for (let h = 40; h < k.y - 10; h += 10) {
+        const hot = h >= head
+        if (hot) r(c, k.x - 3, h - 1, 7, 7, dark)
+        r(c, k.x - 1, h, 3, 5, hot ? red : gold)
+        if (hot && h - head < 30) r(c, k.x - 2, h, 5, 2, cream)
+      }
       r(c, k.x - 2, k.y, 5, 246 - k.y, dark)
       r(c, k.x, k.y, 2, 246 - k.y, steel)
       for (const d of [-1, 1]) {
@@ -409,13 +492,6 @@ export function ocean(c, g, s, e, ready, near) {
     }
   tideArt(c, s, v)
   valve(c, g, s, e, ready, near)
-  for (const p of g.players)
-    if (p.hp && v.air[p.id] > 0.02) {
-      const x = clamp(p.x, 14, 498),
-        yy = min(240, p.y + 15)
-      r(c, x - 13, yy - 2, 26, 5, dark)
-      r(c, x - 11, yy, 22 * (1 - v.air[p.id]), 2, v.air[p.id] > 0.62 ? red : ice)
-    }
 }
 
 // Each honey cell empties from the bottom. The same pair of eyes

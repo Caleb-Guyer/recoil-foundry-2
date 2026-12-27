@@ -56,7 +56,10 @@ function attempt(g, job, seats, delay) {
       battle(c, { g, opts: {}, pilotPads: [] })
       const frame = canvas.data()
       const a = new Uint32Array(frame.buffer, frame.byteOffset, 512 * 288)
-      const pilots = g.players.map((p, id) => ({ id, x: Math.round(p.x), y: Math.round(p.y + 10) }))
+      // A downed seat has no mobile pilot. Keep the original controller
+      // number when P2 is the only rider left on the screen.
+      const crew = job === 'kraken' ? g.players.filter(p => p.hp) : g.players
+      const pilots = crew.map(p => ({ id: p.id, x: Math.round(p.x), y: Math.round(p.y + 10) }))
       for (const event of test.see(a, pilots, t) ?? [])
         queue.push({ ...event, seen: t, start: t + delay + (event.offset ?? 0) })
     }
