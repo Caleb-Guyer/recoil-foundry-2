@@ -29,9 +29,9 @@ function wreck(c, g, e, p, machine, pads, quiet) {
   if (g.loopBoss) scene.loopBoss = { ...g.loopBoss, finished: false }
   if (g.guardian) scene.guardian = { ...g.guardian, counter: false, live: false }
   if (g.conductor) scene.conductor = { ...g.conductor, lit: false }
-  const draw = (x = e.x, y = e.y, patch) =>
+  const draw = (x = e.x, y = e.y, patch, target = c) =>
     machine(
-      c,
+      target,
       scene,
       {
         ...e,

@@ -1,4 +1,4 @@
-import { rect, line, ring, disk, clamp, cream, dark, gold, R } from './ink.js'
+import { canvas, canStamp, rect, line, ring, disk, clamp, cream, dark, gold, R } from './ink.js'
 import { drawMarshalHat } from './marshal.js'
 
 const { PI, sin, cos, abs } = Math
@@ -368,34 +368,40 @@ function diver(c, { x, y }, p, draw) {
   bubbles(c, x, Math.min(b, sea), p * 1.4, 49, 71, 19)
 }
 
+// A compound clip gets applied to every stroke of the animated boss.
+// Instead, draw once at world scale, then copy the disjoint integer spans.
+// One shared plate covers both the full comb and the open eye.
+let plate
+const ox = 60, oy = 58
+function reveal(c, x, y, draw, spans) {
+  if (!canStamp(c)) return draw()
+  plate ??= canvas(132, 123, () => {}).getContext('2d')
+  const left = R(x) - ox, top = R(y) - oy
+  plate.clearRect(0, 0, plate.canvas.width, plate.canvas.height)
+  plate.save()
+  plate.translate(-left, -top)
+  draw(x, y, undefined, plate)
+  plate.restore()
+  spans((dx, dy, w, h) => {
+    c.drawImage(plate.canvas, ox + dx, oy + dy, w, h, R(x) + dx, R(y) + dy, w, h)
+  })
+}
+
 function colony(c, g, { x, y, phase }, p, draw) {
   const f = (g.players.find((a) => a.hp > 0) || g.players[0]).x > x ? 1 : -1
   // A honeycomb of holes opens in the shell, each releasing a worker.
   const t = ease(p, 0.03, 0.46)
   if (t < 1) {
-    c.save()
-    // Take the crown off at the headband before it starts tumbling.
-    const band = R(x) + 10 * f
-    c.beginPath()
-    c.rect(band - 88, R(y) - 53, 70, 33)
-    c.rect(band + 18, R(y) - 53, 70, 33)
-    c.rect(band - 88, R(y) - 20, 176, 90)
-    c.clip()
-    c.beginPath()
-    for (let i = -5; i <= 5; i++)
-      for (let j = -4; j <= 4; j++) {
-        const w = R(12 * (1 - t ** (1 + abs((i * 7 + j * 5) % 4))))
-        if (w)
-          c.rect(
-            R(x) + 12 * i + R((12 - w) / 2),
-            R(y) + 12 * j + (i % 2) * 5 + R((12 - w) / 2),
-            w,
-            w,
-          )
-      }
-    c.clip()
-    draw()
-    c.restore()
+    reveal(c, x, y, draw, (copy) => {
+      // Remove the crown at the headband before it starts tumbling.
+      plate.clearRect(ox + 10 * f - 18, oy - 53, 36, 33)
+      for (let i = -5; i <= 5; i++)
+        for (let j = -4; j <= 4; j++) {
+          const w = R(12 * (1 - t ** (1 + abs((i * 7 + j * 5) % 4))))
+          const inset = R((12 - w) / 2)
+          if (w) copy(12 * i + inset, 12 * j + (i % 2) * 5 + inset, w, w)
+        }
+    })
   }
   for (let i = 0; i < 24; i++) {
     const u = unit(p, (i % 7) * 0.04, 1)
@@ -437,15 +443,12 @@ function eclipse(c, { x, y }, p, draw) {
   const t = ease(p, 0, 0.56)
   const r = R(58 * (1 - t))
   if (r) {
-    c.save()
-    c.beginPath()
-    for (let i = -24; i < 24; i++) {
-      const h = R(r * (1 - ((i + 0.5) / 24) ** 2))
-      c.rect(R(x) + 2 * i, R(y) - h, 2, 2 * h)
-    }
-    c.clip()
-    draw()
-    c.restore()
+    reveal(c, x, y, draw, (copy) => {
+      for (let i = -24; i < 24; i++) {
+        const h = R(r * (1 - ((i + 0.5) / 24) ** 2))
+        if (h) copy(2 * i, -h, 2, 2 * h)
+      }
+    })
     for (let i = -24; i < 24; i++) {
       const h = R(r * (1 - ((i + 0.5) / 24) ** 2))
       const w = R(3 * t)

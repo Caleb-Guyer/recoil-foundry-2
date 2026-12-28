@@ -370,6 +370,10 @@ The diagnostic looks for Chromium's `RequestToDeleteHandlersOnMainThread` trace 
 
 ### Combat worker and frame timings
 
+Version 0.94.1 draws Queen Vesper and Star Reader once per defeat frame on a reusable transparent canvas. The renderer copies the visible pieces of the honeycomb or closing eye onto the battlefield. This avoids applying a complex mask to every stroke of a moving boss. The effect still updates every tick.
+
+For a full check, set `OUT` and `TRACE_OUT` to different JSON file paths and run `npm run bench:loop`. After Chrome exits, run `node tests/frame-trace.mjs path/to/trace.json` on the trace. Compare the display intervals for stops 12 and 36 with the corresponding game callback and canvas timings in `OUT`. Short callback times alone can miss stalls in the rest of the rendering pipeline.
+
 The simulation uses fixed 1/60-second steps. A browser that rounds the refresh period to 16,666 or 16,667 microseconds can otherwise accumulate enough error to skip one update on a steady display. After 600 consecutive callbacks within half a millisecond of 60 Hz, the clock absorbs up to 0.6 ms of accumulated error. Outside that range it keeps the full elapsed time. Pauses and missed callbacks interrupt calibration.
 
 The portable test computes each level's timing percentiles with numeric typed arrays. This avoids running a JavaScript comparison callback thousands of times during the next level's opening frame. The recorded samples, percentile indices and intervals are unchanged. The regular game does not collect those statistics.
@@ -741,12 +745,15 @@ node tests/title-views.mjs
 node tests/loadout-views.mjs
 node tests/reward-views.mjs
 node tests/submenu-views.mjs
+node tests/exit-views.mjs
 node tests/hud-views.mjs
 node tests/hud-views.mjs --loop
 node tests/hud-views.mjs --routes
 node tests/tour-menus.mjs
 node tests/pilot-views.mjs
 ```
+
+`exit-views.mjs` checks both directions of the honeycomb and eclipse animations against the original masks, covering all 216 frames. It also checks that the destination canvas stays free of those clips.
 
 The `--loop` and `--routes` checks replay four 48-leg co-op rides with maxed cargo and mutations. Each checks the first matching combat event or reward state for clipped captions and unwanted prompts. Missing events fail the test. Each leg must match the recording's job, scene, tick count and remaining HP for both pilots. The seeds and loadouts are in `tests/hud-views.mjs`.
 
