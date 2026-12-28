@@ -3,6 +3,7 @@ import { code, freightPairs, waybills, nextEvolution } from './freight.js'
 import { pathFor } from './gun-paths.js'
 import { mutationRank } from './mutations.js'
 import { combinationsFor, openingParts } from './quick-combos.js'
+import { expressPart } from './quick-express.js'
 import { pairs } from './pairing.js'
 import { safePart, safeGoal } from './quick-ticket.js'
 
@@ -64,19 +65,26 @@ function finishPart(g, crowd) {
 function partFor(g, original, plans) {
   const pin = toward(g, g.pin)
   if (pin && safePart(g, pin) && g.choices.some(c => c.id === pin)) return pin
+  const express = total(g) === 10
+  const shortRide = express && !g.loop
 
   // The first path entry is the opening leg, so shop N equips entry N.
+  // On Express, reserve a second follow-up only for a paid or free extra.
   const shop = g.lastShop
   if (shop && g.level - shop <= 2) {
     const { part, extra } = g.path[shop] || {}
-    const related = g.level === shop + 1
-      ? follow(g, extra) || follow(g, part)
-      : follow(g, part) || follow(g, extra)
-    if (related) return related
+    const afterShop = g.level === shop + 1
+    if (afterShop || !shortRide || extra) {
+      const related = afterShop ? follow(g, extra) || follow(g, part) : follow(g, part) || follow(g, extra)
+      if (related) return related
+    }
   }
-  const express = total(g) === 10
   const halfway = total(g) / 2
   const plan = g.level > halfway ? plans[1] : plans[0]
+  if (shortRide) {
+    const next = expressPart(g, plans)
+    if (next) return next
+  }
   // A shop choice still leads. Bring the opening pair into play early
   // even if the first few rewards went to prerequisites or events.
   if ((g.level <= 5 || express) && !fusions.some(([a, b]) => g.m[a] && g.m[b])) {
@@ -139,7 +147,7 @@ function freightFor(g, bills, i, plans) {
   if (nextEvolution(g, original) >= 0) return original
   const [first, second] = plans
   const stamps = (bag[first.a] || 0) + (bag[first.b] || 0)
-  if (needs.length && (stamps || roll(g, 6) % 2)) return pick(g, 7, needs)
+  if (needs.length && (stamps || (total(g) === 10 && !g.loop) || roll(g, 6) % 2)) return pick(g, 7, needs)
   const growth = bills.find(id => nextEvolution(g, id) >= 0)
   if (growth) return growth
   // A link takes one of each item. Four total stamps evolve it.

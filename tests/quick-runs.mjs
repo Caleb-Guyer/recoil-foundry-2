@@ -16,10 +16,12 @@ const { values } = parseArgs({
   options: {
     n: { type: 'string', default: '8' },
     offset: { type: 'string', default: '20' },
+    'express-series': { type: 'boolean' },
     out: { type: 'string' },
   },
 })
 const n = Number(values.n), offset = Number(values.offset)
+const series = values['express-series']
 assert.ok(Number.isInteger(n) && n > 0 && Number.isInteger(offset) && offset >= 0 && offset + n <= 900000)
 const saves = new Map()
 globalThis.localStorage = {
@@ -34,15 +36,16 @@ function pick(a, index) {
 }
 
 function launch(seed, crew, legs) {
-  saves.clear()
+  if (!series) saves.clear()
   const prof = {
     ...fresh(), mastery: { rivet: 3 }, difficultyClears: 3, wins: 3, runs: 20, xp: 600,
     kills: 600, bosses: 15, kicks: 160, air: 72, chain: 10, contracts: 9,
   }
-  saves.set('rf2.express.1', JSON.stringify({ prof }))
+  if (!saves.size) saves.set('rf2.express.1', JSON.stringify({ prof }))
   const a = model()
   assert.equal(a.opts.fullStops, false)
-  pick(a, crew - 1)
+  pick(a, choices(a).indexOf(crew === 1 ? 'Ride solo' : 'Local co-op'))
+  if (a.screen === 'replace') pick(a, choices(a).indexOf('New ride'))
   assert.equal(a.screen, 'difficulty')
   const random = Math.random
   try {
@@ -187,7 +190,8 @@ function ride(seed, crew, legs) {
 
 const runs = []
 console.log('seed crew legs outcome level choices side% saws bombs wrecks mines')
-for (const legs of [10, 24]) for (const crew of [1, 2]) {
+for (const legs of series ? [10] : [10, 24]) for (const crew of [1, 2]) {
+  saves.clear()
   let wins = 0
   for (let i = offset; i < offset + n; i++) {
     const r = ride(100000 + (296542 + i * 104729) % 900000, crew, legs)
@@ -197,5 +201,15 @@ for (const legs of [10, 24]) for (const crew of [1, 2]) {
       r.saws, r.bombs, r.wrecks, r.mines)
   }
   console.log(crew + 'P ' + legs + ' legs won ' + wins + '/' + n)
+  if (series) {
+    const finished = runs.filter(r => r.crew === crew && r.outcome === 'win')
+    const builds = new Set(finished.map(r => {
+      const last = r.attempts.at(-1)
+      return [...last.fused, ...last.evolved].sort().join('/')
+    }))
+    const two = finished.filter(r => r.attempts.find(s => s.level === 7).fused.length >= 2)
+    console.log(builds.size + ' distinct fusion and freight evolution sets, ' +
+      two.length + ' with two fusions by leg 7')
+  }
 }
 if (values.out) writeFileSync(values.out, JSON.stringify(runs) + '\n')

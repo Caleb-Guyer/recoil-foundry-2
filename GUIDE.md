@@ -28,7 +28,9 @@ Highlight **Pair** on an early ticket to see how it works with a part you alread
 
 **Keep moving.** Even if you skip every specimen and locker, Quick can put together combos from ordinary parts and freight. Each of the 15 freight pairs has two sets of parts that work well with it. The seed and your starting weapons and cores shape the first set. Halfway through the ride, Quick looks for a different pair and factors in your weapon evolutions. In co-op, both pilots count. Freight favors a pilot who still needs their first weapon combo and can also evolve unexpected finds from lockers.
 
-Quick tries to get an attack and a fusion working early. For example, you might leave mines with your kicks, then get **Fuse box** to reach past the blast. Another ride might start with aerial bombs and turn landings into rocket volleys. Quick favors finishing crowd effects before the last Main Line rival. In the last stretch it looks for upgrades to your existing gear.
+**On Express**, Quick aims to get one fusion working by the first boss on leg 4 and a different one by the second on leg 7. You might leave electric mines with your kicks, then catch returning saws from your fan volleys. Each new ride tries to avoid the first automatic part and fusions from your last three Express rides. Solo and co-op have separate histories. Continue, boss retries and Same seed keep the original plan. Pins and purchases take priority, so a favorite combo can still come back.
+
+On Main Line, Quick favors finishing crowd effects before the last rival. In the last stretch it looks for upgrades to your existing gear.
 
 Fusions work in both Quick and Full. Equip both parts to trigger the effect automatically. To browse all 16 recipes, pause, open the parts book with **B** and press **X**.
 
@@ -232,6 +234,8 @@ The last two regular stops before a rival can each open with one striped attack.
 The three secret sidings each borrow a move from their guardian. Before the final engine, look for brake grips on the ordinary line or diamonds on the Night Line. Main Line also lets you try firing from the two marked regions. These opportunities are optional and never hold up the train.
 
 ## Comparing Quick stops across seeds
+
+Run `node tests/quick-runs.mjs --express-series --n 32 --offset 151 --out express.json` to play consecutive Easy Express rides. The script keeps one in-memory profile per crew size and reports how many clears had two fusions by leg 7. The count of distinct builds uses the final set of fusions and freight evolutions.
 
 Run `node tests/quick-runs.mjs --n 8 --offset 20 --out quick.json` from the source folder. This plays eight Easy seeds on both Express and Main Line, solo and in co-op. Change the offset to test another group. Every ride starts with Service, Barnstorm and Fence Posts. Co-op adds Buckshot and Riposte. The pilots always take Quickdraw and Dragon's Breath. They pass side deals and pick the first slot at shops.
 

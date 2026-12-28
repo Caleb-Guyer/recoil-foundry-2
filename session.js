@@ -4,6 +4,7 @@ import { newcomer, atDeparture } from './onboarding.js'
 import { takeSpecimen } from './specimens.js'
 import { planStop, boardingTicket, announceTicket } from './quick-stops.js'
 import { quickLoad } from './quick-builds.js'
+import { prepareExpress, rememberExpress } from './quick-express.js'
 import { gunPaths, nextSmith, evolveGun, pathFor } from './gun-paths.js'
 import { heirlooms } from './heirlooms.js'
 import { mutationKeys, mutations, carried } from './mutations.js'
@@ -159,7 +160,10 @@ function board(a, index, automatic = false) {
   delete g.quickStop
   if (a.screen !== 'play') g.lastDecision = g.level - 1
   if (!automatic) g.lastShop = g.level - 1
-  if (automatic) announceTicket(g, load.id, bonus)
+  if (automatic) {
+    rememberExpress(g, a.prof, load.id)
+    announceTicket(g, load.id, bonus)
+  }
   open(a, 'play')
   checkpoint(a)
   save(a)
@@ -554,6 +558,7 @@ function launch(
   if (g.rematch && g.rematch === a.opts.rematch) a.opts.rematch = null
   dress(g, a.opts.looks)
   g.starter = part
+  prepareExpress(g, kit.expressPast)
   a.receipt = null
   g.pup = pup
   g.startPup = pup
@@ -1163,6 +1168,7 @@ export function act(a, key, index) {
           totalLegs: total(g),
           firstStops: original.firstStops,
           rematch: original.rematch,
+          expressPast: g.expressPast ?? [],
         },
       )
   }

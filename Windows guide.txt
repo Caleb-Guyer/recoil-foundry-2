@@ -1,4 +1,4 @@
-RECOIL FOUNDRY 2    /    WINDOWS    /    0.86.0
+RECOIL FOUNDRY 2    /    WINDOWS    /    0.87.0
 
 Press any key, click the game or press a controller button to open the menu.
 Skins lets you paint both pilots and change the title scene.
@@ -15,6 +15,7 @@ The goal is at the top. Esc shows controls, gear and the optional job.
 Kick a marked wreck with E or L. Jump and hold S+F or Down+K to fly.
 Quick stops look for partners for your shop picks and weapon evolutions.
 Ordinary parts and freight can build combos even if you skip every specimen.
+Express varies your opening based on the last three solo or co-op rides.
 Try Cold steel to build toward Thermal shock. At 30 XP, pause and press B
 to pin a part. To pick every ticket, switch Options > Stops to Full.
 On the upgrade screen, Pair marks a part that works with your gear.
