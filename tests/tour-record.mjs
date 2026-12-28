@@ -65,9 +65,17 @@ export function recordTour({
         const u = control(g, p, 'tech', i)
         // The max loadout's orbiting guns can keep fighting while the
         // pilots land. Don't restart Jet Stream just outside pickup range.
-        if (max && g.world?.updraft && g.job === 'quarry') {
+        if (max && g.job === 'quarry') {
           const ore = g.drops.find(d => d.kind === 'ore')
-          if (ore && ore.y >= p.y) u.hold = false
+          if (g.world?.updraft && ore && ore.y >= p.y) u.hold = false
+          // A bubble column can hold both pilots directly above the ore.
+          // Use an unmarked kick to dash down once lined up over the pickup.
+          if (ore && ore.y - p.y > 50 && Math.abs(ore.x - p.x) < 12 &&
+              !p.ground && !p.dashCD && !p.target && p.springs &&
+              g.flora.some(z => z.kind === 'bubble' && Math.abs(z.x - p.x) < 22)) {
+            u.angle = Math.PI / 2
+            u.kick = true
+          }
         }
         return g.show && p.hp ? react(g, p, i, u) : u
       }))

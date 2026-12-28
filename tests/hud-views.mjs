@@ -33,7 +33,8 @@ function caption(word, absent = false) {
   // Check unlit pixels too when testing for absence. A dark rectangle
   // behind a pilot would otherwise match every word in the HUD font.
   const blanks = []
-  if (absent) for (let y = 0; y < 7; y++) for (let x = 0; x < width; x++)
+  // In combat a lit-only "!" can match the stem of the E in GET.
+  if (absent || word === '!') for (let y = 0; y < 7; y++) for (let x = 0; x < width; x++)
     if (!dots.some(([u, v]) => u === x && v === y)) blanks.push([x, y])
   return (color, top, bottom, left = 0, right = 512) => {
     const data = c.getImageData(0, top, 512, bottom - top).data
@@ -340,9 +341,22 @@ for (let i = 0; i <= 585; i++) {
 }
 console.log('HUD checks passed. Pickups, pilot tags, impact shake, boss objectives and spawn markers.')
 
-// Sample uninterrupted co-op rides with both builds maxed. Check
-// surviving HUD text for clipping and old prompts for reappearance.
-async function ride({ pads = [], ...route }, samples, stops = []) {
+// Match the first qualifying game state, regardless of the ticket order or
+// time taken to reach it. Never look at the rendered pixels to select a frame.
+const shield = '#82ecff'
+const red = '#ff5337'
+const engine = g => g.foes.find(e => e.kind === 'boss')
+const heart = g => engine(g)?.heart
+const hunter = (loop, high) => g => !!g.loop === loop &&
+  g.foes.some(e => e.hunter && e.warn > 0 && Math.abs(e.y + g.lift - (high ? 136 : 234)) < 6)
+const winding = g => g.foes.some(e => !e.warn && !e.boss && e.hp > 0 && e.wind > 0.23 &&
+  e.x - g.cam > 10 && e.x - g.cam < 502 && !(e.flareUntil > g.scout?.turn))
+const saws = g => g.raidEvent?.kind === 'twins' && g.raidEvent.t >= 0.12
+const rankTicket = g => g.choices.findIndex(q => !q.raid && !g.m[q.id])
+const raidPay = g => g.loop && g.raid && g.lastJob && g.earned === 30
+const spare = g => g.loop && g.prize.some(k => g.m[k]) && g.prize.some(k => !g.m[k])
+
+async function ride({ pads = [], ...route }, combat, stops = []) {
   const { recordTour } = await import('./tour-record.mjs')
   const { model, tick, act } = await import('../session.js')
   const tape = recordTour({ max: true, loop: true, ...route })
@@ -350,107 +364,120 @@ async function ride({ pads = [], ...route }, samples, stops = []) {
   a.opts.fullStops = true
   const g = startReplay(tape.seed, tape.guns, tape.options, true)
   Object.assign(a, { g, prof: g.profile, two: true, screen: 'play', pilotPads: pads, padHints: !!pads[0] })
-  let n = 0, m = 0, leg = 0, frame = 0
+  let leg = 0, frame = 0, ticks = 0, checks = 0
+  const pending = new Set([...combat, ...stops])
+  function inspect(samples) {
+    for (const sample of samples) {
+      if (!pending.has(sample)) continue
+      const [when, word, color, top, bottom, left, right] = sample
+      if (!when(g, a)) continue
+      let offset = 0
+      if (samples === combat) playfield(c, g, false, pads)
+      else {
+        // The selected raid's risk replaces the news. Preview a non-raid
+        // ticket for the promotion without changing the recorded choice.
+        const cursor = word === 'Rank up - Chief' ? rankTicket(g) : a.cursor
+        render(c, { ...a, cursor })
+        if (a.screen === 'draft' && !g.bonus && g.scrap >= extraCost(g)) offset = 24
+      }
+      try {
+        const check = typeof word === 'function' ? word : caption(word)
+        check(color, top + offset, bottom + offset, left, right)
+      } catch (err) {
+        throw new Error([tape.seed, leg, g.job, frame, a.screen, when].join(' / '), { cause: err })
+      }
+      pending.delete(sample)
+      checks++
+    }
+  }
   for (const u of tape.actions) {
     if (!Array.isArray(u)) {
+      assert.notEqual(a.screen, 'play')
       for (let i = 0; i < tape.menuTicks; i++) tick(a)
-      const stop = stops[m]
-      if (stop && stop[0] === leg && stop[1] === a.screen && stop[2] === !!g.bonus) {
-        const [, , , word, ...bounds] = stop
-        render(c, a)
-        // An affordable extra adds a purchase row beneath the tickets.
-        // Keep the same narrow caption check in both layouts.
-        if (a.screen === 'draft' && !g.bonus && g.scrap >= extraCost(g)) {
-          bounds[1] += 24
-          bounds[2] += 24
-        }
-        caption(word)(...bounds)
-        m++
-      }
+      inspect(stops)
       act(a, u.key, u.index)
       continue
     }
-    const level = (g.loop || 0) * 24 + g.level
-    if (leg !== level) {
-      leg = level
-      frame = 0
-    }
+    assert.equal(a.screen, 'play')
+    if (!frame) leg++
     tick(a, u)
     g.sounds.length = a.sounds.length = 0
     frame++
-    let painted = false
-    while (samples[n]?.[0] === leg && samples[n][1] === frame) {
-      if (!painted) playfield(c, g, false, pads)
-      painted = true
-      const [, , word, ...bounds] = samples[n++]
-      const check = typeof word === 'function' ? word : caption(word)
-      check(...bounds)
-    }
+    ticks++
+    if (a.screen !== 'play') {
+      assert.deepEqual([g.level, g.job, g.scene, frame, g.players.map(p => p.hp)],
+        tape.legs[leg - 1], tape.seed + ' / playback diverged on leg ' + leg)
+      frame = 0
+    } else if (!g.finish) inspect(combat)
   }
-  assert.equal(n, samples.length)
-  assert.equal(m, stops.length)
+  assert.deepEqual([...pending].map(([when]) => String(when)), [], tape.seed + ' / missed events')
+  assert.equal(leg, 48)
+  assert.equal(ticks, tape.ticks)
   assert.equal(g.mode, 'win')
   assert.equal(g.profile.miles, 48)
   assert.equal(g.score, tape.score)
-  console.log(tape.seed + ' / ' + (n + m) + ' replay captions passed through the Conductor.')
+  console.log(tape.seed + ' / ' + checks + ' replay captions passed through the Conductor.')
 }
 
 if (process.argv.includes('--loop')) {
   await ride({}, [
-    [7, 97, 'HOLD', mint, 65, 110],
-    [12, 1, removed('MOVE IN'), '#ff5337', 35, 86],
-    [16, 568, removed('STOP'), mint, 30, 88],
-    [19, 540, 'OVERDRIVE', gold, 44, 95],
-    [20, 396, removed('EMPTY'), '#ff7665', 30, 90],
-    [24, 1746, removed('LOCK LOW'), '#6481aa', 190, 226],
-    [24, 1840, removed('NEXT HIGH'), gold, 64, 107],
-    [24, 1863, removed('VENT LOW'), '#ff5337', 190, 226],
-    [24, 1950, removed('LOW'), cream, 190, 226],
-    [24, 1950, removed('FIRE LOW'), cream, 190, 226],
-    [24, 2078, removed('HIGH'), cream, 64, 107],
-    [24, 2078, removed('FIRE HIGH'), cream, 64, 107],
-    [25, 135, 'DODGE THE FOUR VIOLET CIRCLES.', gold, 262, 285],
-    [26, 124, 'MIRROR GATE / SHOOT THROUGH THE GLASS', mint, 262, 285],
-    [29, 4, 'LOOT', gold, 56, 196],
-    [34, 5, 'LOOT', gold, 56, 196],
-    [36, 3, removed('SHIFT'), '#ff5337', 156, 224],
-    // Both pilots used to get a FIRE plate here, one above the helmet
-    // and the other below it. Search the whole field for either one.
-    [36, 247, removed('FIRE'), '#121327', 27, 259],
-    [48, 684, removed('KICK'), mint, 92, 210],
+    [g => g.job === 'tower' && g.post, 'HOLD', mint, 65, 110],
+    [g => g.job === 'oracle', removed('MOVE IN'), red, 35, 86],
+    [g => g.job === 'bounty' && g.raidEvent, removed('STOP'), mint, 30, 88],
+    [g => g.job === 'vault' && g.fx.some(f => f.n === 'OVERDRIVE' && f.life <= f.dur / 2),
+      'OVERDRIVE', gold, 44, 95],
+    [g => g.players.some(p => p.dry > 0), removed('EMPTY'), '#ff7665', 30, 90],
+    [g => heart(g)?.age === 0, removed('LOCK LOW'), '#6481aa', 190, 226],
+    [g => heart(g)?.ready[0], removed('NEXT HIGH'), gold, 64, 107],
+    [g => heart(g)?.live && heart(g).vent === 1, removed('VENT LOW'), red, 190, 226],
+    [g => heart(g)?.ready[1], removed('LOW'), cream, 190, 226],
+    [g => heart(g)?.ready[1], removed('FIRE LOW'), cream, 190, 226],
+    [g => heart(g)?.ready[0], removed('HIGH'), cream, 64, 107],
+    [g => heart(g)?.ready[0], removed('FIRE HIGH'), cream, 64, 107],
+    [g => g.loop && g.raidEvent?.kind === 'oracle', 'DODGE THE FOUR VIOLET CIRCLES.', gold, 262, 285],
+    [g => g.loop && g.shift?.id === 'mirror' && g.shift.t > 0 && !g.raidEvent,
+      'MIRROR GATE / SHOOT THROUGH THE GLASS', mint, 262, 285],
+    [g => g.loop && g.job === 'airlift' && g.foes.some(e => e.cart && e.hp), 'LOOT', gold, 145, 196],
+    [g => g.loop && g.job === 'siege' && g.foes.some(e => e.cart && e.hp), 'LOOT', gold, 75, 127],
+    [g => g.loop && g.job === 'queen', removed('SHIFT'), red, 156, 224],
+    [g => g.loop && g.job === 'queen' && g.raidEvent, removed('FIRE'), '#121327', 27, 259],
+    [g => g.conductor?.tickets.length, removed('KICK'), mint, 92, 210],
   ])
 }
 
 if (process.argv.includes('--routes')) {
-  // Use the same tickets as the Chrome captures. The movement inputs
-  // come from the recording, including the loop and all reward stops.
   await ride({
     seed: 7100011, guns: ['saw', 'swarm'], pads: [false, true],
     options: { cores: ['cr_saber', 'cr_void'], difficulty: 0, rivalArmor: true },
   }, [
-    [24, 206, 'SHIELD', '#82ecff', 32, 60],
-    [24, 944, 'SHIELD', '#82ecff', 125, 172],
-    [24, 1044, removed('GRAB'), cream, 120, 160, 0, 130],
-    [43, 230, '!', cream, 237, 253, 190, 210],
-    [43, 230, 'GET', cream, 52, 87, 364, 410],
+    [g => g.brake && engine(g).brakes === 1 && engine(g).y < 109, 'SHIELD', shield, 32, 63],
+    [g => g.brake && engine(g).brakes === 2 && engine(g).y > 197, 'SHIELD', shield, 125, 172],
+    [g => g.brake && engine(g).brakes === 2, removed('GRAB'), cream, 120, 160, 0, 130],
+    [g => g.loop && g.job === 'airlift' && g.drops.some(b => b.kind === 'key'), 'GET', cream, 75, 119, 382, 461],
+    [g => g.loop && g.job === 'airlift' && winding(g), '!', red, 192, 230, 280, 330],
   ], [
-    [25, 'draft', false, 'Earned +24 scrap   +30 XP', sun, 240, 256],
+    [(g, a) => a.screen === 'draft' && !g.bonus && raidPay(g), 'Earned +24 scrap   +30 XP', sun, 240, 256],
+    [(g, a) => a.screen === 'prize' && spare(g), 'Keep a new trophy or sell the spare', fog, 47, 64],
   ])
   await ride({
     seed: 5300177, guns: ['scatter', 'rail'], pads: [true, true],
     options: { cores: ['cr_void', 'cr_saber'], difficulty: 0, rivalArmor: true },
   }, [
-    [8, 34, '!', '#ff5337', 207, 223, 300, 321],
-    [14, 40, '+18', gold, 94, 119],
-    [16, 667, '<<<', gold, 34, 74],
-    [19, 44, '+18', gold, 186, 221],
-    [25, 25, '+18', gold, 188, 224],
-    [25, 568, '<<<', gold, 88, 132],
-    [26, 30, '+18', gold, 180, 221],
-    [44, 375, '!', '#ff5337', 192, 230, 380, 432],
+    [g => g.job === 'convoy' && g.foes.some(e => e.warn > 0 && e.x - g.cam < 30 && e.y > 225),
+      '!', cream, 224, 253, 10, 40],
+    [g => g.job === 'convoy' && g.drops.some(b => b.kind === 'key'), 'GET', cream, 143, 168, 138, 200],
+    [g => !g.loop && g.job === 'locks' && winding(g), '!', red, 192, 223, 353, 400],
+    [hunter(false, true), '+18', gold, 94, 119],
+    [hunter(false, false), '+18', gold, 186, 221],
+    [g => !g.loop && saws(g), '<<<', gold, 34, 74],
+    [hunter(true, false), '+18', gold, 188, 224],
+    [hunter(true, true), '+18', gold, 94, 119],
+    [g => g.loop && g.job === 'airlift' && winding(g), '!', red, 92, 127, 428, 480],
+    [g => g.loop && saws(g), '<<<', gold, 88, 132],
   ], [
-    [30, 'draft', false, 'Rank up - Chief', fog, 240, 256],
-    [36, 'prize', false, 'Keep a new trophy or sell the spare', fog, 47, 64],
+    [(g, a) => a.screen === 'draft' && g.awards?.[0] === 'Rank up - Chief' && rankTicket(g) >= 0,
+      'Rank up - Chief', fog, 240, 256],
+    [(g, a) => a.screen === 'prize' && spare(g), 'Keep a new trophy or sell the spare', fog, 47, 64],
   ])
   await ride({
     seed: 2967150, guns: ['forge', 'twin'],
@@ -464,12 +491,13 @@ if (process.argv.includes('--routes')) {
       return i < 0 ? seed % 3 : i
     },
   }, [
-    [16, 211, 'FLAGS 2  7S', gold, 28, 82],
-    [20, 3, '+18', gold, 180, 222],
-    [20, 275, 'CATCH', cream, 95, 150],
-    [46, 60, '+18', gold, 90, 126],
+    [g => g.incident?.id === 'pirates' && g.incident.flags?.length === 2, 'FLAGS 2  7S', gold, 28, 82],
+    [hunter(false, false), '+18', gold, 180, 222],
+    [g => g.incident?.id === 'star' && g.incident.t > 0, 'CATCH', cream, 95, 150],
+    [hunter(true, true), '+18', gold, 90, 126],
   ], [
-    [25, 'draft', false, 'Earned +24 scrap   +30 XP', sun, 240, 256],
-    [35, 'draft', true, 'Stomp a hub to shock both wheels.', mint, 240, 256],
+    [(g, a) => a.screen === 'draft' && !g.bonus && raidPay(g), 'Earned +24 scrap   +30 XP', sun, 240, 256],
+    [(g, a) => a.screen === 'draft' && g.loop && !g.awards?.length && g.choices[a.cursor].job === 'twins',
+      'Stomp a hub to shock both wheels.', mint, 240, 256],
   ])
 }

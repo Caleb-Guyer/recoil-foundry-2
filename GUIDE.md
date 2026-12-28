@@ -744,10 +744,13 @@ node tests/submenu-views.mjs
 node tests/hud-views.mjs
 node tests/hud-views.mjs --loop
 node tests/hud-views.mjs --routes
+node tests/tour-menus.mjs
 node tests/pilot-views.mjs
 ```
 
-The `--routes` check replays three more 48-leg co-op rides with maxed cargo and mutations. It checks specific frames for attack warnings, rewards and unwanted instructions. The recorded seeds and loadouts are in `tests/hud-views.mjs`.
+The `--loop` and `--routes` checks replay four 48-leg co-op rides with maxed cargo and mutations. Each checks the first matching combat event or reward state for clipped captions and unwanted prompts. Missing events fail the test. Each leg must match the recording's job, scene, tick count and remaining HP for both pilots. The seeds and loadouts are in `tests/hud-views.mjs`.
+
+`tour-menus.mjs` takes the same starting weapons through 48 legs on Hard using current save rules. It clicks the rendered menu controls in memory, checks for overlapping buttons and returns to each pending choice. After looping, it saves and continues at Contraband, a paid extra, boss salvage and Midnight Junction. The ending must match an uninterrupted ride. It also checks the loop reward in the Paint Shop after a reload.
 
 ## Full-speed co-op
 
