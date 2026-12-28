@@ -3,7 +3,7 @@ import { learning } from './onboarding.js'
 
 // These effects already work together in combat. Only recipes in fusions
 // actually unlock a new rule, so don't count the other pairs as fusions.
-const pairs = [
+export const pairs = [
   ...fusions,
   ['skip', 'shock', null, 'Both jumps fire sparks.'],
   ['pierce', 'impact', null, 'Blast each enemy you pierce.'],

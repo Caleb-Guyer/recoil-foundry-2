@@ -3,6 +3,7 @@ import { difficulties, validDifficulty, clearCount, highestUnlocked, rulesFor, l
 import { newcomer, atDeparture } from './onboarding.js'
 import { takeSpecimen } from './specimens.js'
 import { planStop, boardingTicket, announceTicket } from './quick-stops.js'
+import { quickLoad } from './quick-builds.js'
 import { gunPaths, nextSmith, evolveGun, pathFor } from './gun-paths.js'
 import { heirlooms } from './heirlooms.js'
 import { mutationKeys, mutations, carried } from './mutations.js'
@@ -151,12 +152,14 @@ function nextStop(g) {
 }
 function board(a, index, automatic = false) {
   const g = a.g
-  const bonus = g.quickStop?.bonus, id = g.choices[index].id
-  choose(g, index, g.boardSiding)
+  const bonus = g.quickStop?.bonus
+  const load = automatic ? quickLoad(g, index) : undefined
+  choose(g, index, g.boardSiding, load)
   if (g.mode !== 'play') return
   delete g.quickStop
+  if (a.screen !== 'play') g.lastDecision = g.level - 1
   if (!automatic) g.lastShop = g.level - 1
-  if (automatic) announceTicket(g, id, bonus)
+  if (automatic) announceTicket(g, load.id, bonus)
   open(a, 'play')
   checkpoint(a)
   save(a)

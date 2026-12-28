@@ -22,9 +22,15 @@ Highlight **Pair** on an early ticket to see how it works with a part you alread
 
 ### Quick stops
 
-**Quick** is the default. On a routine clear, the train rolls straight on. You get a free part and its freight. The game favors safer routes, compatible parts and combinations. It saves your scrap and redraws. When a shop opens, you can spend scrap on an extra part before taking the free one.
+**Quick** is the default. The train rolls straight through routine stops. You get a free part, plus freight when the leg pays it. Quick favors safer routes and keeps your scrap and redraws for you. Shops are spaced out. A free extra or a new secret key can still bring one up early.
 
-Each pilot still picks a weapon evolution. A repeat mutation can rank up automatically. Quick can also add Scrap King or Black Hole Heart when other choices are waiting or you already have a mutation. The first eligible stop after finding a secret key always offers the detour. If you stay on the main route, your key stays available at later shops.
+**Steer the build at the shop.** Pick **Cold steel** and Quick looks for **Hot lead** to trigger **Thermal shock**. Take **Pile driver** and **Afterburner** can turn landings into six rockets with **Meteor**. If you buy an extra part, Quick looks for its partner too. At 30 XP, pause and open the parts book with **B** to pin a missing part. A safe step toward your pin takes priority when it comes up.
+
+The seed changes which gun, core, relic or shared combo Quick pursues between shops. In co-op, both pilots get a turn. Freight favors a pilot who still needs their first weapon combo and can also evolve unexpected finds from lockers.
+
+Each pilot picks their weapon evolution. Check the mutation choices for **Gun combo**. Repeats rank up automatically. On Express, a sample can start a mix early. Quick can add Scrap King or Black Hole Heart, but it always leaves the choice to combine the two to you.
+
+The first eligible stop after finding a secret key always offers the detour. If you stay on the main route, your key stays available at later shops.
 
 Quick takes free gifts and often picks legendary cargo. It passes on early or competing side deals that would cost you resources or change the route. You still decide on world rules, secret heirlooms and the final junction. When a world rule and a boss trophy arrive together, the trophy can drop automatically.
 

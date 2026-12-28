@@ -16,6 +16,15 @@ export function safePart(g, id) {
   return ticketStock[id][2] === 'supply' || toward(g, id) === id
 }
 
+// A project must be reachable all the way to its last upgrade. A manual
+// prerequisite is fine once the player has chosen it for themselves.
+export function safeGoal(g, id) {
+  if (!Object.hasOwn(mods, id)) return false
+  for (let k = id; k && !g.m[k]; k = mods[k][4])
+    if (manual.has(k)) return false
+  return true
+}
+
 function benefit(g, id, cargo, pin) {
   if (id === pin) return 100
   const [, , type, family, parent] = ticketStock[id]

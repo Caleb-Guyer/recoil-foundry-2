@@ -1,11 +1,12 @@
-import { scheduledBoss, ticketStock, total } from './catalog.js'
-import { nextSmith } from './gun-paths.js'
+import { fusions, scheduledBoss, ticketStock, total } from './catalog.js'
+import { nextSmith, pathFor } from './gun-paths.js'
 import { carried, mutationRank, mutations } from './mutations.js'
 import { takeSpecimen } from './specimens.js'
 import { sidingOffer } from './sidings.js'
 import { decide } from './signals.js'
 import { claim } from './run.js'
 import { quickTicket } from './quick-ticket.js'
+import { roll } from './quick-builds.js'
 
 // Keep trades, hazards and boss changes opt-in. If another decision
 // already owns this stop, decline optional side deals via the normal Pass.
@@ -20,13 +21,18 @@ function gift(g, busy) {
   }
   if (id === 'hunt') return choices.findIndex(c => c.key === 'decoy')
   if (id === 'cross') return choices.findIndex(c => c.key === 'thief')
-  if (busy || (!g.loop && g.level <= 3)) {
+  const main = total(g) === 24
+  const firstShop = main && !g.lastShop && scheduledBoss(g, g.level + 1)
+  const recent = main ? g.lastDecision : g.lastShop
+  if (busy || firstShop || (!g.loop && g.level <= 3) || g.level === recent + 1) {
     if (id === 'duel') return choices.findIndex(c => c.key === 'hide')
-    if (['shop', 'debt', 'switch', 'weather'].includes(id)) return 2
+    if (['shop', 'debt', 'switch', 'weather', 'mail'].includes(id)) return 2
   }
-  if (['stow', 'cannon', 'time', 'mail'].includes(id)) {
+  // Mail jobs can award a trigger or recoil change on delivery. Only
+  // start those when the crew picks the job themselves.
+  if (['stow', 'cannon', 'time'].includes(id)) {
     // The seed breaks ties without touching the stream used to deal routes.
-    const i = (g.seed + g.level) & 1
+    const i = roll(g, 12) % 2
     return choices[i].key === 'spare' ? 1 - i : i
   }
   return -1
@@ -42,13 +48,27 @@ export function planStop(g) {
     const { pilot, options } = g.splices[0]
     const p = g.players[pilot]
     let slot = options.findIndex(id => mutationRank(p, id) > 0)
-    // A first weapon evolution already asks each pilot to choose. Keep
-    // their gun, firing cadence and dash intact when a sample coincides.
-    if (slot < 0 && (smith || carried(p).length || ['current', 'night', 'outlaw'].includes(g.signal?.id)))
-      slot = options.findIndex(id => id === 'scrap' || id === 'heart')
+    const gene = pathFor(p)?.gene
+    const owned = carried(p)
+    // One automatic passive per pilot. Always let them decide whether
+    // to combine the two or take a different power once ranks fill up.
+    // Express can end after three samples. Sometimes form a mix there
+    // instead of using every sample on the original mutation.
+    const mixEarly = total(g) === 10 && owned.length === 1 && gene && roll(g, 16 + pilot) % 2
+    if ((slot < 0 || mixEarly) && !owned.includes('scrap') && !owned.includes('heart') &&
+        (smith || owned.length || ['current', 'night', 'outlaw'].includes(g.signal?.id))) {
+      const passive = options.filter(id => id === 'scrap' || id === 'heart')
+      if (passive.length) slot = options.indexOf(passive.includes(gene) ? gene : passive[0])
+    }
     if (slot >= 0 && takeSpecimen(g, slot)) {
       stop.bonus = mutations[options[slot]][0] + ' ' + mutationRank(p, options[slot])
-    } else pending.push(g.splices.shift())
+    } else {
+      // Keep the other two rolls. A path's movement or trigger change
+      // is an option on a fresh specimen, never a silent new control.
+      if (gene && !mutationRank(p, gene) && !options.includes(gene))
+        options[roll(g, 13 + pilot) % options.length] = gene
+      pending.push(g.splices.shift())
+    }
   }
   g.splices = pending
   const reward = !!(g.chest || g.prize || pending.length || smith)
@@ -62,14 +82,15 @@ export function planStop(g) {
   // Express offers a world rule as the first boss falls. Let the
   // trophy drop with the boss instead of opening two reward screens.
   if (g.prize && g.signal?.id === 'current') {
-    const index = g.prize.findIndex(id => !g.m[id] && id !== 'tr_fate' && id !== 'tr_rails')
+    const safe = g.prize.filter(id => !g.m[id] && id !== 'tr_fate' && id !== 'tr_rails')
+    const index = safe.length ? g.prize.indexOf(safe[roll(g, 15) % safe.length]) : -1
     if (index >= 0) {
       stop.bonus = ticketStock[g.prize[index]][0]
       claim(g, index)
     }
   }
   const first = g.level === 1 && total(g) === 24 && !g.loop
-  const beforeBoss = scheduledBoss(g, g.level + 1) && g.lastShop !== g.level - 1
+  const beforeBoss = scheduledBoss(g, g.level + 1) && (!g.lastShop || g.level - g.lastShop > 6)
   stop.shop = !reward && !g.signal && (first || !!beforeBoss)
 }
 
@@ -92,6 +113,8 @@ export function announceTicket(g, id, bonus) {
   // freight evolution takes precedence over routine upgrades.
   if (g.toastT > 0) return
   const name = ticketStock[id][0]
-  g.toast = bonus ? name + '  /  ' + bonus : 'Fitted  /  ' + name
+  const fusion = fusions.find(([a, b]) => (a === id || b === id) && g.m[a] && g.m[b])
+  const payoff = fusion?.[2] || bonus
+  g.toast = payoff ? name + '  /  ' + payoff : 'Fitted  /  ' + name
   g.toastT = 1.9
 }

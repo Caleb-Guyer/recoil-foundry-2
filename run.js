@@ -272,6 +272,7 @@ export function loopRide(g) {
   g.lastSample = g.nextPin = 0
   delete g.offeredPass
   delete g.lastShop
+  delete g.lastDecision
   delete g.clearedTier
   const opening = returnScene(g, scene)
   const hawkFirst = last === 'kiln' || (last !== 'kestrel' && (g.seed & 1))
@@ -1002,12 +1003,12 @@ export function claimHeirloom(g, i) {
   sound(g, 'pickup')
   return true
 }
-export function choose(g, i, secret = false) {
-  if (g.prize || g.chest) return
-  const card = g.choices[i]
-  if (!card || g.m[card.id]) return
+export function choose(g, i, secret = false, load) {
+  if (g.prize || g.chest || !g.choices[i]) return
+  const card = load ? { ...g.choices[i], id: load.id } : g.choices[i]
+  if (g.m[card.id]) return
   const route = secret && sidingOffer(g)
-  const cargo = waybills(g)[i],
+  const cargo = load ? load.cargo : waybills(g)[i],
     growth = evolutions[nextEvolution(g, cargo)]
   loadCargo(g, cargo)
   if (growth) {
@@ -1016,6 +1017,10 @@ export function choose(g, i, secret = false) {
   }
   fit(g, card.id)
   stage(g, route ? { ...card, ...route } : card)
+  if (g.extraPart) {
+    g.path.at(-1).extra = g.extraPart
+    delete g.extraPart
+  }
 }
 export function extra(g, i) {
   let card = g.choices[i]
@@ -1025,6 +1030,7 @@ export function extra(g, i) {
   if (price > 0) g.purchases = (g.purchases || 0) + 1
   if (g.line) g.line.free = false
   fit(g, card.id)
+  g.extraPart = card.id
   g.bonus = true
   sound(g, 'pickup')
 }

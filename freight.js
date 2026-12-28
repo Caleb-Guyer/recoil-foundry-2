@@ -26,7 +26,7 @@ const lilac = '#dfafff'
 const specialists = ['jelly', 'wisp', 'rotor', 'fox', 'spore', 'geode']
 const goldFire = '#ff9c5d'
 export const holdSeconds = [2.1, 2.8, 3.2]
-const code = (seed, n) => {
+export const code = (seed, n) => {
   let z = seed ^ Math.imul(n, 0x9e3779b9)
   z = Math.imul(z ^ (z >>> 16), 0x7feb352d)
   z = Math.imul(z ^ (z >>> 15), 0x846ca68b)
