@@ -4,7 +4,7 @@
 
 A solo and local co-op action roguelite aboard a runaway train. Fire down to launch yourself, kick wrecks through a crowd, and stack weapons, mutations and freight as you pick your route.
 
-**Desktop playtest v0.91.0** · Work in progress
+**Desktop playtest v0.92.0** · Work in progress
 
 **Main Line** · The first three rivals now build up to their combined attacks over several rounds. Normal gives you a chance to learn the follow-ups before trying Hard on a single attempt. [Read the rival patterns](GUIDE.md#reading-the-follow-ups).
 
@@ -20,11 +20,9 @@ Press any key, click the game or press a controller button to open the menu. Cho
 
 On a fresh save, press **X** on Easy to choose your own weapon and core. You can move or fire as soon as you depart to skip the launch animation.
 
-Open **Skins** to paint three outfits for each pilot. Pick a helmet, armor, visor, scarf and shoulder patch. Choose **Title pilot** and **Scenery** to design the opening shot. Press **B** to preview it and **Enter** in the shop to save.
+Open **[Skins](GUIDE.md#skins)** and click a category like **Helmet**, **Patch** or **Accessory**. Hover over any tile to preview it and see how to unlock it. Click an unlocked item to equip it. Each pilot has three outfits and both share your collection.
 
-In **Skins → Rewards**, preview twelve extra skins, ten animated accessories and nine unlockable title scenes. Every boss has its own prize. Take a secret detour to earn its scenery, or try chaining six kills to unlock Jackrabbit. Both pilots share your collection.
-
-Start a loop or beat Overtime to earn your first animated **Mythic** set. Each one adds a moving portrait, a new title scene, a pilot skin, finishes for all eight weapons, muzzle flashes and kick trails. Pick any outfit, open **Gun + FX** and mix the pieces you like. Press **X** to try another gun and choose **Scenery** in the shop to change the backdrop.
+Start a loop or beat Overtime to earn an animated **Mythic** set. Equip it under **Design** or mix **Gun skin**, **Muzzle** and **Kick trail** with any outfit. Choose **Title pilot** and **Scenery** for the opening shot. Press **B** to preview it, then click **Save** in the shop or press **Space**.
 
 Each of the 14 regions has its own music. Listen for the extra instruments as a fight heats up, or watch the forge hammer in the Kilns strike in time.
 

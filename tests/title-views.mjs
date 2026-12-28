@@ -209,7 +209,7 @@ assert.ok(moving.equals(trainAt(0.32)), 'Title train inherited another animation
 click(a, 'Skins')
 const portrait = () => Buffer.from(c.getImageData(270, 68, 220, 192).data).toString('base64')
 function tap(label, key) {
-  const index = label ? choices(a).indexOf(label) : null
+  const index = Number.isInteger(label) ? label : label ? choices(a).indexOf(label) : null
   const target = a.bounds.find(b => b.i === index && b.key === key)
   assert.ok(target, 'Missing ' + label + ' ' + key)
   act(a, key, index)
@@ -220,10 +220,26 @@ for (const pad of [false, true]) {
   a.padHints = pad
   render(c, a)
   tap(null, pad ? 'pilot2' : 'pilot1')
+  // Every tile, including locked ones, needs a clear hit target. Compare
+  // the art inside the frame independently of the hover and lock borders.
+  for (const label of ['Design', 'Helmet', 'Armor', 'Visor', 'Scarf', 'Patch', 'Accessory',
+    'Scenery', 'Gun skin', 'Muzzle', 'Kick trail']) {
+    tap(label, 'click')
+    const stamps = new Set()
+    for (const i of choices(a).keys()) {
+      const tile = a.bounds.find(b => b.i === i && b.key === 'click')
+      assert.ok(tile, label + ' missing tile ' + i)
+      const x = Math.round(tile.x + tile.w / 2), y = Math.round(tile.y + tile.h / 2)
+      stamps.add(Buffer.from(c.getImageData(x - 14, y - 10, 28, 20).data).toString('base64'))
+    }
+    assert.equal(stamps.size, choices(a).length, label + ' duplicate thumbnails')
+    tap(null, 'Escape')
+  }
   for (const part of ['Armor', 'Visor', 'Scarf']) {
     const shots = new Set()
     for (let i = 0; i < 13; i++) {
-      tap(part, 'pick:' + i)
+      tap(part, 'click')
+      tap(i, 'click')
       shots.add(portrait())
     }
     assert.equal(shots.size, 13, 'Missing ' + part + ' dye')
@@ -231,22 +247,22 @@ for (const pad of [false, true]) {
   tap('Title pilot', pad ? 'pick:1' : 'pick:0')
   const skies = new Set()
   for (let i = 0; i < 4; i++) {
-    tap('Scenery', 'ArrowRight')
+    tap('Scenery', 'click')
+    tap(i, 'click')
     tap(null, 'KeyB')
     skies.add(Buffer.from(c.getImageData(0, 100, 200, 100).data).toString('base64'))
     tap(null, 'Escape')
   }
   assert.equal(skies.size, 4)
-  tap('Rewards', 'click')
-  tap(null, 'tab3')
+  tap('Design', 'click')
   const weapons = new Set(), rack = structuredClone(a.fitting.rack)
-  for (let i = 0; i < 4; i++) {
+  for (let i = 18; i < 22; i++) {
     a.cursor = i
     for (const id of Object.keys(guns)) {
       a.t = 0.4
       render(c, a)
       checkBounds(a)
-      const crop = () => Buffer.from(c.getImageData(16, 154, 116, 56).data).toString('base64')
+      const crop = () => Buffer.from(c.getImageData(16, 158, 116, 47).data).toString('base64')
       const still = crop()
       assert.ok(!weapons.has(still), 'Repeated weapon ' + i + ' ' + id)
       weapons.add(still)
@@ -267,9 +283,11 @@ const sample = (x, y, w, h) => Buffer.from(c.getImageData(x, y, w, h).data).toSt
 Object.assign(a.prof, { loopRank: 3, difficultyClears: 4 })
 save(a)
 click(a, 'Skins')
+render(c, a)
 const scenes = new Set()
 for (let i = 9; i <= 12; i++) {
-  act(a, 'pick:' + i, choices(a).indexOf('Scenery'))
+  tap('Scenery', 'click')
+  tap(i, 'click')
   a.t = 0.1
   render(c, a)
   tap(null, 'KeyB')
@@ -289,7 +307,6 @@ for (let i = 9; i <= 12; i++) {
   tap(null, 'Escape')
 }
 assert.equal(scenes.size, 4)
-tap('Gun + FX', 'click')
 for (const pilot of [0, 1]) {
   a.padHints = !!pilot
   a.t = 1.201
@@ -297,20 +314,23 @@ for (const pilot of [0, 1]) {
   for (const [label, area] of [
     ['Gun skin', [58, 140, 88, 52]],
     ['Muzzle', [148, 140, 83, 52]],
-    ['Kick trail', [30, 206, 75, 42]],
+    ['Kick trail', [35, 142, 80, 45]],
   ]) {
+    tap(label, 'click')
     const samples = new Set()
-    for (let n = 0; n < 5; n++) {
-      tap(label, 'ArrowRight')
+    for (let n = 1; n <= 5; n++) {
+      a.cursor = n
+      render(c, a)
+      checkBounds(a)
       samples.add(sample(...area))
     }
     assert.equal(samples.size, 5, 'Indistinguishable ' + label + ' styles')
+    for (let i = 0; i < 8; i++) tap(null, 'KeyX')
+    tap(null, 'Escape')
   }
   tap(null, 'KeyR')
-  for (let i = 0; i < 8; i++) tap(null, 'KeyX')
 }
-tap(null, 'Enter')
-tap(null, 'Escape')
+tap('Save', 'click')
 console.log(
   'Title checks passed. Difficulty, gear, practice, resume, reduced motion, 600 scarf frames, 120 train frames, both paint shops, 32 Mythic weapons, mixed effects and Mythic skies.',
 )

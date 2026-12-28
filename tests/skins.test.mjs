@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { act, choices, model } from '../session.js'
-import { cleanLook, wardrobe, outfit, resolveLook, colors } from '../looks.js'
-import { designName } from '../fitting.js'
+import {
+  cleanLook, wardrobe, outfit, resolveLook, colors, hats, marks, trinkets, skies, channels, finishes,
+} from '../looks.js'
+import { designName, skinPreview } from '../fitting.js'
 import { coverLook } from '../title.js'
 
 const data = new Map()
@@ -20,6 +22,107 @@ function select(a, label, key = 'Enter') {
 }
 const edit = (a, row, n) => select(a, row, 'pick:' + n)
 const current = a => outfit(a.fitting.rack, a.fitting.pilot)
+
+test('every cosmetic has a single category grid with all its options on a new career', () => {
+  const a = model()
+  select(a, 'Skins')
+  const dyes = colors.map(c => c.name)
+  const categories = {
+    Design: ['Factory', 'Redline', 'Night cat', 'Gold rush', 'Voltage', 'Frostbite', 'Bubblegum',
+      'Outlaw', 'Venom', 'Stardust', ...hats.slice(5)],
+    Helmet: hats, Armor: dyes, Visor: dyes, Scarf: dyes, Patch: marks, Accessory: trinkets, Scenery: skies,
+    ...Object.fromEntries(Object.keys(channels).map(label => [label, finishes])),
+  }
+  const rows = choices(a)
+  assert.deepEqual([...rows].sort(), ['Outfit', 'Title pilot', 'Save', ...Object.keys(categories)].sort())
+  for (const [label, names] of Object.entries(categories)) {
+    select(a, label, 'click')
+    assert.equal(a.screen, 'skinGrid')
+    assert.deepEqual(choices(a).map(item => item.name), names, label)
+    assert.deepEqual(choices(a).map(item => item.value), names.map((_, i) => i), label)
+    act(a, 'Escape')
+    assert.equal(a.screen, 'skins')
+    assert.equal(choices(a)[a.cursor], label)
+  }
+  assert.deepEqual(a.fitting.rack, wardrobe())
+})
+
+test('the D-pad reaches locked tiles and wraps within even a partial column', () => {
+  const a = model()
+  select(a, 'Skins')
+  for (const [label, cols] of [['Helmet', 5], ['Design', 6], ['Scenery', 4], ['Patch', 3]]) {
+    select(a, label)
+    const items = choices(a)
+    const visited = new Set()
+    for (let i = 0; i < items.length; i++) {
+      const at = a.cursor
+      visited.add(at)
+      act(a, 'ArrowDown')
+      assert.equal(a.cursor, at + cols < items.length ? at + cols : at % cols)
+      act(a, 'ArrowUp')
+      assert.equal(a.cursor, at)
+      act(a, 'ArrowRight')
+    }
+    assert.equal(visited.size, items.length)
+    assert.equal(a.cursor, 0)
+    act(a, 'KeyA')
+    assert.equal(a.cursor, items.length - 1)
+    act(a, 'KeyD')
+    assert.equal(a.cursor, 0)
+    act(a, 'Escape')
+    assert.equal(choices(a)[a.cursor], label)
+  }
+  assert.deepEqual(a.fitting.rack, wardrobe())
+})
+
+test('unlocked tile previews stay separate from the draft until confirmed and saved', () => {
+  const a = model()
+  select(a, 'Skins')
+  edit(a, 'Outfit', 2)
+  for (const [label, key, i] of [
+    ['Helmet', 'hat', 3], ['Armor', 'shell', 12], ['Visor', 'visor', 11],
+    ['Scarf', 'scarf', 5], ['Patch', 'mark', 4],
+  ]) {
+    const before = structuredClone(a.fitting.rack)
+    select(a, label)
+    const item = choices(a)[i]
+    const { look } = skinPreview(a.fitting, label, item)
+    assert.deepEqual(look, { ...current(a), [key]: i })
+    act(a, 'KeyB', i)
+    assert.equal(a.fitting.preview, true)
+    act(a, 'Escape')
+    assert.equal(a.screen, 'skinGrid')
+    assert.equal(a.cursor, i)
+    assert.deepEqual(a.fitting.rack, before)
+    act(a, 'click', i)
+    assert.equal(a.screen, 'skins')
+    assert.equal(choices(a)[a.cursor], label)
+    assert.deepEqual(current(a), look)
+    assert.deepEqual(model().wardrobe, wardrobe())
+    select(a, label)
+    assert.equal(a.cursor, i)
+    act(a, 'Escape')
+  }
+  const draft = structuredClone(a.fitting.rack)
+  select(a, 'Save', 'click')
+  assert.deepEqual(model().wardrobe, draft)
+})
+
+test('switching seats in the grid changes only the selected pilot when confirming', () => {
+  const a = model()
+  select(a, 'Skins')
+  select(a, 'Patch')
+  act(a, 'KeyQ')
+  assert.equal(a.fitting.pilot, 1)
+  act(a, 'Enter', 4)
+  select(a, 'Helmet')
+  act(a, 'pilot1')
+  act(a, 'click', 2)
+  select(a, 'Save')
+  assert.deepEqual(model().opts.looks, [
+    { ...cleanLook(), hat: 2 }, { ...cleanLook(), mark: 4 },
+  ])
+})
 
 test('old profiles keep the original title and invalid paint is repaired per part', () => {
   data.set(prefs, JSON.stringify({ prof: { xp: 135 }, opts: { music: 0 } }))
@@ -83,7 +186,7 @@ test('six outfits persist independently and the title follows the selected pilot
   edit(a, 'Scenery', 2)
   act(a, 'KeyQ')
   edit(a, 'Outfit', 1)
-  act(a, 'Enter')
+  select(a, 'Save')
   const b = model()
   assert.equal(JSON.parse(data.get(prefs)).opts.looks, undefined)
   assert.deepEqual(b.wardrobe, a.wardrobe)
@@ -111,7 +214,7 @@ test('changing paint during a ride leaves the checkpoint intact and refreshes bo
   select(a, 'Design', 'ArrowRight')
   act(a, 'KeyQ')
   select(a, 'Design', 'ArrowLeft')
-  act(a, 'Enter')
+  act(a, 'Space')
   select(a, 'Local co-op')
   select(a, 'Easy')
   assert.equal(a.screen, 'play')
@@ -124,7 +227,7 @@ test('changing paint during a ride leaves the checkpoint intact and refreshes bo
   act(a, 'KeyR')
   act(a, 'KeyQ')
   edit(a, 'Armor', 1)
-  act(a, 'Enter')
+  select(a, 'Save')
   assert.equal(data.get(prefs + '.run'), ride)
   const b = model()
   select(b, 'Continue')
@@ -140,7 +243,7 @@ test('practice and retry use the selected cosmetics for both pilots', () => {
   edit(a, 'Armor', 12)
   act(a, 'KeyQ')
   edit(a, 'Scarf', 2)
-  act(a, 'Enter')
+  select(a, 'Save')
   act(a, 'KeyX')
   act(a, 'KeyX')
   act(a, 'Enter')

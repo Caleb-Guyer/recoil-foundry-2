@@ -35,9 +35,9 @@ import { cores } from './cores.js'
 import { start, choose, extra, reroll, claim, claimHeirloom, canLoop, loopRide } from './run.js'
 import { fresh, guns, mods, allJobs as jobs, loopBosses, companions, unlocked, blank, pick } from './catalog.js'
 import { step } from './sim.js'
-import { wardrobe, equipped, dress, channels, outfit } from './looks.js'
-import { skinRows, finishRows, editSkin } from './fitting.js'
-import { collections, earned, enforce, applyReward, updateRewards, canMix, mythicTab } from './cosmetics.js'
+import { wardrobe, equipped, dress } from './looks.js'
+import { skinRows, skinItems, editSkin, equipSkin, fittedIndex, moveTile, testGun } from './fitting.js'
+import { earned, enforce, updateRewards } from './cosmetics.js'
 export const gunList = Object.keys(guns)
 export const timeText = (t) =>
   Math.floor(t / 60) + '.' + String(Math.floor(t % 60)).padStart(2, '0')
@@ -419,10 +419,8 @@ export function choices(a) {
       ]
     case 'skins':
       return skinRows
-    case 'finishes':
-      return finishRows
-    case 'rewards':
-      return collections[a.fitting.tab].items
+    case 'skinGrid':
+      return skinItems(a.fitting.category)
     case 'finals':
       return practiceBosses.map((id) => jobs[id][0])
     case 'signal':
@@ -597,16 +595,17 @@ export function pause(a) {
     if (!a.g.practice) save(a)
   }
 }
-function rewardPage(a, tab) {
+function browseSkins(a, category) {
   const fit = a.fitting
-  const items = collections[tab].items
-  fit.tab = tab
-  const first = items.findIndex(v => a.newRewards.includes(v.key))
-  open(a, 'rewards', Math.max(0, first))
-  // Preserve the highlights while browsing. Only acknowledge the tab
-  // actually opened, without committing any of the draft outfits.
-  if (first !== -1) {
-    a.newRewards = a.newRewards.filter(k => !items.some(v => v.key === k))
+  const items = skinItems(category)
+  fit.category = category
+  // Mark only the unlocks actually on display. A Mythic set shares
+  // one key across its helmet, scene and all three effects.
+  fit.highlights = a.newRewards.filter(k => items.some(v => v.reward?.key === k))
+  const first = items.findIndex(v => fit.highlights.includes(v.reward?.key))
+  open(a, 'skinGrid', first < 0 ? Math.max(0, fittedIndex(fit, category)) : first)
+  if (first >= 0) {
+    a.newRewards = a.newRewards.filter(k => !fit.highlights.includes(k))
     save(a)
   }
 }
@@ -621,7 +620,7 @@ export function act(a, key, index) {
     return
   }
   if (s === 'draft' && Number.isInteger(index) && g.m[g.choices[index]?.id]) return
-  if ((s === 'skins' || s === 'rewards' || s === 'finishes') && a.fitting.preview) {
+  if ((s === 'skins' || s === 'skinGrid') && a.fitting.preview) {
     a.fitting.preview = false
     a.bounds = []
     click(a)
@@ -637,7 +636,7 @@ export function act(a, key, index) {
   if (key === 'ArrowDown' || key === 'KeyS' || key === 'ArrowUp' || key === 'KeyW') {
     const dir = key === 'ArrowUp' || key === 'KeyW' ? -1 : 1
     if (s === 'book' && a.fusionPage) a.swapPart = false
-    a.cursor = (a.cursor + n + dir) % n
+    a.cursor = s === 'skinGrid' ? moveTile(a.fitting.category, a.cursor, 0, dir) : (a.cursor + n + dir) % n
     if (s === 'draft') a.cursor = freeTicket(g, a.cursor, dir)
     click(a)
     return
@@ -648,68 +647,25 @@ export function act(a, key, index) {
     ok = key === 'Enter' || key === 'Space' || key === 'click'
   const sideways =
     key === 'ArrowLeft' || key === 'KeyA' ? -1 : key === 'ArrowRight' || key === 'KeyD' ? 1 : 0
-  if (s === 'finishes') {
+  if (s === 'skinGrid') {
     const fit = a.fitting
+    const label = fit.category
     if (back || ok) {
-      if (back) fit.rack = fit.beforeFX
-      delete fit.beforeFX
-      open(a, 'skins', skinRows.indexOf(back ? 'Gun + FX' : 'Design'))
-    } else if (key === 'KeyX') fit.weapon = ((fit.weapon || 0) + 1) % gunList.length
-    else if (key === 'KeyR') {
-      const look = outfit(fit.rack, fit.pilot)
-      for (const field of Object.values(channels)) look[field] = 0
-    } else if (!editSkin(fit, row, key, sideways)) return
-    click(a)
-    return
-  }
-  if (s === 'rewards') {
-    const fit = a.fitting
-    if (back) open(a, 'skins', fit.from)
-    else if (key === 'KeyB') fit.preview = true
-    else if (key === 'KeyQ') fit.pilot = 1 - fit.pilot
-    else if (key === 'pilot1' || key === 'pilot2') fit.pilot = Number(key === 'pilot2')
-    else if (key === 'KeyX' && collections[fit.tab].weapons)
-      fit.weapon = ((fit.weapon || 0) + 1) % gunList.length
-    else if (sideways || /^tab[0-3]$/.test(key)) {
-      const n = collections.length
-      rewardPage(a, sideways ? (fit.tab + sideways + n) % n : Number(key.at(-1)))
-    } else if (ok) {
-      if (!row || !applyReward(fit, row)) return click(a, 'warning')
-      const label = { hat: 'Design', trinket: 'Accessory', sky: 'Scenery' }[row.part]
+      if (ok && !equipSkin(fit, label, row)) return click(a, 'warning')
       open(a, 'skins', skinRows.indexOf(label))
-    } else return
+    } else if (sideways) a.cursor = moveTile(label, k, sideways, 0)
+    else if (key === 'KeyX' && testGun(label))
+      fit.weapon = ((fit.weapon || 0) + 1) % gunList.length
+    else if (['KeyB', 'KeyQ', 'pilot1', 'pilot2'].includes(key)) editSkin(fit, label, key, 0)
+    else return
     click(a)
     return
   }
   if (s === 'skins') {
-    const mix = row === 'Gun + FX'
-    if (sideways && (mix || row === 'Rewards')) {
-      a.cursor = skinRows.indexOf(mix ? 'Rewards' : 'Gun + FX')
+    if (ok && key !== 'Space' && skinItems(row)) {
+      browseSkins(a, row)
       click(a)
-      return
-    }
-    if (mix && ok) {
-      const fit = a.fitting
-      if (canMix(fit.owned)) {
-        fit.beforeFX = fit.rack
-        fit.rack = wardrobe(fit.rack)
-        open(a, 'finishes')
-      } else {
-        fit.from = k
-        rewardPage(a, mythicTab)
-      }
-      click(a)
-      return
-    }
-    const empty = row === 'Accessory' && !collections[1].items.some(item => a.owned.has(item.key))
-    if ((row === 'Rewards' && ok) || (empty && sideways)) {
-      a.fitting.from = k
-      const unread = collections.findIndex(v => v.items.some(item => a.newRewards.includes(item.key)))
-      rewardPage(a, empty ? 1 : unread < 0 ? a.fitting.tab : unread)
-      click(a)
-      return
-    }
-    if (back || key === 'Enter' || key === 'Space') {
+    } else if (back || key === 'Space' || (ok && row === 'Save')) {
       if (!back) {
         a.wardrobe = enforce(a.fitting.rack, a.owned)
         a.opts.looks = equipped(a.wardrobe)
@@ -718,7 +674,7 @@ export function act(a, key, index) {
       a.fitting = null
       open(a, ...a.ret)
       click(a, back ? 'select' : 'pickup')
-    } else if (editSkin(a.fitting, row, key, sideways)) click(a)
+    } else if (editSkin(a.fitting, row, key, sideways || (ok ? 1 : 0))) click(a)
     return
   }
   const pilotKey =
@@ -1053,8 +1009,7 @@ export function act(a, key, index) {
       a.tab = 0
       a.ret = ['title', k]
       if (row === 'Skins') a.fitting = {
-        pilot: a.wardrobe.cover, rack: wardrobe(a.wardrobe), tab: 0,
-        owned: a.owned, highlights: [...a.newRewards],
+        pilot: a.wardrobe.cover, rack: wardrobe(a.wardrobe), owned: a.owned,
       }
       open(a, row === 'Career' ? 'records' : row.toLowerCase())
     }

@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { act, choices, model, save } from '../session.js'
 import { cleanLook, wardrobe, resolveLook, outfit, finishId, sets, channels } from '../looks.js'
-import { earned, enforce, collections, previewReward } from '../cosmetics.js'
+import { earned, enforce } from '../cosmetics.js'
+import { skinPreview } from '../fitting.js'
 import { coverLook } from '../title.js'
 
 const store = new Map()
@@ -19,7 +20,13 @@ function select(a, label, key = 'Enter') {
 }
 const pick = (a, label, n) => select(a, label, 'pick:' + n)
 const effects = look => Object.values(channels).map(key => finishId(look, key))
-const mythic = collections.findIndex(g => g.weapons)
+function equip(a, label, i) {
+  select(a, label)
+  assert.equal(a.screen, 'skinGrid')
+  act(a, 'click', i)
+  assert.equal(a.screen, 'skins')
+  assert.equal(choices(a)[a.cursor], label)
+}
 function shop(loopRank = 3, difficultyClears = 4) {
   const a = model()
   Object.assign(a.prof, { loopRank, difficultyClears })
@@ -42,7 +49,7 @@ test('previous outfits inherit their original gun and effects and keep their tit
   }
 })
 
-test('each bundle shares exactly one unlock with its scene and all three dials', () => {
+test('each bundle shares exactly one unlock with its scene and all three effects', () => {
   for (const [loopRank, difficultyClears] of [[0, 0], [1, 1], [2, 2], [0, 4], [2, 4], [3, 4]]) {
     const owned = earned({ loopRank, difficultyClears })
     for (const [i, { hat, sky }] of sets.entries()) {
@@ -65,20 +72,23 @@ test('each bundle shares exactly one unlock with its scene and all three dials',
 test('locked scene previews and direct picks cannot leak into the editor', () => {
   const a = shop(0, 0)
   const before = structuredClone(a.fitting.rack)
-  select(a, 'Gun + FX')
-  assert.equal(a.screen, 'rewards')
-  assert.equal(a.fitting.tab, mythic)
-  for (const [i, item] of choices(a).entries()) {
-    const { sky, look } = previewReward(a.fitting, item)
-    assert.equal(sky, sets[i].sky)
-    assert.deepEqual(effects(look), [item.value, item.value, item.value])
+  select(a, 'Design')
+  assert.equal(a.screen, 'skinGrid')
+  for (const set of sets) {
+    const i = choices(a).findIndex(item => item.reward?.key === 'hat' + set.hat)
+    const { sky, look } = skinPreview(a.fitting, 'Design', choices(a)[i])
+    assert.equal(sky, set.sky)
+    assert.deepEqual(effects(look), [set.hat, set.hat, set.hat])
     act(a, 'KeyB', i)
     act(a, 'Escape')
     act(a, 'Enter')
-    assert.equal(a.screen, 'rewards')
+    assert.equal(a.screen, 'skinGrid')
   }
   act(a, 'Escape')
   for (const set of sets) pick(a, 'Scenery', set.sky)
+  for (const label of Object.keys(channels)) {
+    for (let i = 2; i < 6; i++) pick(a, label, i)
+  }
   assert.deepEqual(a.fitting.rack, before)
   assert.deepEqual(model().wardrobe, before)
 })
@@ -89,7 +99,6 @@ test('a crew with only Seraph skips locked sets in both directions', () => {
   assert.equal(a.fitting.rack.sky, 11)
   pick(a, 'Scenery', 12)
   assert.equal(a.fitting.rack.sky, 11)
-  select(a, 'Gun + FX')
   for (const [name, key] of Object.entries(channels)) {
     const raw = outfit(a.fitting.rack, 0)
     select(a, name, 'ArrowLeft')
@@ -111,30 +120,28 @@ test('independent edits follow the saved slot and both pilots through a checkpoi
   const a = shop()
   pick(a, 'Scenery', 9)
   pick(a, 'Helmet', 15)
-  select(a, 'Gun + FX')
-  pick(a, 'Gun skin', 1)
-  pick(a, 'Muzzle', 5)
-  pick(a, 'Kick trail', 3)
+  equip(a, 'Gun skin', 1)
+  equip(a, 'Muzzle', 5)
+  equip(a, 'Kick trail', 3)
   act(a, 'KeyQ')
-  pick(a, 'Gun skin', 2)
-  pick(a, 'Kick trail', 4)
-  act(a, 'Enter')
+  equip(a, 'Gun skin', 2)
+  equip(a, 'Kick trail', 4)
   pick(a, 'Outfit', 2)
-  select(a, 'Gun + FX')
-  pick(a, 'Gun skin', 5)
-  act(a, 'Enter')
+  equip(a, 'Gun skin', 5)
   pick(a, 'Outfit', 0)
   pick(a, 'Title pilot', 1)
   const draft = structuredClone(a.fitting.rack)
-  select(a, 'Gun + FX')
-  act(a, 'KeyR')
-  act(a, 'KeyQ')
-  act(a, 'KeyR')
-  act(a, 'Escape')
+  for (const label of Object.keys(channels)) {
+    select(a, label)
+    act(a, 'KeyQ')
+    act(a, 'ArrowRight')
+    act(a, 'KeyQ')
+    act(a, 'Escape')
+  }
   assert.deepEqual(a.fitting.rack, draft)
   assert.notDeepEqual(model().wardrobe, draft)
   pick(a, 'Helmet', 9) // unavailable, retain Seraph
-  act(a, 'Enter')
+  select(a, 'Save')
   const b = model()
   assert.deepEqual(b.wardrobe, draft)
   assert.deepEqual(effects(b.opts.looks[0]), [0, 16, 14])
@@ -150,10 +157,8 @@ test('independent edits follow the saved slot and both pilots through a checkpoi
   select(b, 'Save + quit')
   const checkpoint = store.get(prefs + '.run')
   select(b, 'Skins')
-  select(b, 'Gun + FX')
-  pick(b, 'Muzzle', 3)
-  act(b, 'Enter')
-  act(b, 'Enter')
+  equip(b, 'Muzzle', 3)
+  act(b, 'Space')
   assert.equal(store.get(prefs + '.run'), checkpoint)
   const c = model()
   select(c, 'Continue')
@@ -161,24 +166,20 @@ test('independent edits follow the saved slot and both pilots through a checkpoi
   assert.deepEqual(c.g.players.map(p => p.gun), ['rivet', 'scatter'])
 })
 
-test('try on previews a complete set, while an ordinary helmet edit preserves manual finishes', () => {
+test('a Mythic design fits the complete set, while a helmet edit preserves manual finishes', () => {
   const a = shop()
-  select(a, 'Rewards')
-  act(a, 'tab' + mythic)
-  act(a, 'Enter', 2)
+  equip(a, 'Gun skin', 3)
+  equip(a, 'Design', 20)
+  assert.deepEqual(effects(outfit(a.fitting.rack, 0)), [15, 15, 15])
   assert.equal(a.fitting.rack.sky, 11)
   act(a, 'KeyQ')
-  select(a, 'Rewards')
-  act(a, 'tab' + mythic)
-  act(a, 'Enter', 3)
+  equip(a, 'Design', 21)
   assert.equal(a.fitting.rack.sky, 11)
   const p = outfit(a.fitting.rack, 1)
   assert.deepEqual(effects(p), [16, 16, 16])
-  select(a, 'Gun + FX')
-  pick(a, 'Gun skin', 3)
-  pick(a, 'Muzzle', 1)
-  act(a, 'Enter')
-  pick(a, 'Helmet', 13)
+  equip(a, 'Gun skin', 3)
+  equip(a, 'Muzzle', 1)
+  equip(a, 'Helmet', 13)
   assert.deepEqual(effects(outfit(a.fitting.rack, 1)), [14, 0, 13])
 })
 

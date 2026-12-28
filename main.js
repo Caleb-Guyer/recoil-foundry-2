@@ -93,7 +93,8 @@ window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft', 'Backspace'].includes(e.code))
     e.preventDefault()
-  if (e.repeat && !(browsing() && ['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code))) return
+  if (e.repeat && !(a.screen === 'skinGrid' && ['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(e.code)) &&
+      !(browsing() && ['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code))) return
   band.unlock()
   if (a.screen !== 'play' || e.code === 'Escape' || e.code === 'KeyP') {
     a.padHints = false
@@ -131,7 +132,7 @@ function point(e) {
 // confirmation, change a setting or trigger a combat action by scrolling.
 function browsing() {
   return (
-    ['book', 'journal', 'mutant', 'difficulty', 'arm', 'core', 'finals', 'skins', 'finishes', 'rewards'].includes(a.screen) ||
+    ['book', 'journal', 'mutant', 'difficulty', 'arm', 'core', 'finals', 'skins', 'skinGrid'].includes(a.screen) ||
     (a.screen === 'records' && [1, 3, 4].includes(a.tab))
   )
 }

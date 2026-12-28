@@ -1,7 +1,7 @@
 import { allJobs, canHunt, loopBosses } from './catalog.js'
 import { guardianNames } from './guardians.js'
 import { clearCount, loopRank } from './difficulty.js'
-import { hats, trinkets, skies, outfit, sets, channels } from './looks.js'
+import { hats, trinkets, skies, sets, channels } from './looks.js'
 
 // Keys are stable across sorting, career imports and the two pilot seats.
 const names = { hat: hats, trinket: trinkets, sky: skies }
@@ -79,16 +79,19 @@ export const collections = [
   },
 ]
 export const rewards = collections.flatMap(group => group.items)
-export const mythicTab = collections.findIndex(group => group.weapons)
-export const canMix = owned => collections[mythicTab].items.some(item => owned.has(item.key))
 const dials = Object.values(channels)
 export const earned = p => new Set(rewards.filter(v => v.progress(p) >= v.target).map(v => v.key))
 
-export function allowed(owned, field, value) {
+export function rewardFor(field, value) {
   const set = field === 'sky' ? sets.find(v => v.sky === value)
     : dials.includes(field) ? sets[value - 2] : null
-  if (set) return !!owned?.has('hat' + set.hat)
-  return !rewards.some(v => v.part === field && v.value === value) || !!owned?.has(field + value)
+  if (set) return rewards.find(v => v.part === 'hat' && v.value === set.hat)
+  return rewards.find(v => v.part === field && v.value === value)
+}
+
+export function allowed(owned, field, value) {
+  const item = rewardFor(field, value)
+  return !item || !!owned?.has(item.key)
 }
 
 // Old racks and imported career data can contain unfamiliar or unearned
@@ -111,27 +114,6 @@ export const liveries = [
 ].map(([hat, shell, visor, scarf, mark]) => ({
   name: hats[hat], look: { hat, shell, visor, scarf, mark },
 }))
-
-export function previewReward(fit, item) {
-  const id = fit.pilot
-  const raw = outfit(fit.rack, id)
-  const look = item.part === 'hat' ? { ...raw, ...liveries.find(v => v.look.hat === item.value).look }
-    : item.part === 'trinket' ? { ...raw, trinket: item.value } : raw
-  const set = item.part === 'hat' && sets.find(v => v.hat === item.value)
-  if (set) {
-    for (const key of dials) look[key] = 0
-    return { id, look, sky: set.sky }
-  }
-  return { id, look, sky: item.part === 'sky' ? item.value : fit.rack.sky }
-}
-
-export function applyReward(fit, item) {
-  if (!fit.owned.has(item.key)) return false
-  const { id, look, sky } = previewReward(fit, item)
-  if (item.part === 'sky' || id === fit.rack.cover) fit.rack.sky = sky
-  if (item.part !== 'sky') Object.assign(outfit(fit.rack, id), look)
-  return true
-}
 
 // Derive ownership from career evidence. Only the unread markers belong
 // to the local shop. A career merge can earn items but cannot equip them.

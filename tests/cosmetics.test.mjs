@@ -6,10 +6,10 @@ import { start, addFoe, choose, complete, stage } from '../run.js'
 import { api, damage, step } from '../sim.js'
 import { startGuardian } from '../guardians.js'
 import { exportCareer, mergeCareer } from '../career.js'
-import { applyReward, collections, earned, rewards, receipt } from '../cosmetics.js'
-import { wardrobe, outfit, cleanLook } from '../looks.js'
+import { earned, rewards, receipt } from '../cosmetics.js'
+import { wardrobe, outfit, cleanLook, sets, channels } from '../looks.js'
 import { coverLook } from '../title.js'
-import { editSkin } from '../fitting.js'
+import { editSkin, skinPreview } from '../fitting.js'
 
 const data = new Map(), prefs = 'rf2.express.1'
 Object.defineProperty(globalThis, 'localStorage', {
@@ -40,20 +40,23 @@ test('all fifteen bosses have a distinct reward and records survive career merge
   assert.ok(earned(legacy).has('hat9'))
 })
 
-test('old saves earn retroactive rewards and only opened tabs lose their new badges', () => {
+test('old saves earn retroactive rewards and only opened categories lose their new badges', () => {
   data.set(prefs, JSON.stringify({ prof: { defeated: { queen: 1, ringer: 1 } } }))
   const a = model()
   assert.equal(a.newRewards.length, 3)
   select(a, 'Skins')
-  select(a, 'Rewards')
-  assert.equal(choices(a)[a.cursor].name, 'Hornet')
-  assert.equal(model().newRewards.length, 2)
-  act(a, 'ArrowRight')
-  assert.equal(choices(a)[a.cursor].name, 'Toll bell')
-  assert.equal(model().newRewards.length, 1)
-  act(a, 'ArrowRight')
-  assert.equal(choices(a)[a.cursor].name, 'Bell forge')
-  act(a, 'Escape')
+  for (const [label, name, key] of [
+    ['Helmet', 'Hornet', 'hat7'], ['Accessory', 'Toll bell', 'trinket8'], ['Scenery', 'Bell forge', 'sky5'],
+  ]) {
+    const unread = a.newRewards.filter(k => k !== key)
+    assert.ok(a.newRewards.includes(key))
+    select(a, label)
+    assert.equal(choices(a)[a.cursor].name, name)
+    assert.equal(choices(a)[a.cursor].reward.key, key)
+    assert.deepEqual(a.fitting.highlights, [key])
+    assert.deepEqual(model().newRewards, unread)
+    act(a, 'Escape')
+  }
   act(a, 'Escape')
   const b = model()
   assert.equal(b.owned.size, 3)
@@ -70,19 +73,42 @@ test('locked previews, direct picks, cycling, shuffles and stale slots cannot eq
   assert.equal(a.wardrobe.sky, 0)
   assert.deepEqual(a.wardrobe.suits[1][2], { ...cleanLook(), shell: 7 })
   select(a, 'Skins')
-  select(a, 'Rewards')
   const fit = a.fitting, before = structuredClone(fit.rack)
-  for (const [tab, group] of collections.entries()) {
-    act(a, 'tab' + tab)
-    for (let i = 0; i < group.items.length; i++) {
+  const seen = new Set()
+  for (const [label, field, start] of [
+    ['Design', 'hat', 10], ['Helmet', 'hat', 5], ['Accessory', 'trinket', 1], ['Scenery', 'sky', 4],
+    ...Object.entries(channels).map(([name, field]) => [name, field, 2]),
+  ]) {
+    select(a, label)
+    for (const [i, option] of choices(a).entries()) {
+      if (i < start) {
+        assert.ok(!option.reward)
+        continue
+      }
+      const value = label === 'Design' ? i - 5 : i
+      const set = field === 'sky' ? sets.find(v => v.sky === i) : channels[label] && sets[i - 2]
+      const key = set ? 'hat' + set.hat : field + value
+      const reward = rewards.find(v => v.key === key)
+      assert.ok(reward?.goal, label + ' ' + i)
+      assert.equal(option.reward.key, key)
+      assert.equal(option.reward.goal, reward.goal)
+      seen.add(key)
+      const { look, sky } = skinPreview(fit, label, option)
+      assert.equal(field === 'sky' ? sky : look[field], value)
       act(a, 'KeyB', i)
+      assert.equal(fit.preview, true)
       act(a, 'Escape')
-      act(a, 'Enter')
-      assert.equal(a.screen, 'rewards')
+      assert.equal(a.cursor, i)
+      act(a, 'click', i)
+      assert.equal(a.screen, 'skinGrid')
+      act(a, 'Enter', i)
+      assert.equal(a.screen, 'skinGrid')
       assert.deepEqual(fit.rack, before)
     }
+    act(a, 'Escape')
   }
-  act(a, 'Escape')
+  assert.deepEqual(seen, new Set(rewards.map(v => v.key)))
+  assert.deepEqual(model().wardrobe, before)
   for (const [row, n] of [['Design', 10], ['Helmet', 12], ['Accessory', 8], ['Scenery', 4]])
     editSkin(fit, row, 'pick:' + n)
   assert.deepEqual(fit.rack, before)
@@ -156,12 +182,13 @@ test('a legacy checkpoint proves a detour, but an unused pass does not', () => {
 test('an unearned accessory row leads to its goals and back without changing gear', () => {
   const a = model()
   select(a, 'Skins')
-  select(a, 'Accessory', 'ArrowRight')
-  assert.equal(a.screen, 'rewards')
-  assert.equal(a.fitting.tab, 1)
+  select(a, 'Accessory', 'click')
+  assert.equal(a.screen, 'skinGrid')
+  assert.equal(choices(a)[0].name, 'None')
+  assert.equal(choices(a)[9].reward.goal, 'Clear a boss leg without a hit')
   act(a, 'Escape')
   assert.equal(choices(a)[a.cursor], 'Accessory')
-  act(a, 'Enter')
+  select(a, 'Save')
   assert.deepEqual(model().wardrobe, wardrobe())
 })
 
@@ -195,15 +222,14 @@ test('earned gear combines with a repainted skin and title scene on a saved seco
   select(a, 'Skins')
   act(a, 'KeyQ')
   select(a, 'Outfit', 'ArrowLeft')
-  for (const [tab, value] of [[1, 7], [0, 11], [2, 6]]) {
-    select(a, 'Rewards')
-    act(a, 'tab' + tab)
-    act(a, 'Enter', collections[tab].items.findIndex(v => v.value === value))
+  for (const [label, key] of [['Accessory', 'trinket7'], ['Design', 'hat11'], ['Scenery', 'sky6']]) {
+    select(a, label)
+    act(a, 'Enter', choices(a).findIndex(v => v.reward?.key === key))
     assert.equal(a.screen, 'skins')
   }
   select(a, 'Armor', 'pick:10')
   select(a, 'Title pilot', 'pick:1')
-  act(a, 'Enter')
+  select(a, 'Save')
   const b = model()
   assert.deepEqual(b.opts.looks[0], cleanLook())
   assert.deepEqual(b.opts.looks[1], { ...cleanLook(), hat: 11, shell: 10, visor: 11, scarf: 10, mark: 2, trinket: 7 })
@@ -213,7 +239,13 @@ test('earned gear combines with a repainted skin and title scene on a saved seco
   assert.equal(cover.trinket, 7)
   assert.equal(b.wardrobe.slots[1], 2)
   select(b, 'Skins')
-  for (const v of rewards) assert.equal(applyReward(b.fitting, v), b.owned.has(v.key))
+  for (const v of rewards) {
+    const label = { sky: 'Scenery', hat: 'Helmet', trinket: 'Accessory' }[v.part]
+    select(b, label)
+    act(b, 'Enter', v.value)
+    assert.equal(b.screen, b.owned.has(v.key) ? 'skins' : 'skinGrid')
+    if (b.screen === 'skinGrid') act(b, 'Escape')
+  }
   act(b, 'Escape')
   select(b, 'Local co-op')
   select(b, 'Easy')

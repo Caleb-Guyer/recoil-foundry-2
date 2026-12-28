@@ -96,17 +96,18 @@ Try **Glasshouse** with Black Hole Heart and Sun glass. Leave crystals along the
 
 ## Skins
 
-Open **Skins** on the main menu. Each pilot gets three outfits, A through C. The selected slot is the one you wear. Start with a design or change each part yourself. The runner above the portrait shows how the colors and helmet look in motion. You start with ten designs, four skies and the full set of dyes and patches.
+Open **Skins** and choose **Outfit** A, B or C for either pilot. Click **Design** for a full look, or open **Helmet**, **Armor**, **Visor**, **Scarf**, **Patch** or **Accessory** to change one part. Each grid includes locked items. Hover over a tile to preview it and see how to unlock it. Click an unlocked tile to wear it, then click **Save** in the shop to keep your changes.
 
 | In the paint shop | Keyboard | Controller |
 | --- | --- | --- |
-| Select a row and change it | Up or down, then left or right | D-pad |
+| Open a category or equip an item | Enter | A |
+| Browse the grid | Arrows or WASD | D-pad |
+| Cycle unlocked choices on a shop row | Left or right | D-pad left or right |
 | Switch pilots | Q | Y |
-| Shuffle this outfit | X | X |
-| Restore this outfit's factory colors and parts | R | LB |
+| Shuffle or reset this outfit in the shop | X or R | X or LB |
 | Preview the opening shot | B | RB |
-| Save both pilots and the title | Enter | A |
-| Discard changes | Esc | B |
+| Save both pilots and the title | Space in the shop or Enter on Save | A on Save |
+| Leave the grid or discard changes in the shop | Esc | B |
 
 Set **Title pilot** to choose who appears on the main menu and **Scenery** to choose the sky. A custom outfit or P2 also brings the pilot into the opening shot. Factory P1 keeps the original wide view of the train. Press any key to return from the preview.
 
@@ -114,9 +115,7 @@ Your browser remembers the outfits alongside your options. You can change them b
 
 ### Earning cosmetics
 
-Select **Rewards** at the bottom of the paint shop. Switch between **Skins**, **Gear**, **Scenes** and **Mythic** with left and right. Up and down preview each item and show its goal. Press **B** on a keyboard or **RB** on a controller for a full title preview, even for locked rewards. **Try on** applies an earned reward to your draft. Save from the shop to keep it.
-
-Each of the 15 bosses awards one skin or accessory. Both pilots can wear it, including in the same fight. Use **Design** to load a complete outfit or **Helmet** to keep your own paint. Accessories fit every skin. Practice fights give no career rewards.
+You start with ten designs, four skies and all dyes and patches. Each of the 15 bosses awards one skin or accessory. Both pilots can wear it, including in the same fight. Choose **Helmet** to keep your own paint. Accessories fit every skin. Practice fights give no career rewards.
 
 | Secret route | On arrival | After beating the guardian |
 | --- | --- | --- |
@@ -138,7 +137,7 @@ Career backups carry your progress toward rewards. Outfits and title selections 
 
 ### Mythic sets
 
-On the **Mythic** tab, press **X** or click the weapon to cycle through all eight guns. Previewing a gun leaves your loadout alone. **Try on** fits the whole set to the selected outfit. If you're editing the title pilot, it also selects the matching scene.
+Choose a Mythic set in **Design** to fit the whole outfit and set **Gun skin**, **Muzzle** and **Kick trail** to **Match suit**. If you're editing the title pilot, the matching scene comes with it.
 
 | Set | How to earn it | Signature details | Title scene |
 | --- | --- | --- | --- |
@@ -151,11 +150,7 @@ Both Express and Main Line count, solo or in co-op. For Ninefold, win on Overtim
 
 ### Mixing gun skins and effects
 
-Once you own a Mythic set, choose any outfit and open **Gun + FX** in the paint shop. Each pilot can save a different mix in each of their three slots.
-
-- Change **Gun skin**, **Muzzle** and **Kick trail** independently. **Match suit** follows the helmet. **Original** keeps that part in the factory style. A named finish stays on when you change your helmet or design.
-- Press **X** to test another gun. **R** on keyboard or **LB** on controller resets all three choices to **Match suit** for the current pilot.
-- Press **Enter** or **A** to apply the mix, then save in the shop. **Esc** or the controller's **B** button cancels the mix.
+Open **Gun skin**, **Muzzle** or **Kick trail** directly in the shop. **Match suit** follows your helmet. **Original** keeps the factory style. A named finish stays on when you change your helmet. Press **X** in any of these grids or in **Design** to preview all eight guns without changing your loadout.
 
 Change **Scenery** separately to pair any earned background with any outfit. **Title pilot** determines whose weapon and outfit appear on the title. Previously earned Mythic sets include their new scenes and finishes automatically.
 

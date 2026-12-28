@@ -108,6 +108,24 @@ test('restore old milestones once, only from return-trip evidence', () => {
   }
 })
 
+test('one Mythic unlock badge covers every grid with its matching items', () => {
+  for (const label of ['Helmet', 'Design', 'Gun skin', 'Muzzle', 'Kick trail', 'Scenery']) {
+    store.clear()
+    const a = model()
+    Object.assign(a.prof, { loopRank: 1, difficultyClears: 1 })
+    save(a)
+    assert.deepEqual(a.newRewards, ['hat13'])
+    select(a, 'Skins')
+    select(a, label)
+    const item = choices(a).find(item => item.reward?.key === 'hat13')
+    assert.equal(item.reward.goal, 'Start a loop after a win')
+    act(a, 'Escape')
+    act(a, 'Escape')
+    assert.deepEqual(model().newRewards, [])
+    assert.equal(outfit(model().wardrobe, 0).hat, 0)
+  }
+})
+
 test('weapon browsing is independent of fittings, saves, combat gear and the other pilot', () => {
   const a = model()
   Object.assign(a.prof, { loopRank: 3, difficultyClears: 4 })
@@ -115,20 +133,23 @@ test('weapon browsing is independent of fittings, saves, combat gear and the oth
   select(a, 'Skins')
   for (const pilot of [0, 1]) {
     act(a, 'pilot' + (pilot + 1))
-    select(a, 'Rewards')
-    act(a, 'tab3')
     const before = structuredClone(a.fitting.rack)
-    for (let i = 0; i < Object.keys(guns).length; i++) {
-      assert.equal(a.fitting.weapon || 0, i)
-      act(a, 'KeyX')
+    for (const label of ['Gun skin', 'Muzzle', 'Kick trail', 'Design']) {
+      select(a, label)
+      const index = choices(a).findIndex(item => item.reward?.key === (pilot ? 'hat16' : 'hat14'))
+      assert.ok(index >= 0)
+      for (let i = 0; i < Object.keys(guns).length; i++) {
+        assert.equal(a.fitting.weapon || 0, i)
+        act(a, 'KeyX', index)
+      }
+      assert.equal(a.fitting.weapon, 0)
+      assert.deepEqual(a.fitting.rack, before)
+      act(a, label === 'Design' ? 'Enter' : 'Escape')
+      assert.equal(a.screen, 'skins')
     }
-    assert.equal(a.fitting.weapon, 0)
-    assert.deepEqual(a.fitting.rack, before)
-    act(a, 'Enter', pilot ? 3 : 1)
-    assert.equal(a.screen, 'skins')
     assert.equal(outfit(a.fitting.rack, pilot).hat, pilot ? 16 : 14)
   }
-  act(a, 'Enter')
+  select(a, 'Save')
   const b = model()
   assert.deepEqual(b.opts.looks.map(p => p.hat), [14, 16])
   select(b, 'Local co-op')
