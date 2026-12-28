@@ -4,7 +4,7 @@
 
 A solo and local co-op action roguelite aboard a runaway train. Fire down to launch yourself, kick wrecks through a crowd, and stack weapons, mutations and freight as you pick your route.
 
-**Desktop playtest v0.92.0** · Work in progress
+**Desktop playtest v0.93.0** · Work in progress
 
 **Main Line** · The first three rivals now build up to their combined attacks over several rounds. Normal gives you a chance to learn the follow-ups before trying Hard on a single attempt. [Read the rival patterns](GUIDE.md#reading-the-follow-ups).
 
@@ -20,7 +20,7 @@ Press any key, click the game or press a controller button to open the menu. Cho
 
 On a fresh save, press **X** on Easy to choose your own weapon and core. You can move or fire as soon as you depart to skip the launch animation.
 
-Open **[Skins](GUIDE.md#skins)** and click a category like **Helmet**, **Patch** or **Accessory**. Hover over any tile to preview it and see how to unlock it. Click an unlocked item to equip it. Each pilot has three outfits and both share your collection.
+Open **[Skins](GUIDE.md#skins)**, choose **P1** or **P2** and pick one of three outfit slots. Click a category like **Helmet** or **Patch** to see every option and how to unlock it. Use the arrows to browse or hold **Shift** and press **Left** or **Right** on a category to cycle through items you own.
 
 Start a loop or beat Overtime to earn an animated **Mythic** set. Equip it under **Design** or mix **Gun skin**, **Muzzle** and **Kick trail** with any outfit. Choose **Title pilot** and **Scenery** for the opening shot. Press **B** to preview it, then click **Save** in the shop or press **Space**.
 

@@ -13,7 +13,7 @@ function idlePad() {
   }
 }
 
-function readPad(pad, previous, press) {
+function readPad(pad, previous, press, shop) {
   const axis = (i) => Math.max(-1, Math.min(1, Number(pad.axes?.[i]) || 0))
   const button = (i, threshold = 0.5) => {
     const b = pad.buttons?.[i]
@@ -43,8 +43,10 @@ function readPad(pad, previous, press) {
     start: button(9),
   }
   const tap = (key) => held[key] && !previous[key]
-  if (tap('left')) press.add('ArrowLeft')
-  if (tap('right')) press.add('ArrowRight')
+  // Only a fresh direction on the pad holding LT can change a fitting.
+  const cycle = shop && button(6, 0.25)
+  if (tap('left')) press.add(cycle ? 'previousPart' : 'ArrowLeft')
+  if (tap('right')) press.add(cycle ? 'nextPart' : 'ArrowRight')
   if (tap('up')) press.add('ArrowUp')
   if (tap('down')) press.add('ArrowDown')
   if (tap('a')) press.add('Enter')
@@ -117,11 +119,11 @@ export class Pads {
     for (const held of this.previous.values()) held.pending = undefined
   }
 
-  sample(two, opening = false) {
-    return this.poll(two, false, opening)
+  sample(two, opening = false, shop = false) {
+    return this.poll(two, false, opening, shop)
   }
 
-  poll(two, capture, opening = false) {
+  poll(two, capture, opening = false, shop = false) {
     this.start = false
     const players = [idlePad(), idlePad()]
     const press = new Set(),
@@ -141,7 +143,7 @@ export class Pads {
       const key = pad.index ?? i
       const old = this.previous.get(key)
       const previous = old && old.id === pad.id ? old : {}
-      const state = readPad(pad, previous, press)
+      const state = readPad(pad, previous, press, shop)
       // The title accepts every physical button, including triggers.
       // Never start from analog stick drift. Retain the ordinary edges
       // so a held button cannot immediately confirm a menu option.

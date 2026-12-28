@@ -36,7 +36,7 @@ import { start, choose, extra, reroll, claim, claimHeirloom, canLoop, loopRide }
 import { fresh, guns, mods, allJobs as jobs, loopBosses, companions, unlocked, blank, pick } from './catalog.js'
 import { step } from './sim.js'
 import { wardrobe, equipped, dress } from './looks.js'
-import { skinRows, skinItems, editSkin, equipSkin, fittedIndex, moveTile, testGun } from './fitting.js'
+import { skinRows, skinItems, editSkin, equipSkin, fittedIndex, moveShop, moveTile, testGun } from './fitting.js'
 import { earned, enforce, updateRewards } from './cosmetics.js'
 export const gunList = Object.keys(guns)
 export const timeText = (t) =>
@@ -636,7 +636,9 @@ export function act(a, key, index) {
   if (key === 'ArrowDown' || key === 'KeyS' || key === 'ArrowUp' || key === 'KeyW') {
     const dir = key === 'ArrowUp' || key === 'KeyW' ? -1 : 1
     if (s === 'book' && a.fusionPage) a.swapPart = false
-    a.cursor = s === 'skinGrid' ? moveTile(a.fitting.category, a.cursor, 0, dir) : (a.cursor + n + dir) % n
+    if (s === 'skins') a.cursor = moveShop(a.fitting, a.cursor, 0, dir)
+    else if (s === 'skinGrid') a.cursor = moveTile(a.fitting.category, a.cursor, 0, dir)
+    else a.cursor = (a.cursor + n + dir) % n
     if (s === 'draft') a.cursor = freeTicket(g, a.cursor, dir)
     click(a)
     return
@@ -662,7 +664,12 @@ export function act(a, key, index) {
     return
   }
   if (s === 'skins') {
-    if (ok && key !== 'Space' && skinItems(row)) {
+    if (sideways && row !== 'Outfit') {
+      if (row !== 'Save') {
+        a.cursor = moveShop(a.fitting, k, sideways, 0)
+        click(a)
+      }
+    } else if (ok && key !== 'Space' && skinItems(row)) {
       browseSkins(a, row)
       click(a)
     } else if (back || key === 'Space' || (ok && row === 'Save')) {
@@ -674,7 +681,10 @@ export function act(a, key, index) {
       a.fitting = null
       open(a, ...a.ret)
       click(a, back ? 'select' : 'pickup')
-    } else if (editSkin(a.fitting, row, key, sideways || (ok ? 1 : 0))) click(a)
+    } else {
+      const step = key === 'previousPart' ? -1 : key === 'nextPart' || ok ? 1 : sideways
+      if (editSkin(a.fitting, row, key, step)) click(a)
+    }
     return
   }
   const pilotKey =

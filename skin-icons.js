@@ -1,7 +1,7 @@
-import { canvas, rect as r, line, disk, ring, cream, mint, gold, dark } from './ink.js'
-import { drawWeapon, pilotHelmet } from './actors.js'
+import { canvas, rect as r, line, disk, ring, cream, mint, gold, dark, text } from './ink.js'
+import { drawHero, drawWeapon, pilotHelmet } from './actors.js'
 import { signatureFlash, signatureWake } from './signature-fx.js'
-import { channels, colors, finishId } from './looks.js'
+import { channels, colors, finishId, resolveLook } from './looks.js'
 import { ornaments } from './pilot-regalia.js'
 import { costume, patch } from './portrait-art.js'
 
@@ -23,8 +23,8 @@ function accessory(c, i) {
       if (row[x] !== '.') r(c, x + 8, y + 5, 1, 1, enamel[row[x]])
 }
 
-function emblem(c, i, pilot) {
-  const color = pilot ? gold : mint
+function emblem(c, i, pilot, cloth) {
+  const color = cloth?.[4] || (pilot ? gold : mint)
   r(c, 6, 4, 18, 15, '#606080')
   r(c, 8, 2, 14, 19, '#606080')
   r(c, 7, 5, 16, 13, dark)
@@ -38,7 +38,7 @@ function emblem(c, i, pilot) {
   c.scale(0.5, 0.5)
   c.translate(-242, -245)
   patch(c, () => {}, {
-    ...costume({ id: pilot }), mark: i, scarf: [dark, dark, dark, color, color, cream],
+    ...costume({ id: pilot }), mark: i, scarf: cloth || [dark, dark, dark, color, color, cream],
   })
 }
 
@@ -177,4 +177,149 @@ export function skinIcon(c, label, i, x, y, pilot, raw, gun) {
     label === 'Armor' || label === 'Visor' || label === 'Scarf' ? 2 : 1
   c.drawImage(stamp.image, Math.round(x) - 15 * scale, Math.round(y) - 11 * scale,
     30 * scale, 22 * scale)
+}
+
+// The category buttons show the fitted parts at a larger scale. Keep the
+// enamel ramps separate so repainting a lens never repaints its housing.
+const cuirass = [
+  '...###...###...',
+  '..#54#####45#..',
+  '.#54334554345#.',
+  '#54323aaa32445#',
+  '#4322233322234#',
+  '#32#4333334#23#',
+  '#21#3422243#12#',
+  '.###23aaa32###.',
+  '...#1223221#...',
+  '....#12221#....',
+  '.....#####.....',
+]
+const lens = [
+  '...###########...',
+  '.##swwwwwwwwss##.',
+  '#s#############s#',
+  '#b#35444333343#b#',
+  '#b#24333333332#b#',
+  '.##12222222221##.',
+  '...###########...',
+]
+const goggles = [
+  '..#####...#####..',
+  '.#swwss###swwss#.',
+  '#s#####sbs#####s#',
+  '#b#5443###5443#b#',
+  '#b#4332#.#4332#b#',
+  '.#b####...####b#.',
+  '..####.....####..',
+]
+const collar = [
+  '...####..............',
+  '..#5444##...#######..',
+  '.#433333####5433334#.',
+  '#31###233##43#####34#',
+  '.##...##34#33333443#.',
+  '......#243####3332#..',
+  '....##33#22211####...',
+  '...#431########......',
+  '..#31##..............',
+  '..###................',
+]
+const boot = [
+  '.#####...',
+  '#45332#..',
+  '#32221#..',
+  '#a###3##.',
+  '#3543334#',
+  '#2233332#',
+  '#1111111#',
+  '#########',
+]
+function part(c, art, dye, shell, accent) {
+  const paint = { ...dye, '#': '#0c0d20', s: shell[2], b: shell[1], w: shell[4], a: accent }
+  for (const [j, row] of art.entries())
+    for (let i = 0; i < row.length; i++)
+      if (row[i] !== '.') r(c, 27 - row.length + i * 2, 14 - art.length + j * 2, 2, 2, paint[row[i]])
+}
+
+function fitted(c, label, pilot, raw, sky, gun, look) {
+  const color = pilot ? gold : mint
+  const { shell, visor, scarf } = costume(look)
+  switch (label) {
+    case 'Design':
+      c.translate(27, 15)
+      drawHero(c, { id: pilot, look: raw, x: 27, y: 15, vx: 0, ground: true, gun }, 0.2, true)
+      break
+    case 'Helmet':
+      pilotHelmet(c, pilot, 27, 14, raw)
+      break
+    case 'Title pilot':
+      pilotHelmet(c, pilot, 17, 14, raw)
+      r(c, 31, 8, 17, 12, color)
+      text(c, pilot ? 'P2' : 'P1', 40, 11, dark, 1, 'center')
+      break
+    case 'Armor':
+      part(c, cuirass, shell, shell, visor?.[4] || mint)
+      break
+    case 'Visor':
+      part(c, pilot ? goggles : lens, visor || colors[7].ramp, shell)
+      break
+    case 'Scarf':
+      part(c, collar, scarf || colors[3].ramp, shell)
+      break
+    case 'Patch':
+      c.translate(12, 3)
+      emblem(c, raw.mark, pilot, scarf || colors[3].ramp)
+      break
+    case 'Accessory':
+      if (!raw.trinket) {
+        ring(c, 26, 13, 9, '#9da1bd', 3)
+        line(c, 19, 19, 32, 6, '#9da1bd', 3)
+        break
+      }
+      c.translate(-3, -9)
+      c.scale(2, 2)
+      accessory(c, raw.trinket)
+      break
+    case 'Scenery':
+      // Frame the skyline with a narrow strip of sky and a rock shelf.
+      c.drawImage(canvas(30, 22, b => landscape(b, sky)), 2, 4, 26, 13, 1, 1, 52, 26)
+      break
+    case 'Gun skin': {
+      const zoom = gun === 'twin' ? 1 : gun === 'maul' ? 1.5 : 2
+      c.translate(gun === 'twin' ? 28 : 27 - Math.round(zoom * 9), 14)
+      c.scale(zoom, zoom)
+      drawWeapon(c, gun, 0, 0, false, look.weapon)
+      break
+    }
+    case 'Muzzle':
+      c.scale(2, 2)
+      signatureFlash(c, finishId(raw, 'flash'), pilot, 6, 7, 0, 0)
+      break
+    case 'Kick trail':
+      c.save()
+      c.scale(2, 2)
+      for (let j = 10; j >= 0; j--) {
+        c.globalAlpha = 1 - j / 11
+        signatureWake(c, finishId(raw, 'trail'), pilot, 16 - j, 7, j / 11)
+      }
+      c.restore()
+      c.translate(14, 0)
+      part(c, boot, shell, shell, color)
+  }
+}
+
+const equipped = new Map()
+export function equippedIcon(c, label, x, y, pilot, raw, sky, gun) {
+  const look = resolveLook(pilot, raw, sky)
+  let key = look.key
+  if (label === 'Scenery') key = sky
+  else if (label === 'Muzzle' || label === 'Kick trail') key += '/' + finishId(raw, channels[label])
+  else if (label === 'Design' || label === 'Gun skin') key += '/' + gun
+  let stamp = equipped.get(label)
+  if (!stamp || stamp.key !== key) {
+    const image = canvas(54, 28, b => fitted(b, label, pilot, raw, sky, gun, look))
+    stamp = { image, key }
+    equipped.set(label, stamp)
+  }
+  c.drawImage(stamp.image, Math.round(x) - 27, Math.round(y) - 14)
 }

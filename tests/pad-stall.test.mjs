@@ -40,6 +40,31 @@ test('the start screen accepts buttons on either pad without stick drift or a he
   }
 })
 
+test('LT cycles shop choices only on a fresh horizontal tap from the same controller', (t) => {
+  const p = controller(0), q = controller(1)
+  const { pads } = setup(t, p, q)
+  const shop = () => pads.sample(true, false, true).press
+  p.buttons[6] = { value: 0.8 }
+  assert.deepEqual(shop(), [])
+  q.buttons[14] = 1
+  assert.deepEqual(shop(), ['ArrowLeft'])
+  p.buttons[15] = 1
+  assert.deepEqual(shop(), ['nextPart'])
+  assert.deepEqual(shop(), [])
+  p.buttons[6] = 0
+  assert.deepEqual(shop(), [])
+  p.buttons[6] = p.buttons[12] = 1
+  assert.deepEqual(shop(), ['ArrowUp'])
+  p.buttons[15] = 0
+  p.axes[0] = -1
+  assert.deepEqual(shop(), ['previousPart'])
+  p.axes[0] = 1
+  const { press, players } = pads.sample(true)
+  assert.deepEqual(press, ['ArrowRight'])
+  assert.equal(players[0].move, 1)
+  assert.equal(players[0].fire, false)
+})
+
 test('a stalled frame remembers one combat tap per action without replaying a burst', (t) => {
   const p = controller(0)
   const { pads } = setup(t, p)

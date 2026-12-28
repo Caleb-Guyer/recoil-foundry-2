@@ -1,11 +1,14 @@
-RECOIL FOUNDRY 2    /    WINDOWS    /    0.92.0
+RECOIL FOUNDRY 2    /    WINDOWS    /    0.93.0
 
 Press any key, click the game or press a controller button to open the menu.
-In Skins, click Helmet, Patch or any other category to see every option.
-Hover or use the arrows to preview a tile and see how to unlock it.
-Click or press Enter to equip an unlocked item. Esc leaves the grid.
+In Skins, pick P1 or P2 and choose an outfit slot above the grid.
+Use the arrows or WASD to browse. Click or press Enter to open a category
+or equip an item. Hover over locked items to see how to earn them.
+On a category, hold Shift or the controller's left trigger (LT) and press
+Left or Right to cycle unlocked items.
 Start a loop or beat Overtime for a Mythic set. Find it in Design or mix
-Gun skin, Muzzle and Kick trail separately. Press X in those grids to try guns.
+Gun skin, Muzzle and Kick trail separately. Click the gun or press X to try
+another weapon in those grids.
 Press Q to switch pilots and B to preview the title. Click Save or press
 Space in the shop to keep your changes.
 Pick Ride solo or Local co-op, then press Enter on Easy.

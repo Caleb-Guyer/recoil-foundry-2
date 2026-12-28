@@ -216,15 +216,35 @@ function tap(label, key) {
   render(c, a)
   checkBounds(a)
 }
+const mainTile = name => a.bounds.find(b => b.i === choices(a).indexOf(name) && b.key === 'click')
+const stamp = label => {
+  const { x, y, w, h } = mainTile(label)
+  return Buffer.from(c.getImageData(x, y, w, h).data).toString('base64')
+}
 for (const pad of [false, true]) {
   a.padHints = pad
   render(c, a)
   tap(null, pad ? 'pilot2' : 'pilot1')
+  const tiles = choices(a).slice(1, -1).map(mainTile)
+  assert.equal(tiles.length, 12)
+  assert.equal(new Set(tiles.map(b => b.x)).size, 3)
+  assert.equal(new Set(tiles.map(b => b.y)).size, 4)
+  const checkBack = () => assert.ok(a.bounds.some(b => b.key === 'Escape' && b.x < 20 && b.y < 10))
+  checkBack()
+  for (const key of ['KeyX', 'KeyR', 'KeyB']) assert.ok(a.bounds.some(b => b.key === key))
+  // The focus must also be visible on P2's gold Save button.
+  a.cursor = 1
+  render(c, a)
+  const idle = stamp('Save')
+  a.cursor = choices(a).indexOf('Save')
+  render(c, a)
+  assert.notEqual(stamp('Save'), idle)
   // Every tile, including locked ones, needs a clear hit target. Compare
   // the art inside the frame independently of the hover and lock borders.
   for (const label of ['Design', 'Helmet', 'Armor', 'Visor', 'Scarf', 'Patch', 'Accessory',
     'Scenery', 'Gun skin', 'Muzzle', 'Kick trail']) {
     tap(label, 'click')
+    checkBack()
     const stamps = new Set()
     for (const i of choices(a).keys()) {
       const tile = a.bounds.find(b => b.i === i && b.key === 'click')
@@ -236,15 +256,20 @@ for (const pad of [false, true]) {
     tap(null, 'Escape')
   }
   for (const part of ['Armor', 'Visor', 'Scarf']) {
-    const shots = new Set()
+    const shots = new Set(), icons = new Set()
     for (let i = 0; i < 13; i++) {
       tap(part, 'click')
       tap(i, 'click')
       shots.add(portrait())
+      const { x, y } = mainTile(part)
+      icons.add(Buffer.from(c.getImageData(x + 10, y + 3, 54, 25).data).toString('base64'))
     }
+    // The default dye can share its actual color with a named swatch.
+    assert.ok(icons.size >= 12, 'Stale equipped ' + part + ' thumbnail')
     assert.equal(shots.size, 13, 'Missing ' + part + ' dye')
   }
-  tap('Title pilot', pad ? 'pick:1' : 'pick:0')
+  if (a.fitting.rack.cover !== Number(pad)) tap('Title pilot', 'click')
+  assert.equal(a.fitting.rack.cover, Number(pad))
   const skies = new Set()
   for (let i = 0; i < 4; i++) {
     tap('Scenery', 'click')
@@ -327,6 +352,16 @@ for (const pilot of [0, 1]) {
     assert.equal(samples.size, 5, 'Indistinguishable ' + label + ' styles')
     for (let i = 0; i < 8; i++) tap(null, 'KeyX')
     tap(null, 'Escape')
+  }
+  tap(null, 'KeyR')
+  for (const label of ['Gun skin', 'Muzzle', 'Kick trail']) {
+    const equipped = new Set()
+    for (let i = 1; i <= 5; i++) {
+      tap(label, 'click')
+      tap(i, 'click')
+      equipped.add(stamp(label))
+    }
+    assert.equal(equipped.size, 5, 'Stale equipped ' + label + ' thumbnail')
   }
   tap(null, 'KeyR')
 }

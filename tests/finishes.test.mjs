@@ -95,21 +95,21 @@ test('locked scene previews and direct picks cannot leak into the editor', () =>
 
 test('a crew with only Seraph skips locked sets in both directions', () => {
   const a = shop(0, 4)
-  select(a, 'Scenery', 'ArrowLeft')
+  select(a, 'Scenery', 'previousPart')
   assert.equal(a.fitting.rack.sky, 11)
   pick(a, 'Scenery', 12)
   assert.equal(a.fitting.rack.sky, 11)
   for (const [name, key] of Object.entries(channels)) {
     const raw = outfit(a.fitting.rack, 0)
-    select(a, name, 'ArrowLeft')
+    select(a, name, 'previousPart')
     assert.equal(raw[key], 4)
     for (const n of [2, 3, 5, 123]) pick(a, name, n)
     assert.equal(raw[key], 4)
-    select(a, name, 'ArrowRight')
+    select(a, name, 'nextPart')
     assert.equal(raw[key], 0)
-    select(a, name, 'ArrowRight')
+    select(a, name, 'nextPart')
     assert.equal(raw[key], 1)
-    select(a, name, 'ArrowRight')
+    select(a, name, 'nextPart')
     assert.equal(raw[key], 4)
   }
   act(a, 'KeyR')

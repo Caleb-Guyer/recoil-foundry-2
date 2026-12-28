@@ -47,6 +47,62 @@ test('every cosmetic has a single category grid with all its options on a new ca
   assert.deepEqual(a.fitting.rack, wardrobe())
 })
 
+test('arrows and WASD follow the category tiles without editing the outfit', () => {
+  const a = model()
+  select(a, 'Skins')
+  edit(a, 'Armor', 7)
+  const draft = structuredClone(a.fitting.rack)
+  const at = () => choices(a)[a.cursor]
+  function move(key, expected) {
+    act(a, key)
+    assert.equal(a.screen, 'skins')
+    assert.equal(at(), expected)
+    assert.deepEqual(a.fitting.rack, draft)
+  }
+  select(a, 'Outfit', 'ArrowDown')
+  assert.equal(at(), 'Helmet')
+  for (const [left, middle, right, below] of [
+    ['Helmet', 'Armor', 'Visor', 'Scarf'],
+    ['Scarf', 'Patch', 'Accessory', 'Gun skin'],
+    ['Gun skin', 'Muzzle', 'Kick trail', 'Design'],
+    ['Design', 'Title pilot', 'Scenery', 'Save'],
+  ]) {
+    move('ArrowLeft', right)
+    move('KeyA', middle)
+    move('ArrowRight', right)
+    move('KeyD', left)
+    move('ArrowDown', below)
+  }
+  move('KeyW', 'Design')
+  for (const label of ['Title pilot', 'Scenery']) {
+    move('ArrowRight', label)
+    move('KeyS', 'Save')
+    move('KeyW', label)
+  }
+  move('ArrowUp', 'Kick trail')
+  move('KeyW', 'Accessory')
+  move('ArrowUp', 'Visor')
+  move('ArrowUp', 'Outfit')
+  move('ArrowUp', 'Save')
+  move('ArrowDown', 'Outfit')
+  move('ArrowDown', 'Visor')
+})
+
+test('Outfit cycles slots in place and Title pilot changes both the cover and editing seat', () => {
+  const a = model()
+  select(a, 'Skins')
+  select(a, 'Outfit', 'ArrowLeft')
+  assert.deepEqual(a.fitting.rack.slots, [2, 0])
+  act(a, 'ArrowRight')
+  assert.deepEqual(a.fitting.rack.slots, [0, 0])
+  for (const [key, pilot] of [['Enter', 1], ['click', 0]]) {
+    select(a, 'Title pilot', key)
+    assert.equal(a.screen, 'skins')
+    assert.equal(a.fitting.pilot, pilot)
+    assert.equal(a.fitting.rack.cover, pilot)
+  }
+})
+
 test('the D-pad reaches locked tiles and wraps within even a partial column', () => {
   const a = model()
   select(a, 'Skins')
@@ -146,7 +202,7 @@ test('cancel discards changes across both pilots, slots, shuffle and title previ
   const a = model()
   const before = data.get(prefs)
   select(a, 'Skins')
-  select(a, 'Design', 'ArrowRight')
+  select(a, 'Design', 'nextPart')
   assert.equal(designName(current(a)), 'Redline')
   act(a, 'KeyQ')
   select(a, 'Outfit', 'ArrowLeft')
@@ -154,7 +210,8 @@ test('cancel discards changes across both pilots, slots, shuffle and title previ
   const { shell, visor, scarf } = current(a)
   assert.equal(new Set([shell, visor, scarf]).size, 3)
   edit(a, 'Title pilot', 1)
-  select(a, 'Scenery', 'ArrowLeft')
+  select(a, 'Scenery', 'previousPart')
+  assert.equal(a.fitting.rack.sky, 3)
   act(a, 'KeyB')
   assert.equal(a.fitting.preview, true)
   act(a, 'Escape')
@@ -173,12 +230,12 @@ test('six outfits persist independently and the title follows the selected pilot
     act(a, 'pilot' + (id + 1))
     for (const slot of [0, 1, 2]) {
       edit(a, 'Outfit', slot)
-      select(a, 'Design', 'ArrowRight')
+      select(a, 'Design', 'nextPart')
       edit(a, 'Armor', 1 + id * 3 + slot)
       edit(a, 'Visor', 11)
       edit(a, 'Scarf', 10)
-      select(a, 'Helmet', 'ArrowRight')
-      select(a, 'Patch', 'ArrowLeft')
+      select(a, 'Helmet', 'nextPart')
+      select(a, 'Patch', 'previousPart')
       assert.equal(designName(current(a)), 'Custom')
     }
   }
@@ -211,9 +268,9 @@ test('six outfits persist independently and the title follows the selected pilot
 test('changing paint during a ride leaves the checkpoint intact and refreshes both pilots', () => {
   const a = model()
   select(a, 'Skins')
-  select(a, 'Design', 'ArrowRight')
+  select(a, 'Design', 'nextPart')
   act(a, 'KeyQ')
-  select(a, 'Design', 'ArrowLeft')
+  select(a, 'Design', 'previousPart')
   act(a, 'Space')
   select(a, 'Local co-op')
   select(a, 'Easy')

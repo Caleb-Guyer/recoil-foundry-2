@@ -96,20 +96,23 @@ Try **Glasshouse** with Black Hole Heart and Sun glass. Leave crystals along the
 
 ## Skins
 
-Open **Skins** and choose **Outfit** A, B or C for either pilot. Click **Design** for a full look, or open **Helmet**, **Armor**, **Visor**, **Scarf**, **Patch** or **Accessory** to change one part. Each grid includes locked items. Hover over a tile to preview it and see how to unlock it. Click an unlocked tile to wear it, then click **Save** in the shop to keep your changes.
+Open **Skins**, choose **P1** or **P2** and pick **Outfit** A, B or C above the grid. Open **Design** for a full look or a category like **Helmet**, **Patch** or **Accessory** for one part. Hover over an item to preview it and see how to unlock it. Click an unlocked item to equip it, then click **Save** below the grid to keep your changes.
+
+Use the dice to shuffle your outfit. The other icons reset it or preview the title. The back arrow at the top left leaves the shop without saving.
 
 | In the paint shop | Keyboard | Controller |
 | --- | --- | --- |
 | Open a category or equip an item | Enter | A |
-| Browse the grid | Arrows or WASD | D-pad |
-| Cycle unlocked choices on a shop row | Left or right | D-pad left or right |
+| Browse categories or items | Arrows or WASD | D-pad |
+| Change slots on Outfit | Left or right | D-pad left or right |
+| Cycle unlocked items on a category | Shift + Left or Right | LT + Left or Right |
 | Switch pilots | Q | Y |
 | Shuffle or reset this outfit in the shop | X or R | X or LB |
 | Preview the opening shot | B | RB |
 | Save both pilots and the title | Space in the shop or Enter on Save | A on Save |
 | Leave the grid or discard changes in the shop | Esc | B |
 
-Set **Title pilot** to choose who appears on the main menu and **Scenery** to choose the sky. A custom outfit or P2 also brings the pilot into the opening shot. Factory P1 keeps the original wide view of the train. Press any key to return from the preview.
+Select **Title pilot** to switch both the pilot on the menu and the one you're editing. Choose **Scenery** to change the sky. A custom outfit or P2 also brings the pilot into the opening shot. Factory P1 keeps the original wide view of the train. Press any key to return from the preview.
 
 Your browser remembers the outfits alongside your options. You can change them before continuing a ride. Your loadout, stats, hitboxes and checkpoint stay the same.
 
@@ -150,7 +153,7 @@ Both Express and Main Line count, solo or in co-op. For Ninefold, win on Overtim
 
 ### Mixing gun skins and effects
 
-Open **Gun skin**, **Muzzle** or **Kick trail** directly in the shop. **Match suit** follows your helmet. **Original** keeps the factory style. A named finish stays on when you change your helmet. Press **X** in any of these grids or in **Design** to preview all eight guns without changing your loadout.
+Open **Gun skin**, **Muzzle** or **Kick trail** directly in the shop. **Match suit** follows your helmet. **Original** keeps the factory style. A named finish stays on when you change your helmet. Click the weapon or press **X** in any of these grids or in **Design** to try another gun without changing your loadout.
 
 Change **Scenery** separately to pair any earned background with any outfit. **Title pilot** determines whose weapon and outfit appear on the title. Previously earned Mythic sets include their new scenes and finishes automatically.
 

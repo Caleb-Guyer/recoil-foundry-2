@@ -5,9 +5,30 @@ export const parts = {
   Helmet: ['hat', hats], Armor: ['shell', colors], Visor: ['visor', colors],
   Scarf: ['scarf', colors], Patch: ['mark', marks], Accessory: ['trinket', trinkets],
 }
-export const skinRows = [
-  'Outfit', 'Design', ...Object.keys(parts), ...Object.keys(channels), 'Title pilot', 'Scenery', 'Save',
+// The slot selector and Save are full-width stops above and below
+// the equipped pieces. Pointer and D-pad share the same tile order.
+export const shopColumns = 3
+export const shopTiles = [
+  'Helmet', 'Armor', 'Visor',
+  'Scarf', 'Patch', 'Accessory',
+  'Gun skin', 'Muzzle', 'Kick trail',
+  'Design', 'Title pilot', 'Scenery',
 ]
+export const skinRows = ['Outfit', ...shopTiles, 'Save']
+
+export function moveShop(fit, cursor, dx, dy) {
+  const end = skinRows.length - 1
+  const col = fit.column ?? 0
+  if (!cursor) return dy > 0 ? 1 + col : end
+  if (cursor === end) return dy < 0 ? end - shopColumns + col : 0
+  fit.column = (cursor - 1) % shopColumns
+  if (dx) {
+    const row = cursor - fit.column
+    fit.column = (fit.column + dx + shopColumns) % shopColumns
+    return row + fit.column
+  }
+  return Math.max(0, Math.min(end, cursor + dy * shopColumns))
+}
 
 const designs = [
   ['Factory', 0, 0, 0, 0, 0],

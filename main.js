@@ -93,13 +93,17 @@ window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft', 'Backspace'].includes(e.code))
     e.preventDefault()
-  if (e.repeat && !(a.screen === 'skinGrid' && ['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(e.code)) &&
+  if (e.repeat && !((a.screen === 'skinGrid' || a.screen === 'skins') &&
+      ['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(e.code)) &&
       !(browsing() && ['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code))) return
   band.unlock()
   if (a.screen !== 'play' || e.code === 'Escape' || e.code === 'KeyP') {
     a.padHints = false
     a.hoverKey = null
-    send(e.code)
+    const cycle = a.screen === 'skins' && e.shiftKey
+    if (cycle && e.code === 'ArrowLeft') send('previousPart')
+    else if (cycle && e.code === 'ArrowRight') send('nextPart')
+    else send(e.code)
     return
   }
   held.add(e.code)
@@ -322,7 +326,7 @@ function frame(now, alternate) {
       continue
     }
     const startingScreen = a.screen,
-      pad = pads.sample(a.two, !!a.intro)
+      pad = pads.sample(a.two, !!a.intro, startingScreen === 'skins')
     if (pad.press.length) band.unlock()
     if (a.screen !== 'play') {
       if (pad.press.length) {
