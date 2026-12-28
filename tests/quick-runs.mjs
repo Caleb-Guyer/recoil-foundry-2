@@ -16,12 +16,14 @@ const { values } = parseArgs({
   options: {
     n: { type: 'string', default: '8' },
     offset: { type: 'string', default: '20' },
+    'express-solo': { type: 'boolean' },
     'express-series': { type: 'boolean' },
     out: { type: 'string' },
   },
 })
 const n = Number(values.n), offset = Number(values.offset)
 const series = values['express-series']
+const solo = values['express-solo']
 assert.ok(Number.isInteger(n) && n > 0 && Number.isInteger(offset) && offset >= 0 && offset + n <= 900000)
 const saves = new Map()
 globalThis.localStorage = {
@@ -119,6 +121,7 @@ function attempt(a, retry) {
   const seen = new WeakSet()
   const s = {
     level, retry, job: g.job, frames: 0, main: 0, side: 0, saws: 0, bombs: 0, wrecks: 0, mines: 0,
+    startHP: g.players.map(p => p.hp), harm: 0,
     parts: Object.keys(g.m),
     fused: fusions.filter(([x, y]) => g.m[x] && g.m[y]).map(pair => pair[2]),
     linked: freightPairs.filter(([x, y]) => g.cargo?.[x] && g.cargo?.[y]).map(pair => pair[2]),
@@ -133,8 +136,9 @@ function attempt(a, retry) {
     g.sounds.length = a.sounds.length = 0
     s.frames++
     // The controller normally stops when g.mode leaves play. A Quick
-    // departure can instead start the next leg during this very tick.
+    // departure can instead start the next leg and reset its counters.
     if (g.level !== level) throw departed
+    s.harm = g.damageTaken ?? g.hitsTaken
     if (!g.finish) observe(g, seen, s)
   }
   try {
@@ -190,7 +194,7 @@ function ride(seed, crew, legs) {
 
 const runs = []
 console.log('seed crew legs outcome level choices side% saws bombs wrecks mines')
-for (const legs of series ? [10] : [10, 24]) for (const crew of [1, 2]) {
+for (const legs of series || solo ? [10] : [10, 24]) for (const crew of solo ? [1] : [1, 2]) {
   saves.clear()
   let wins = 0
   for (let i = offset; i < offset + n; i++) {
@@ -201,7 +205,7 @@ for (const legs of series ? [10] : [10, 24]) for (const crew of [1, 2]) {
       r.saws, r.bombs, r.wrecks, r.mines)
   }
   console.log(crew + 'P ' + legs + ' legs won ' + wins + '/' + n)
-  if (series) {
+  if (series || solo) {
     const finished = runs.filter(r => r.crew === crew && r.outcome === 'win')
     const builds = new Set(finished.map(r => {
       const last = r.attempts.at(-1)

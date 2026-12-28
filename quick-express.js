@@ -1,4 +1,4 @@
-import { fusions, total } from './catalog.js'
+import { fusions, scheduledBoss, total } from './catalog.js'
 import { code } from './freight.js'
 import { safePart } from './quick-ticket.js'
 
@@ -18,6 +18,43 @@ const actions = [...shots, ...moves]
 const crowd = ['pool', 'twin', 'impact', 'flak', 'swarm']
 const pick = (key, salt, pool) => pool[code(key, salt) % pool.length]
 const ready = g => recipes.filter(([a, b]) => g.m[a] && g.m[b])
+
+// A solo pilot has nobody to revive them. Leave room for one answer
+// to sustained fire, especially when kills or wrecks dry up in an arena.
+const cover = ['shield', 'clutch', 'shell', 'heal', 'steal', 'rl_patch', 'rl_rescue',
+  'rl_gust', 'rl_draw', 'rl_brace', 'rl_toss', 'rl_tar', 'bat', 'rl_fog']
+function exposed(g) {
+  return g.players.length === 1 && !cover.some(id => g.m[id])
+}
+
+// Queen Vesper's volleys continue even after the crew breaks every hive.
+// During the longer drill and flood sequences a crowd build can go idle.
+function faces(g, boss) {
+  return [4, 7].some(n => n > g.level && scheduledBoss(g, n) === boss)
+}
+
+function frontLoad(g, lead) {
+  if (lead === 'orbit' || !exposed(g)) return false
+  return faces(g, 'queen') ||
+    (crowd.includes(lead) && (faces(g, 'digger') || faces(g, 'kraken')))
+}
+
+function support(g, key) {
+  const pool = ['rl_rescue', 'rl_patch', 'rl_gust']
+  // Favor catching a bullet over healing from kills or kicks against Vesper.
+  if (faces(g, 'queen')) {
+    pool.push('rl_brace', 'shield')
+  } else if (faces(g, 'digger') || faces(g, 'kraken')) {
+    // Flood and drill damage can arrive without a bullet to parry.
+    pool.push('shield')
+  } else {
+    pool.push('rl_tar')
+    if (g.m.jet || g.m.shock) pool.push('rl_toss')
+    if (g.m.mine || g.m.pool || g.m.twin) pool.push('heal')
+    if (g.m.swarm || g.m.impact) pool.push('steal')
+  }
+  return pick(key, 519, pool.filter(id => safePart(g, id)))
+}
 
 // Snapshot the previous three openings, never the full ride. New history
 // affects only new departures, not Continue, Retry boss or Same seed.
@@ -61,6 +98,12 @@ export function expressPart(g, plans) {
   const first = plans[0].key
   const available = id => safePart(g, id) && !(id === 'mirror' && g.players.some(p => p.gun === 'twin'))
   const active = ready(g)
+  const spare = (g.level === 3 && active.length >= 1) ||
+    ((g.level === 6 || g.level === 7) && active.length >= 2)
+  if (spare && exposed(g)) {
+    const guard = support(g, first)
+    if (guard) return guard
+  }
   if (active.length >= 2) {
     // Fill a gap in the way the crew fights. Don't wait for a second
     // freight pair, since short rides can pay just four stamps.
@@ -73,6 +116,12 @@ export function expressPart(g, plans) {
       if (g.oddities?.includes('anvil') && available('stomp')) links.push('stomp')
       if (links.length) return pick(first, 516, links)
     }
+    // Close a loose pair while there is still a regular leg left to play.
+    if (g.players.length === 1 && g.level === 8) {
+      const open = fusions.flatMap(([a, b]) => g.m[a] ? [b] : g.m[b] ? [a] : [])
+        .filter(id => available(id) && (id !== 'shell' || g.rule !== 1))
+      if (open.length) return pick(plans[1].key, 520, open)
+    }
     return
   }
   if (active.length && g.level < 3) return
@@ -82,8 +131,10 @@ export function expressPart(g, plans) {
   // pick or a pin can finish a different pair and take over that role.
   const options = freshRecipes(g, active, past)
   const [a, b] = pick(key, second ? 512 : 511, options)
-  // Do not spend the opening move on the two parts already coming.
   if (g.level === 1) {
+    // Solo can start a pair now to free the third ticket for protection.
+    // Otherwise give a separate action before the two ingredients arrive.
+    if (frontLoad(g, a) && available(a) && !past.some(r => r.start === a)) return a
     const open = actions.filter(id => id !== a && id !== b && available(id) &&
       !(crowd.includes(a) && crowd.includes(id)) &&
       !past.some(r => r.start === id))

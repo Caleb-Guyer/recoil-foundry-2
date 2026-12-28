@@ -55,6 +55,87 @@ test('Express picks two working combinations by the second boss without a pickup
   }
 })
 
+test('solo Express brings the opening pair forward to make room for cover against volleys', () => {
+  const defenses = new Set()
+  for (let n = 0; n < 80; n++) {
+    const g = express(701201 + 137 * n, ['rivet'])
+    g.firstBoss = 'queen'
+    const equipped = []
+    for (g.level = 1; g.level <= 3; g.level++) {
+      const before = structuredClone(g)
+      const { id } = quickLoad(g, 0)
+      assert.deepEqual(g, before)
+      assert.ok(safePart(g, id))
+      equipped.push(id)
+      g.m[id] = true
+    }
+    assert.ok(fusions.some(([a, b]) => g.m[a] && g.m[b]))
+    if (g.m.orbit && g.m.shield) continue
+    const [lead, mate, guard] = equipped
+    assert.ok(fusions.some(([a, b]) => [lead, mate].includes(a) && [lead, mate].includes(b)))
+    assert.ok(['rl_rescue', 'rl_patch', 'rl_gust', 'rl_brace', 'shield'].includes(guard))
+    defenses.add(guard)
+  }
+  assert.equal(defenses.size, 5)
+})
+
+test('Express cover respects a pin and leaves room to finish the second fusion', () => {
+  const guards = new Set()
+  for (let n = 0; n < 60; n++) {
+    const g = express(811002 + 31 * n, ['rivet'])
+    g.firstBoss = 'queen'
+    g.secondBoss = 'twins'
+    g.level = 6
+    g.m.impact = g.m.big = g.m.mine = true
+    assert.equal(quickLoad(g, 0).id, 'shock')
+    g.m.shock = true
+    const { id } = quickLoad(g, 0)
+    assert.ok(safePart(g, id))
+    guards.add(id)
+    g.pin = 'cash'
+    assert.equal(quickLoad(g, 0).id, 'cash')
+  }
+  assert.deepEqual(guards, new Set(['rl_patch', 'rl_rescue', 'rl_gust', 'rl_tar', 'rl_toss', 'heal', 'steal']))
+})
+
+test('drill and flood defenses can help without a kill, a kick or a bullet to catch', () => {
+  for (const boss of ['digger', 'kraken']) {
+    for (let i = 0; i < 24; i++) {
+      const g = express(619051 + i * 719, ['rivet'])
+      g.level = 6
+      g.firstBoss = 'queen'
+      g.secondBoss = boss
+      g.m.jet = g.m.stomp = g.m.impact = g.m.big = true
+      assert.ok(['rl_rescue', 'rl_patch', 'rl_gust', 'shield'].includes(quickLoad(g, 0).id))
+    }
+  }
+})
+
+test('a spare solo ticket completes a loose pair before the last regular leg', () => {
+  const g = express(349118, ['rivet'])
+  g.level = 8
+  g.m.jet = g.m.stomp = g.m.burst = g.m.mirror = g.m.ember = true
+  g.oddities = []
+  assert.equal(quickLoad(g, 0).id, 'ice')
+})
+
+test('co-op and protected solo builds keep the same opening when the rival changes', () => {
+  for (const guns of [['rail', 'saw'], ['rivet']]) {
+    for (let n = 0; n < 24; n++) {
+      const g = express(235600 + n * 151, guns)
+      if (guns.length === 1) g.m.rl_patch = true
+      g.secondBoss = 'twins'
+      for (g.level = 1; g.level <= 3; g.level++) {
+        g.firstBoss = 'marshal'
+        const original = quickLoad(g, 0)
+        g.firstBoss = 'queen'
+        assert.deepEqual(quickLoad(g, 0), original)
+        g.m[original.id] = true
+      }
+    }
+  }
+})
+
 test('an Express pin and both shop picks take priority over automatic combinations', () => {
   const g = express(5593)
   g.level = 2

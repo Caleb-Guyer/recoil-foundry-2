@@ -30,6 +30,8 @@ Highlight **Pair** on an early ticket to see how it works with a part you alread
 
 **On Express**, Quick aims to get one fusion working by the first boss on leg 4 and a different one by the second on leg 7. You might leave electric mines with your kicks, then catch returning saws from your fan volleys. Each new ride tries to avoid the first automatic part and fusions from your last three Express rides. Solo and co-op have separate histories. Continue, boss retries and Same seed keep the original plan. Pins and purchases take priority, so a favorite combo can still come back.
 
+On solo Express, Quick can finish your first fusion a leg early and use a spare ticket for protection. You might catch a bullet by standing still with **Brace**, sprint to push shots aside with **Tailwind**, or avoid hits for four seconds to earn a repair with **Triage**. The mix depends on your build and the rivals ahead.
+
 On Main Line, Quick favors finishing crowd effects before the last rival. In the last stretch it looks for upgrades to your existing gear.
 
 Fusions work in both Quick and Full. Equip both parts to trigger the effect automatically. To browse all 16 recipes, pause, open the parts book with **B** and press **X**.
@@ -234,6 +236,8 @@ The last two regular stops before a rival can each open with one striped attack.
 The three secret sidings each borrow a move from their guardian. Before the final engine, look for brake grips on the ordinary line or diamonds on the Night Line. Main Line also lets you try firing from the two marked regions. These opportunities are optional and never hold up the train.
 
 ## Comparing Quick stops across seeds
+
+Run `node tests/quick-runs.mjs --express-solo --n 160 --offset 20 --out solo.json` for the fixed-loadout solo Express benchmark. Every seed starts from the same profile. The report includes entry health, damage taken and the parts equipped for each attempt. Retries of the same encounter can repeat identical inputs. Count wins by ride.
 
 Run `node tests/quick-runs.mjs --express-series --n 32 --offset 151 --out express.json` to play consecutive Easy Express rides. The script keeps one in-memory profile per crew size and reports how many clears had two fusions by leg 7. The count of distinct builds uses the final set of fusions and freight evolutions.
 
