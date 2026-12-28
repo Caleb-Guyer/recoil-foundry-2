@@ -116,9 +116,11 @@ function fusionBoard(c, a) {
   split(c, 178)
   heading(c, 'Parts book', g ? count + ' / ' + pairs.length + ' active' : 'All recipes')
   type(c, 'Fusions', 256, 13, sun, 'center')
-  for (const [i, pair] of pairs.entries()) {
+  const origin = Math.max(0, Math.min(pairs.length - 10, a.cursor - 4))
+  for (const [row, pair] of pairs.slice(origin, origin + 10).entries()) {
+    const i = origin + row
     const [, , label] = pair
-    const y = 46 + 19 * i,
+    const y = 46 + 19 * row,
       hot = a.cursor === i,
       status = complete(pair) ? mint : ready(pair) ? sun : fog
     if (hot) blade(c, 9, y, 161, 18)
@@ -133,6 +135,8 @@ function fusionBoard(c, a) {
     if (g?.pin && pair.slice(0, 2).includes(g.pin)) text(c, '*', 143, y + 5, col)
     bound(a, i, 9, y, 161, 18, 'hover')
   }
+  r(c, 172, 46, 2, 189, rule)
+  r(c, 172, 46 + (189 * origin) / pairs.length, 2, 1890 / pairs.length, sun)
   const leftToFind = pairs.filter(ready).length
   text(
     c,

@@ -7,20 +7,17 @@ export const pairs = [
   ...fusions,
   ['skip', 'shock', null, 'Both jumps fire sparks.'],
   ['pierce', 'impact', null, 'Blast each enemy you pierce.'],
-  ['pierce', 'flak', null, 'Each hit sprays three shards.'],
   ['skate', 'orbit', null, 'Ram through crowds with saws.'],
   ['burst', 'smart', null, 'The whole fan homes in.'],
   ['mine', 'hot', null, 'Blast both ends of a kick.'],
   ['swarm', 'steal', null, 'Spark kills count toward healing.'],
   ['big', 'chain', null, 'Bigger hits power stronger zaps.'],
   ['mirror', 'bounce', null, 'Rear shots bounce forward.'],
-  ['big', 'impact', null, 'Blasts deal 40% more damage.'],
   ['burst', 'echo', null, 'Your whole fan fires again.'],
   ['mine', 'stun', null, 'Kick fresh foes to plant mines.'],
   ['flak', 'big', null, 'Shards deal 40% more damage.'],
   ['mirror', 'return', null, 'Rear shots come back through foes.'],
   ['skate', 'charge', null, 'Sprint and jump to fire 3x faster.'],
-  ['swarm', 'cash', null, 'Spark kills pay double too.'],
 ]
 
 function partner(g, id, [a, b]) {

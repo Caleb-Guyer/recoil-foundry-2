@@ -63,13 +63,18 @@ for (const pad of [false, true]) {
     assert.ok(!a.bounds.some(b => b.key === 'KeyX'))
     assert.ok(a.bounds.some(b => b.key === 'KeyQ'))
     a.g.scrap = 30
+    // Pay dirt can be dealt on either ticket. Its immediate grant
+    // survives the purchase even when we spent the full 30 scrap.
+    const grant = i => a.g.choices[i].id === 'cash' ? 10 : 0
+    const extraScrap = grant(a.cursor)
+    const totalScrap = extraScrap + grant(1)
     press('KeyX')
     screen('draft')
-    assert.equal(a.g.scrap, 0)
+    assert.equal(a.g.scrap, extraScrap)
     assert.ok(!a.bounds.some(b => b.key === 'KeyX'))
     press(1)
     assert.equal(a.g.level, 2)
-    assert.equal(a.g.scrap, 0)
+    assert.equal(a.g.scrap, totalScrap)
     assert.equal(a.screen, 'play')
   }
   saves.clear()
@@ -169,7 +174,7 @@ for (const pad of [false, true]) {
   const extra = g.choices[bought].id
   press('KeyX')
   assert.ok(g.m[extra])
-  assert.equal(g.scrap, funds)
+  assert.equal(g.scrap, funds + (extra === 'cash' ? 10 : 0))
   const free = a.cursor
   assert.notEqual(free, bought)
   press(bought)

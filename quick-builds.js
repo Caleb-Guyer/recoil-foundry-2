@@ -1,7 +1,8 @@
-import { mods, total, toward } from './catalog.js'
+import { fusions, mods, total, toward } from './catalog.js'
 import { code, freightPairs, waybills, nextEvolution } from './freight.js'
 import { pathFor } from './gun-paths.js'
 import { mutationRank } from './mutations.js'
+import { combinationsFor } from './quick-combos.js'
 import { pairs } from './pairing.js'
 import { safePart, safeGoal } from './quick-ticket.js'
 
@@ -13,6 +14,7 @@ const stock = Object.keys(mods)
 const branches = Object.entries(mods).filter(([, part]) => part[4])
 const relics = branches.filter(([, part]) => part[2] === 'relic').map(([id]) => id)
 const links = [...pairs, ...branches.map(([id, part]) => [part[4], id])]
+export const wildPart = g => pick(g, 4, stock.filter(id => safePart(g, id)))
 
 function follow(g, owned) {
   if (!owned || !g.m[owned]) return
@@ -26,34 +28,24 @@ function follow(g, owned) {
   return pick(g, 1, options)
 }
 
-// Each stretch pursues a different recipe. Alternate the pilots' own
-// branches with shared combos or a relic chain. Use the same goal after
-// its first ingredient lands, without needing to store a queue in saves.
-function project(g) {
+// Alternate pilot upgrades with shared relic chains. The seed keeps
+// the goal stable while prerequisites arrive, even across a reload.
+function project(g, seed) {
   const express = total(g) === 10
   const block = Math.floor((g.level - 1) / (express ? 5 : 6))
-  const random = code(g.seed, 3001 + block)
-  const focus = (block + code(g.seed, 3000)) % 4
-  if (focus % 2) {
-    const seat = (Math.floor(block / 2) + code(g.seed, 3006)) % g.players.length
+  const random = code(seed, 3001 + block)
+  if ((block + code(seed, 3000)) % 2) {
+    const seat = (Math.floor(block / 2) + code(seed, 3006)) % g.players.length
     const p = g.players[seat]
     const family = random % 3 ? p.gun : p.core
     const options = branches.filter(([id, part]) => part[3] === family && safeGoal(g, id))
     if (options.length) return toward(g, options[code(random, 1) % options.length][0])
   }
-  if (!express && !focus) {
-    const options = relics.filter(id => safeGoal(g, id))
-    if (options.length) return toward(g, options[random % options.length])
-  }
-  const available = id => g.m[id] || safePart(g, id)
-  const pool = pairs.filter(([a, b, name]) => (name || random % 2) && available(a) && available(b))
-  if (!pool.length) return
-  const [a, b] = pool[code(random, 1) % pool.length]
-  if (g.m[a]) return g.m[b] ? undefined : b
-  return g.m[b] || random % 3 ? a : b
+  const options = relics.filter(id => safeGoal(g, id))
+  if (options.length) return toward(g, options[random % options.length])
 }
 
-function partFor(g, original) {
+function partFor(g, original, plans) {
   const pin = toward(g, g.pin)
   if (pin && safePart(g, pin) && g.choices.some(c => c.id === pin)) return pin
 
@@ -66,22 +58,43 @@ function partFor(g, original) {
       : follow(g, part) || follow(g, extra)
     if (related) return related
   }
-  const style = roll(g, 3) % 20
-  if (style < 10) {
-    const next = project(g)
-    if (next && safePart(g, next)) return next
+  const express = total(g) === 10
+  const halfway = total(g) / 2
+  const plan = g.level > halfway ? plans[1] : plans[0]
+  // Give a short ride a payoff before the last boss. Only complete
+  // something the crew has already begun, using an ordinary ticket.
+  if (express && g.level >= 5 && !fusions.some(([a, b]) => g.m[a] && g.m[b])) {
+    const missing = []
+    for (const [a, b] of fusions) {
+      if (g.m[a] && safePart(g, b)) missing.push(b)
+      if (g.m[b] && safePart(g, a)) missing.push(a)
+    }
+    if (missing.length) return pick(g, 5, missing)
   }
-  if (style >= 10 && style < 13) {
+  // Let the early rewards work together while leaving space between
+  // the two sets for weapon branches and unexpected finds.
+  const age = (g.level - 1) % halfway
+  if (age < (express ? 4 : 5)) {
+    for (const id of plan.parts) {
+      const next = toward(g, id)
+      if (next && safePart(g, next)) return next
+    }
+  }
+  const style = code(plans[1].key, 101 * g.level + 3) % 20
+  if (style < 10) {
+    const next = project(g, plans[1].key)
+    if (next && safePart(g, next)) return next
+  } else if (style < 13) {
     const next = follow(g, g.path.at(-1)?.part)
     if (next) return next
   }
   if (style < 16) return original
   // Off-theme rolls draw from the whole legal stock, so even two pilots
   // who always buy the same opening upgrade get different branches.
-  return pick(g, 4, stock.filter(id => safePart(g, id))) || original
+  return wildPart(g) || original
 }
 
-function freightFor(g, bills, i) {
+function freightFor(g, bills, i, plans) {
   const original = bills[i]
   if (!original || original === 'scrap') return original
   const bag = g.cargo || {}
@@ -97,9 +110,15 @@ function freightFor(g, bills, i) {
   // Once a seat is supported, the other seat goes first. Shared cargo
   // can satisfy both at once. Keep some ordinary manifest rolls intact.
   if (nextEvolution(g, original) >= 0) return original
-  if (needs.length && roll(g, 6) % 2) return pick(g, 7, needs)
+  const [first, second] = plans
+  const stamps = (bag[first.a] || 0) + (bag[first.b] || 0)
+  if (needs.length && (stamps || roll(g, 6) % 2)) return pick(g, 7, needs)
   const growth = bills.find(id => nextEvolution(g, id) >= 0)
   if (growth) return growth
+  // A link takes one of each item. Four total stamps evolve it.
+  const lighter = (a, b) => (bag[a] || 0) <= (bag[b] || 0) ? a : b
+  if (stamps < 4 || !bag[first.a] || !bag[first.b]) return lighter(first.a, first.b)
+  if (g.level > total(g) / 2 && (!bag[second.a] || !bag[second.b])) return lighter(second.a, second.b)
   const style = roll(g, 8) % 10
   if (style < 2) return original
   if (style === 2 && extras.length) return pick(g, 10, extras)
@@ -110,7 +129,7 @@ function freightFor(g, bills, i) {
   for (const [a, b] of freightPairs) {
     const count = (bag[a] || 0) + (bag[b] || 0)
     if (!count || (bag[a] && bag[b] && count >= 4)) continue
-    const next = (bag[a] || 0) <= (bag[b] || 0) ? a : b
+    const next = lighter(a, b)
     linked.push(next)
     if (!weapons.includes(a) && !weapons.includes(b)) wild.push(next)
   }
@@ -120,5 +139,6 @@ function freightFor(g, bills, i) {
 // Only the unshown automatic ticket gets a tailored load. The chosen
 // destination, weather, raid, number of rewards and paid rolls stay put.
 export function quickLoad(g, i) {
-  return { id: partFor(g, g.choices[i].id), cargo: freightFor(g, waybills(g), i) }
+  const plans = combinationsFor(g)
+  return { id: partFor(g, g.choices[i].id, plans), cargo: freightFor(g, waybills(g), i, plans) }
 }

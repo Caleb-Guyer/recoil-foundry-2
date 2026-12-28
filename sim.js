@@ -211,7 +211,7 @@ function kill(g, e, p, src) {
   if (m.steal && p.kills % 12 === 0) heal(g, p)
   if (m.swarm)
     for (let i = -1; i <= 1; i++)
-      round(g, p, e.x, e.y, -PI / 2 + i * 1.14, 284, 15, 'spark', { smart: true })
+      round(g, p, e.x, e.y, -PI / 2 + i * 1.14, 284, 15, 'spark', { smart: true, banks: m.cash ? 1 : 0 })
   if (!g.effectLock) {
     g.effectLock = true
     for (const kit of systems) kit.kill?.(g, p, e, src, api)
@@ -562,6 +562,14 @@ export function shoot(g, p, a, echo = false, fan = p.shots % 3 === 2, volley = {
   }
   a = bearing
   if (echo) return
+  // Backdraft belongs to the trigger, not each pellet, pod or echo.
+  if (fan && m.burst && m.mirror && !volley.backdraft) {
+    volley.backdraft = true
+    for (const side of [-1, 1])
+      round(g, p, p.x, p.y, a + PI + side * 0.44, 394, 15, 'saw', {
+        r: 4, through: 2, boomer: true, life: 0.59, rearOf: volley,
+      })
+  }
   p.fireAnim = 1
   p.shots++
   p.fireBuf = 0
@@ -1022,6 +1030,27 @@ function hitShot(g, b, e) {
   if (b.kind === 'forge' || (main && m.impact)) {
     explosion(g, p, x, y, b.kind === 'forge' ? 52 : 35, d * 0.62, e)
   }
+  // Shared volley flags cap the bursts even when several pellets connect.
+  // Keep the first pierced target on the projectile itself across rebounds.
+  if (main && !b.extra && !b.side && b.volley) {
+    if (m.pierce && m.flak && !b.volley.splitRail) {
+      if (b.railOrigin == null) b.railOrigin = e.uid
+      else if (b.railOrigin !== e.uid) {
+        b.volley.splitRail = true
+        for (const side of [-1, 1])
+          round(g, p, x, y, atan2(b.vy, b.vx) + side * PI / 2, 386, 21, 'saw', {
+            r: 4, through: 2, hits: [b.railOrigin, e.uid],
+          })
+      }
+    }
+    if (m.big && m.impact && !b.volley.cinders) {
+      b.volley.cinders = true
+      for (const side of [-1, 1])
+        round(g, p, x, y, -PI / 2 + side * 0.65, 229, 12, 'spark', {
+          gravity: 570, tint: '#ff9449', source: 'vent', hits: [e.uid],
+        })
+    }
+  }
   if (main && thermo) explosion(g, p, x, y, 43, 23)
   if (main && m.flak)
     for (let j = -1; j < 2; j++)
@@ -1128,7 +1157,8 @@ export function projectiles(g) {
           e.warn <= 0 &&
           (within(e, b, e.r + b.r) || (maul && e.heart && touchesCoil(e, b))) &&
           inside(g, e) &&
-          !b.hits.includes(e.uid)
+          !b.hits.includes(e.uid) &&
+          !(e.boss && b.rearOf?.[e.uid])
         ) {
           hitShot(g, b, e)
           if (b.remove) break
@@ -1203,6 +1233,12 @@ export function projectiles(g) {
       if (e.hp > 0 && inside(g, e) && within(e, w, e.r + 13) && !w.hits.includes(e.uid)) {
         w.hits.push(e.uid)
         damage(g, e, w.hits.length === 2 ? 82 : 54, w.p, 'wreck')
+        if (g.m.twin && g.m.thorns && !w.ripped && !e.object) {
+          w.ripped = true
+          round(g, w.p, w.x, w.y, angle(w, w.p), 459, 27, 'saw', {
+            r: 5, through: 1, hits: [e.uid],
+          })
+        }
         burst(g, e.x, e.y, mint)
         impact(g, 3, 0.033)
         if (g.m.hot && g.m.pool) explosion(g, w.p, e.x, e.y, 54, 53)
@@ -1422,10 +1458,18 @@ function wingman(g, living) {
     }
   }
 }
+function detonateMine(g, b) {
+  explosion(g, b.p, b.x, b.y, 76, 92)
+  if (!g.m.mine || !g.m.shock) return
+  // Protect the original blast targets from eight simultaneous hits.
+  const hits = g.foes.filter(e => e.hp > 0 && within(e, b, 76 + e.r)).map(e => e.uid)
+  for (let i = 0; i < 8; i++)
+    round(g, b.p, b.x, b.y, i * PI / 4, 342, 17, 'spark', { hits: hits.slice() })
+}
 function hazards(g, living) {
   if (g.guardian || g.loopBoss || g.conductor) {
     // Suppress job hazards and patrols once the keeper takes the arena.
-    for (const b of g.blasts) if (b.p && (b.t -= dt) <= 0) explosion(g, b.p, b.x, b.y, 76, 92)
+    for (const b of g.blasts) if (b.p && (b.t -= dt) <= 0) detonateMine(g, b)
     g.blasts = g.blasts.filter((b) => b.p && b.t > 0)
     return
   }
@@ -1559,7 +1603,7 @@ function hazards(g, living) {
   }
   for (let b of g.blasts)
     if ((b.t -= dt) <= 0) {
-      if (b.p) explosion(g, b.p, b.x, b.y, 76, 92)
+      if (b.p) detonateMine(g, b)
       else {
         sound(g, 'slam', b.x)
         effect(g, 'zip', b.x, 0, red, 3, 0.27, b.x, 244)

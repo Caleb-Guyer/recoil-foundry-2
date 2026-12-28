@@ -5,8 +5,8 @@ import { takeSpecimen } from './specimens.js'
 import { sidingOffer } from './sidings.js'
 import { decide } from './signals.js'
 import { claim } from './run.js'
-import { quickTicket } from './quick-ticket.js'
-import { roll } from './quick-builds.js'
+import { quickTicket, safePart } from './quick-ticket.js'
+import { roll, wildPart } from './quick-builds.js'
 
 // Keep trades, hazards and boss changes opt-in. If another decision
 // already owns this stop, decline optional side deals via the normal Pass.
@@ -92,6 +92,9 @@ export function planStop(g) {
   const first = g.level === 1 && total(g) === 24 && !g.loop
   const beforeBoss = scheduledBoss(g, g.level + 1) && (!g.lastShop || g.level - g.lastShop > 6)
   stop.shop = !reward && !g.signal && (first || !!beforeBoss)
+  // A signal can replace the whole hand. Reserve a fallback for that
+  // case and for deals where every card would change the controls.
+  if (g.signal || !g.choices.some(card => safePart(g, card.id))) stop.reserve = true
 }
 
 // A call can redeal tickets, a new mutation changes freight, and a
@@ -105,7 +108,16 @@ export function boardingTicket(g) {
     return -1
   }
   if (plan.shop || g.line?.free || g.boardSiding) return -1
-  return quickTicket(g)
+  const ticket = quickTicket(g)
+  if (ticket >= 0 || !plan.reserve) return ticket
+  // The hand has never been displayed. Keep destinations and risk
+  // ranking intact and only replace the part on the automatic ticket.
+  const id = wildPart(g)
+  if (!id) return -1
+  const choices = g.choices.map(card => ({ ...card, id }))
+  const slot = quickTicket({ ...g, choices })
+  if (slot >= 0) g.choices[slot] = choices[slot]
+  return slot
 }
 
 export function announceTicket(g, id, bonus) {

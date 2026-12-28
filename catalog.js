@@ -178,6 +178,12 @@ export const fusions = [
   ['orbit', 'shield', 'Iron halo', 'Saws stop bullets too.'],
   ['wings', 'cloud', 'Stratosphere', 'Near the sky, shots deal double.'],
   ['shell', 'heal', 'Rebuild', 'Kicks repair twice as often.'],
+  ['pierce', 'flak', 'Split rail', 'A second hit fires saws sideways.'],
+  ['burst', 'mirror', 'Backdraft', 'Fan shots launch saws behind you.'],
+  ['swarm', 'cash', 'Gold bugs', 'Homing sparks bounce and hunt again.'],
+  ['shock', 'mine', 'Fuse box', 'Mines fire a ring of sparks.'],
+  ['big', 'impact', 'Cinder rain', 'Blasts toss burning cinders.'],
+  ['twin', 'thorns', 'Rip saw', 'Wreck hits send a saw back to you.'],
 ]
 export const scenes = [
   'Red Mesa',

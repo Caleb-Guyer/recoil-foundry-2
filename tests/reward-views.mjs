@@ -1,7 +1,7 @@
 // Detached canvas regression checks for animation edges and prize art.
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { act, model, tick } from '../session.js'
+import { act, model, tick, fusionList } from '../session.js'
 import { render } from '../ui.js'
 import { mods, coreKeys } from '../catalog.js'
 import { text, cream } from '../ink.js'
@@ -184,6 +184,22 @@ a.screen = 'prize'
 Object.assign(g, { job: 'kraken', level: 12, prize: ['tr_pearl', 'tr_tide'] })
 frame(0)
 headerWord('Loop 12  /  Leg 12 clear', 494, 8, sun)
+// The fusion list now spans more than one book view. Check every
+// selection with partial and full recipes, including its true row ID.
+Object.assign(a, { screen: 'book', fusionPage: true, swapPart: false })
+for (const fitted of [[], ['pierce', 'thorns', 'big', 'impact'], Object.keys(mods)]) {
+  g.m = Object.fromEntries(fitted.map(id => [id, true]))
+  for (const [i, [, , name]] of fusionList(g).entries()) {
+    a.cursor = i
+    frame(i / 8)
+    const rows = a.bounds.filter(b => b.key === 'hover')
+    assert.equal(rows.length, 10)
+    assert.ok(rows.every(row => row.y >= 38 && row.y + row.h <= 236))
+    const active = rows.find(row => row.i === i)
+    assert.ok(active)
+    intact(text, name, 43, active.y + 5)
+  }
+}
 console.log(
   'Checked previews, award rims, event art and co-op reward text in ' + frames + ' frames.',
 )

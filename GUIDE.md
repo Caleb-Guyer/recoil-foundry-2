@@ -26,7 +26,18 @@ Highlight **Pair** on an early ticket to see how it works with a part you alread
 
 **Steer the build at the shop.** Pick **Cold steel** and Quick looks for **Hot lead** to trigger **Thermal shock**. Take **Pile driver** and **Afterburner** can turn landings into six rockets with **Meteor**. If you buy an extra part, Quick looks for its partner too. At 30 XP, pause and open the parts book with **B** to pin a missing part. A safe step toward your pin takes priority when it comes up.
 
-The seed changes which gun, core, relic or shared combo Quick pursues between shops. In co-op, both pilots get a turn. Freight favors a pilot who still needs their first weapon combo and can also evolve unexpected finds from lockers.
+**Keep moving.** Even if you skip every specimen and locker, Quick can put together combos from ordinary parts and freight. Each of the 15 freight pairs has two sets of parts that work well with it. The seed and your starting weapons and cores shape the first set. Halfway through the ride, Quick looks for a different pair and factors in your weapon evolutions. In co-op, both pilots count. Freight favors a pilot who still needs their first weapon combo and can also evolve unexpected finds from lockers.
+
+Six more fusions work in both Quick and Full. Equip both parts to trigger the effect automatically. To browse all 16 recipes, pause, open the parts book with **B** and press **X**.
+
+| Fusion | Parts | What happens |
+| --- | --- | --- |
+| Backdraft | Fan the hammer + Backfire | Each fan sends two saws behind you that turn and come back. |
+| Split rail | Hole punch + Shatter | Pierce a second enemy to fire saws sideways. |
+| Fuse box | Spark plugs + Parting gift | Each kick mine throws a ring of sparks when it explodes. |
+| Gold bugs | Fireflies + Pay dirt | Homing sparks from kills bounce once and keep hunting. |
+| Rip saw | Double play + Blowback | Each kicked wreck sends a saw back toward you on its first enemy hit. |
+| Cinder rain | Big iron + Shell shock | The first blast of a volley tosses two cinders into the crowd. |
 
 Each pilot picks their weapon evolution. Check the mutation choices for **Gun combo**. Repeats rank up automatically. On Express, a sample can start a mix early. Quick can add Scrap King or Black Hole Heart, but it always leaves the choice to combine the two to you.
 
@@ -861,7 +872,7 @@ You can pick one of three part and destination pairs after each leg. The first r
 
 After each of the seven original rivals, take one of two trophies for the rest of that ride before taking your usual ticket. Subsequent regular stops offer an optional reprisal on one ticket, or two in Overtime. The boss you beat supplies the hazard. For example, the Bell Diver sends a rising tide, and the Star Reader turns your past positions into targets. Beat the harder ticket for 15 scrap and 10 extra XP. Before you loop, every regular draft has at least one ticket without a reprisal.
 
-The parts book lists 41 shared parts, 48 gun upgrades, 42 core upgrades, 54 relics and 14 trophies. Ten pair effects come on top. In a ride, the book filters out incompatible signatures. Left and Right change family, Up and Down browse. At 30 XP press Enter to pin a part. The next draw offers its first missing requirement. Take that to advance your pin through the chain. Redrawing works too. After completing a pin, two more departures pass before another guaranteed offer. Boss trophies are exclusive to salvage.
+The parts book lists 41 shared parts, 48 gun upgrades, 42 core upgrades, 54 relics and 14 trophies. Sixteen pairs unlock extra effects. In a ride, the book filters out incompatible signatures. Left and Right change family, Up and Down browse. At 30 XP press Enter to pin a part. The next draw offers its first missing requirement. Take that to advance your pin through the chain. Redrawing works too. After completing a pin, two more departures pass before another guaranteed offer. Boss trophies are exclusive to salvage.
 
 | Job | How to clear it |
 | --- | --- |
