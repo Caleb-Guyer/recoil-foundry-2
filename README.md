@@ -4,7 +4,7 @@
 
 A solo and local co-op action roguelite aboard a runaway train. Fire down to launch yourself, kick wrecks through a crowd, and stack weapons, mutations and freight as you pick your route.
 
-**Desktop playtest v0.85.0** · Work in progress
+**Desktop playtest v0.86.0** · Work in progress
 
 **[Quick stops](GUIDE.md#quick-stops)** are on by default. You can fly past every specimen and still build a combo from ordinary rewards. Try **Fan the hammer** with **Backfire** to send returning saws out behind you. Quick follows your shop picks and mixes up the parts and freight around both pilots’ gear. You still choose your weapon evolution, secret routes and major rewards. Switch **Options → Stops** to **Full** to pick every ticket.
 

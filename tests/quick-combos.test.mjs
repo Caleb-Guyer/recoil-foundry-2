@@ -7,7 +7,7 @@ import { gunPaths, nextSmith, pathFor } from '../gun-paths.js'
 import { carried } from '../mutations.js'
 import { freightPairs, waybills } from '../freight.js'
 import { quickLoad } from '../quick-builds.js'
-import { combinations, combinationsFor } from '../quick-combos.js'
+import { combinations, combinationsFor, openingParts } from '../quick-combos.js'
 import { planStop, boardingTicket } from '../quick-stops.js'
 import { safePart } from '../quick-ticket.js'
 
@@ -30,6 +30,23 @@ test('every freight family has two attainable combinations with no automatic con
       assert.ok(Object.keys(g.m).length <= 4, ids.join('+'))
     }
   }
+})
+
+test('every early combination has an immediately usable action and a reachable fusion', () => {
+  const g = start(293, ['rivet'], fresh())
+  const actions = new Set()
+  for (const [a] of freightPairs) {
+    const choices = new Set()
+    for (let key = 0; key < 64; key++) {
+      const [action, lead, partner] = openingParts({ a, key })
+      actions.add(action)
+      assert.ok([action, lead, partner].every(id => safePart(g, id)))
+      assert.ok(fusions.some(([x, y]) => x === lead && y === partner || y === lead && x === partner))
+      choices.add([action, lead].join('/'))
+    }
+    assert.equal(choices.size, 4, a)
+  }
+  assert.ok(actions.size >= 10)
 })
 
 test('the smith changes the second set without abandoning the first or duplicating either gun family', () => {
@@ -68,15 +85,28 @@ test('an all-manual hidden deal keeps the safest route and pays one safe part, w
   assert.deepEqual([g.rng, g.scrap, g.freeRoll], [rng, scrap, freeRoll])
 })
 
+test('crowd recipes can finish before the last rival and leave the final stop for an active branch', () => {
+  const g = start(1924, ['rivet'], fresh(), false, false)
+  g.m = { pierce: true, wp_link: true }
+  g.choices = [{ id: 'flak' }]
+  g.level = 17
+  assert.equal(quickLoad(g, 0).id, 'flak')
+  g.level = 23
+  assert.equal(quickLoad(g, 0).id, 'wp_link2')
+  g.pin = 'flak'
+  assert.equal(quickLoad(g, 0).id, 'flak')
+})
+
 function run(seed, crew, legs, slot) {
   const a = model()
   const g = a.g = start(seed, crew, a.prof, false, false, { totalLegs: legs })
   a.screen = 'play'
   a.two = crew.length === 2
-  let prompts = 0
+  let prompts = 0, firstFusion
   for (let level = 1; level <= legs; level++) {
     assert.equal(a.screen, 'play')
     assert.equal(g.level, level)
+    if (!firstFusion && fusions.some(([x, y]) => g.m[x] && g.m[y])) firstFusion = level
     // Resolve only the end-of-leg flow. No pickups or extra purchases.
     g.finish = 0.001
     tick(a, g.players.map(blank))
@@ -94,7 +124,7 @@ function run(seed, crew, legs, slot) {
   assert.equal(g.mode, 'win')
   assert.ok(!g.purchases)
   assert.ok(g.players.every(p => !carried(p).length))
-  return { prompts, parts: g.path.slice(1).map(row => row.part),
+  return { prompts, firstFusion, parts: g.path.slice(1).map(row => row.part),
     support: g.players.every(p => g.cargo?.[pathFor(p).cargo]),
     fused: fusions.filter(([x, y]) => g.m[x] && g.m[y]).map(row => row[2]),
     links: freightPairs.filter(([x, y]) => g.cargo?.[x] && g.cargo[y]).map(row => row[2]) }
@@ -119,6 +149,7 @@ test('Quick builds vary across crews, seeds and evolutions without collecting an
     const fixed = Array.from({ length: 16 }, (_, i) => run(58174 + i * 57113, arms.slice(0, seats), legs, 0))
     assert.ok(new Set(fixed.map(r => [...r.fused, ...r.links].sort().join('/'))).size >= 12)
     const all = [...rows, ...fixed]
+    assert.ok(all.filter(r => r.firstFusion <= 6).length >= 34)
     for (const r of all) for (const name of r.fused) seen.add(name)
     assert.ok(all.filter(r => r.support).length >= 36)
     assert.ok(all.filter(r => r.fused.length || r.links.length).length >= 38)

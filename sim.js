@@ -567,7 +567,7 @@ export function shoot(g, p, a, echo = false, fan = p.shots % 3 === 2, volley = {
     volley.backdraft = true
     for (const side of [-1, 1])
       round(g, p, p.x, p.y, a + PI + side * 0.44, 394, 15, 'saw', {
-        r: 4, through: 2, boomer: true, life: 0.59, rearOf: volley,
+        r: 4, through: 2, boomer: true, life: 1.02, rearOf: volley,
       })
   }
   p.fireAnim = 1
@@ -1005,6 +1005,33 @@ function arc(g, p, o, ignore, d) {
     damage(g, t, d, p, 'zap')
   }
 }
+// Pick a lane once. These projectiles can still miss moving enemies.
+function freshTarget(g, from, radius, allow) {
+  return nearest(g, from, radius,
+    t => !t.object && t.warn <= 0 && !from.hits.includes(t.uid) && allow(t))
+}
+
+function splitRail(g, b, second) {
+  const heading = atan2(b.vy, b.vx)
+  for (const side of [-1, 1]) {
+    const across = heading + side * PI / 2
+    const target = freshTarget(g, b, 248, t => cos(angle(b, t) - across) > 0.5)
+    round(g, b.p, b.x, b.y, target ? angle(b, target) : across, 386, 21, 'saw', {
+      r: 4, through: 2, hits: [b.railOrigin, second], railBank: true,
+    })
+  }
+}
+
+// Choose a landing spot at the apex, when the original pack has moved.
+function dropCinder(g, b) {
+  b.cinder = false
+  const t = freshTarget(g, b, 252, e => e.y > b.y && (e.x - b.x) * b.vx >= 0)
+  if (!t) return
+  const time = clamp(dist(b, t) / 415, 0.1, 0.61)
+  b.vx = (t.x - b.x) / time
+  b.vy = (t.y - b.y) / time - b.gravity * time / 2
+}
+
 function hitShot(g, b, e) {
   let { p, d, x, y, main } = b,
     m = g.m
@@ -1037,17 +1064,14 @@ function hitShot(g, b, e) {
       if (b.railOrigin == null) b.railOrigin = e.uid
       else if (b.railOrigin !== e.uid) {
         b.volley.splitRail = true
-        for (const side of [-1, 1])
-          round(g, p, x, y, atan2(b.vy, b.vx) + side * PI / 2, 386, 21, 'saw', {
-            r: 4, through: 2, hits: [b.railOrigin, e.uid],
-          })
+        splitRail(g, b, e.uid)
       }
     }
     if (m.big && m.impact && !b.volley.cinders) {
       b.volley.cinders = true
       for (const side of [-1, 1])
         round(g, p, x, y, -PI / 2 + side * 0.65, 229, 12, 'spark', {
-          gravity: 570, tint: '#ff9449', source: 'vent', hits: [e.uid],
+          gravity: 570, tint: '#ff9449', source: 'vent', hits: [e.uid], cinder: true,
         })
     }
   }
@@ -1125,6 +1149,7 @@ export function projectiles(g) {
     }
     if (b.boomer && b.t > (b.kind === 'maul' ? 0.067 : 0.285) && !b.back) {
       b.back = true
+      if (b.rearOf) b.catchable = true
       if (b.kind === 'saw' && g.m.return) b.d *= 1.65
       b.hits.length = 0
       b.through += 2
@@ -1133,7 +1158,22 @@ export function projectiles(g) {
       b.vx = s * cos(a)
       b.vy = s * sin(a)
     }
-    if (b.gravity) b.vy += b.gravity * dt
+    if (b.catchable && within(b, b.p, 27) && b.p.hp > 0) {
+      // Catch a returning blade by moving into it. Sling it once through
+      // the pack. A miss keeps sailing along the original return line.
+      b.catchable = false
+      const target = freshTarget(g, b, 234, t => !t.boss || !b.rearOf?.[t.uid])
+      if (target) {
+        const aim = angle(b, target)
+        b.vx = 508 * cos(aim)
+        b.vy = 508 * sin(aim)
+        b.tint = cream
+      }
+    }
+    if (b.gravity) {
+      b.vy += b.gravity * dt
+      if (b.cinder && b.vy >= 0) dropCinder(g, b)
+    }
     const steps = shotSteps(b.vx, b.vy)
     if (!steps) continue
     const maul = b.kind === 'maul'
@@ -1155,17 +1195,36 @@ export function projectiles(g) {
           e.hp > 0 &&
           !e.shroud &&
           e.warn <= 0 &&
-          (within(e, b, e.r + b.r) || (maul && e.heart && touchesCoil(e, b))) &&
+          (within(e, b, e.r + (b.circuit ? 30 : b.r)) || (maul && e.heart && touchesCoil(e, b))) &&
           inside(g, e) &&
           !b.hits.includes(e.uid) &&
           !(e.boss && b.rearOf?.[e.uid])
         ) {
+          if (b.circuit) {
+            if (b.circuit.includes(e.uid)) continue
+            b.circuit.push(e.uid)
+            ray(g, b.x, b.y, e.x, e.y, b.p.id ? gold : mint)
+          }
           hitShot(g, b, e)
           if (b.remove) break
         }
       if (b.remove) break
       if (b.x < left || b.x > right || b.y < top || b.y > deck) {
         if (wrapShot(g, b, left, right, deck, api)) continue
+        // A crosscut can turn at the wall once. Keep its hit history,
+        // so it can't bank straight back into the original two targets.
+        if (b.railBank) {
+          b.railBank = false
+          const target = freshTarget(g, b, 290, () => true)
+          if (target) {
+            const aim = angle(b, target)
+            b.x = clamp(b.x, left, right)
+            b.y = clamp(b.y, top, deck)
+            b.vx = cos(aim) * 456
+            b.vy = sin(aim) * 456
+            break
+          }
+        }
         if (b.banks > 0) {
           b.banks--
           b.d *= 1.3
@@ -1236,7 +1295,7 @@ export function projectiles(g) {
         if (g.m.twin && g.m.thorns && !w.ripped && !e.object) {
           w.ripped = true
           round(g, w.p, w.x, w.y, angle(w, w.p), 459, 27, 'saw', {
-            r: 5, through: 1, hits: [e.uid],
+            r: 5, through: 1, hits: [e.uid], catchable: true,
           })
         }
         burst(g, e.x, e.y, mint)
@@ -1463,8 +1522,11 @@ function detonateMine(g, b) {
   if (!g.m.mine || !g.m.shock) return
   // Protect the original blast targets from eight simultaneous hits.
   const hits = g.foes.filter(e => e.hp > 0 && within(e, b, 76 + e.r)).map(e => e.uid)
+  // A spark can arc across a short gap. The whole ring gets just one
+  // discharge per enemy, even when two sparks pass it on the same tick.
+  const circuit = []
   for (let i = 0; i < 8; i++)
-    round(g, b.p, b.x, b.y, i * PI / 4, 342, 17, 'spark', { hits: hits.slice() })
+    round(g, b.p, b.x, b.y, i * PI / 4, 342, 17, 'spark', { hits: hits.slice(), circuit })
 }
 function hazards(g, living) {
   if (g.guardian || g.loopBoss || g.conductor) {

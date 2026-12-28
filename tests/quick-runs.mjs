@@ -1,0 +1,201 @@
+// node tests/quick-runs.mjs --n 8 --offset 20 --out quick.json
+// Fixed-input policy, real combat at 60 ticks/sec. Suppress only the optional
+// world pickups so accidental contact cannot give one seed an extra reward.
+import assert from 'node:assert/strict'
+import { writeFileSync } from 'node:fs'
+import { parseArgs } from 'node:util'
+import { act, canRetryBoss, choices, model, tick } from '../session.js'
+import { bosses, fresh, fusions } from '../catalog.js'
+import { evolved, evolutions } from '../evolutions.js'
+import { freightPairs } from '../freight.js'
+import { nextSmith } from '../gun-paths.js'
+import { carried } from '../mutations.js'
+import { createLegPilot } from './leg-pilot.mjs'
+
+const { values } = parseArgs({
+  options: {
+    n: { type: 'string', default: '8' },
+    offset: { type: 'string', default: '20' },
+    out: { type: 'string' },
+  },
+})
+const n = Number(values.n), offset = Number(values.offset)
+assert.ok(Number.isInteger(n) && n > 0 && Number.isInteger(offset) && offset >= 0 && offset + n <= 900000)
+const saves = new Map()
+globalThis.localStorage = {
+  getItem: k => saves.get(k) ?? null,
+  setItem: (k, v) => saves.set(k, v),
+}
+
+function pick(a, index) {
+  assert.ok(a.screen !== 'play' && index >= 0)
+  for (let i = 0; i < 20; i++) tick(a)
+  act(a, 'Enter', index)
+}
+
+function launch(seed, crew, legs) {
+  saves.clear()
+  const prof = {
+    ...fresh(), mastery: { rivet: 3 }, difficultyClears: 3, wins: 3, runs: 20, xp: 600,
+    kills: 600, bosses: 15, kicks: 160, air: 72, chain: 10, contracts: 9,
+  }
+  saves.set('rf2.express.1', JSON.stringify({ prof }))
+  const a = model()
+  assert.equal(a.opts.fullStops, false)
+  pick(a, crew - 1)
+  assert.equal(a.screen, 'difficulty')
+  const random = Math.random
+  try {
+    Math.random = () => (seed - 100000 + 0.125) / 900000
+    pick(a, 0)
+  } finally {
+    Math.random = random
+  }
+  if (legs === 10) act(a, 'KeyQ')
+  // Scroll past the random starters to the first Service mastery part.
+  a.roll = a.starters.length
+  for (let i = 0; i < crew; i++) pick(a, i)
+  for (let i = 0; i < crew; i++) pick(a, i)
+  assert.equal(a.screen, 'play')
+  const g = a.g
+  assert.deepEqual([g.seed, g.difficulty, g.totalLegs, g.starter], [seed, 0, legs, 'wp_link'])
+  assert.deepEqual(Object.keys(g.m), ['wp_link'])
+  assert.deepEqual(g.players.map(p => [p.gun, p.core]),
+    [['rivet', 'cr_wing'], ['scatter', 'cr_saber']].slice(0, crew))
+  return a
+}
+
+// Avoid getting suspended by recoil above a safe or out of coil range.
+function aim(g, commands) {
+  if (g.job === 'vault' && g.clock > 35 && g.gates.find(q => !q.open)?.target?.mark)
+    for (const u of commands) u.fire = false
+  if (g.job !== 'power' || g.clock <= 90) return
+  const coil = g.gates.find(q => !q.open)?.target
+  if (!coil) return
+  for (const [i, u] of commands.entries()) {
+    const p = g.players[i]
+    u.angle = Math.atan2(coil.y - p.y, coil.x - p.x)
+    u.fire = p.x > coil.x - 230 && p.y > 45
+    u.kick = u.down = false
+    u.move = p.x > coil.x - 55 ? -1 : 1
+  }
+}
+
+// Count each object visible after a combat tick once. A shot that hits
+// and vanishes in the same tick is deliberately absent. These are counts
+// of visible effects, not damage, hits or inferred credit for a kill.
+function observe(g, seen, s) {
+  for (const b of g.shots) {
+    if (seen.has(b)) continue
+    seen.add(b)
+    if (b.main) {
+      s.main++
+      if (b.side) s.side++
+    } else if (b.kind === 'saw') s.saws++
+    else if (b.kind === 'forge') s.bombs++
+  }
+  for (const w of g.wrecks) if (!seen.has(w)) {
+    seen.add(w)
+    s.wrecks++
+  }
+  for (const b of g.blasts) if (b.p && !seen.has(b)) {
+    seen.add(b)
+    s.mines++
+  }
+}
+
+const options = {
+  teamwork: true, 'read-tells': true, counter: true, adapt: true,
+  react: true, split: true, pilot: 'tech', limit: 120,
+}
+const play = createLegPilot(options)
+const departed = Symbol('automatic departure')
+function attempt(a, retry) {
+  const g = a.g
+  const level = g.level
+  const seen = new WeakSet()
+  const s = {
+    level, retry, job: g.job, frames: 0, main: 0, side: 0, saws: 0, bombs: 0, wrecks: 0, mines: 0,
+    parts: Object.keys(g.m),
+    fused: fusions.filter(([x, y]) => g.m[x] && g.m[y]).map(pair => pair[2]),
+    linked: freightPairs.filter(([x, y]) => g.cargo?.[x] && g.cargo?.[y]).map(pair => pair[2]),
+    evolved: evolutions.filter((_, i) => evolved(g, i)).map(pair => pair[0]),
+  }
+  g.specimen = g.freight = g.nextLocker = null
+  options.offsetFrames = retry * 37
+  function step(_, commands) {
+    assert.ok(!g.specimen && !g.freight && !g.nextLocker && !g.sampleTaken && !g.lastSample)
+    aim(g, commands)
+    tick(a, commands)
+    g.sounds.length = a.sounds.length = 0
+    s.frames++
+    // The controller normally stops when g.mode leaves play. A Quick
+    // departure can instead start the next leg during this very tick.
+    if (g.level !== level) throw departed
+    if (!g.finish) observe(g, seen, s)
+  }
+  try {
+    const result = play({ bosses, step }, g)
+    s.outcome = result.outcome === 'play' ? 'timeout' : result.outcome
+  } catch (error) {
+    if (error !== departed) throw error
+    s.outcome = 'automatic'
+  }
+  return s
+}
+
+function ride(seed, crew, legs) {
+  const a = launch(seed, crew, legs)
+  const kit = a.g.players.map(p => [p.gun, p.core])
+  const attempts = []
+  let retry = 0, decisions = 0
+  while (a.screen === 'play') {
+    const g = a.g
+    assert.ok(g.level <= legs && attempts.length < 3 * legs)
+    assert.ok(g.players.every(p => !carried(p).length))
+    if (g.level > 3)
+      assert.deepEqual(g.players.map(p => p.evolution), ['quickdraw', 'dragon'].slice(0, crew))
+    const s = attempt(a, retry)
+    attempts.push(s)
+    assert.ok(!g.lastSample && g.players.every(p => !carried(p).length))
+    if (s.outcome === 'dead' && canRetryBoss(a) && retry < 2) {
+      pick(a, choices(a).indexOf('Retry boss'))
+      assert.equal(a.g.level, s.level)
+      retry++
+      continue
+    }
+    if (s.outcome !== 'draft' && s.outcome !== 'automatic') break
+    retry = 0
+    while (a.screen !== 'play') {
+      assert.ok(++decisions <= 5 * legs)
+      assert.notEqual(a.screen, 'splice')
+      // Pass side deals, take the same evolution per seat, first slot elsewhere.
+      pick(a, a.screen === 'signal' ? 2 : a.screen === 'evolve' ? nextSmith(g).id : 0)
+    }
+    assert.equal(a.g.level, s.level + 1)
+  }
+  const { outcome, level } = attempts.at(-1)
+  if (outcome === 'win') assert.equal(level, legs)
+  const sum = key => attempts.reduce((n, s) => n + s[key], 0)
+  const sidePct = Math.round(100 * sum('side') / Math.max(1, sum('main')))
+  return {
+    seed, crew, legs, kit, starter: a.g.starter, paths: a.g.players.map(p => p.evolution),
+    outcome, level, decisions, sidePct,
+    saws: sum('saws'), bombs: sum('bombs'), wrecks: sum('wrecks'), mines: sum('mines'), attempts,
+  }
+}
+
+const runs = []
+console.log('seed crew legs outcome level choices side% saws bombs wrecks mines')
+for (const legs of [10, 24]) for (const crew of [1, 2]) {
+  let wins = 0
+  for (let i = offset; i < offset + n; i++) {
+    const r = ride(100000 + (296542 + i * 104729) % 900000, crew, legs)
+    runs.push(r)
+    if (r.outcome === 'win') wins++
+    console.log(r.seed, crew, legs, r.outcome, r.level, r.decisions, r.sidePct,
+      r.saws, r.bombs, r.wrecks, r.mines)
+  }
+  console.log(crew + 'P ' + legs + ' legs won ' + wins + '/' + n)
+}
+if (values.out) writeFileSync(values.out, JSON.stringify(runs) + '\n')

@@ -2,7 +2,7 @@ import { fusions, mods, total, toward } from './catalog.js'
 import { code, freightPairs, waybills, nextEvolution } from './freight.js'
 import { pathFor } from './gun-paths.js'
 import { mutationRank } from './mutations.js'
-import { combinationsFor } from './quick-combos.js'
+import { combinationsFor, openingParts } from './quick-combos.js'
 import { pairs } from './pairing.js'
 import { safePart, safeGoal } from './quick-ticket.js'
 
@@ -45,6 +45,22 @@ function project(g, seed) {
   if (options.length) return toward(g, options[random % options.length])
 }
 
+// These effects need a pack, a kill or a wreck. Finish them while
+// there are still crowds. Near the engine, spend a spare ticket on a
+// follow-up to something fitted instead of starting another crowd build.
+const crowdParts = new Set(['pierce', 'flak', 'big', 'impact', 'twin', 'thorns', 'pool', 'hot', 'swarm', 'cash'])
+
+function finishPart(g, crowd) {
+  // One chance per link, so a part serving two existing upgrades gets
+  // twice the weight of a part that serves one.
+  const options = []
+  for (const [a, b] of crowd ? fusions : links) {
+    const next = g.m[a] ? b : g.m[b] ? a : null
+    if (next && crowdParts.has(next) === crowd && safePart(g, next)) options.push(next)
+  }
+  return pick(g, 20, options)
+}
+
 function partFor(g, original, plans) {
   const pin = toward(g, g.pin)
   if (pin && safePart(g, pin) && g.choices.some(c => c.id === pin)) return pin
@@ -61,15 +77,26 @@ function partFor(g, original, plans) {
   const express = total(g) === 10
   const halfway = total(g) / 2
   const plan = g.level > halfway ? plans[1] : plans[0]
-  // Give a short ride a payoff before the last boss. Only complete
-  // something the crew has already begun, using an ordinary ticket.
-  if (express && g.level >= 5 && !fusions.some(([a, b]) => g.m[a] && g.m[b])) {
+  // A shop choice still leads. Bring the opening pair into play early
+  // even if the first few rewards went to prerequisites or events.
+  if ((g.level <= 5 || express) && !fusions.some(([a, b]) => g.m[a] && g.m[b])) {
+    const [action, lead, partner] = openingParts(plans[0])
+    if (g.level <= 2 && safePart(g, action)) return action
+    if (g.m[lead] && safePart(g, partner)) return partner
     const missing = []
     for (const [a, b] of fusions) {
       if (g.m[a] && safePart(g, b)) missing.push(b)
       if (g.m[b] && safePart(g, a)) missing.push(a)
     }
-    if (missing.length) return pick(g, 5, missing)
+    if (missing.length && g.level >= 4) return pick(g, 5, missing)
+    if (safePart(g, lead)) return lead
+    if (safePart(g, partner)) return partner
+  }
+  const remaining = total(g) - g.level
+  const beforeLastRival = !express && remaining === 7
+  if (beforeLastRival || remaining <= (express ? 1 : 3)) {
+    const next = finishPart(g, beforeLastRival)
+    if (next) return next
   }
   // Let the early rewards work together while leaving space between
   // the two sets for weapon branches and unexpected finds.

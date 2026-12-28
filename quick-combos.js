@@ -1,3 +1,4 @@
+import { fusions } from './catalog.js'
 import { code, freightPairs } from './freight.js'
 import { pathFor } from './gun-paths.js'
 
@@ -23,6 +24,35 @@ export const combinations = {
 }
 
 const families = freightPairs.map(([a, b]) => ({ a, b, options: combinations[a] }))
+
+// A visible action to start a ride and two related ways to follow it up.
+// The second column starts a fusion. Mix the columns independently so two
+// crews hauling the same freight don't always fight the same way.
+const openings = {
+  fuse:   [['jet', 'mine'],      ['impact', 'swarm']],
+  fork:   [['split', 'pierce'],  ['bounce', 'burst']],
+  boot:   [['jet', 'shock'],     ['stomp', 'mine']],
+  magnet: [['bounce', 'twin'],   ['swarm', 'pool']],
+  kite:   [['shock', 'jet'],     ['stomp', 'orbit']],
+  needle: [['echo', 'pierce'],   ['flak', 'ember']],
+  drum:   [['split', 'echo'],    ['burst', 'impact']],
+  seed:   [['mine', 'swarm'],    ['shock', 'hot']],
+  prism:  [['pierce', 'mirror'], ['flak', 'big']],
+  wick:   [['bounce', 'jet'],    ['ember', 'impact']],
+  wasp:   [['swarm', 'echo'],    ['burst', 'orbit']],
+  shell:  [['twin', 'orbit'],    ['hot', 'shield']],
+  comet:  [['jet', 'orbit'],     ['stomp', 'shock']],
+  claw:   [['twin', 'mine'],     ['pool', 'thorns']],
+  ghost:  [['mirror', 'split'],  ['bounce', 'burst']],
+}
+
+export function openingParts({ a, key }) {
+  const [moves, starts] = openings[a]
+  const action = moves[code(key, 403) % moves.length]
+  const lead = starts[code(key, 404) % starts.length]
+  const [left, right] = fusions.find(([x, y]) => x === lead || y === lead)
+  return [action, lead, left === lead ? right : left]
+}
 
 // A stable key before the smith, then a second one incorporating both
 // pilots' chosen paths. Do not change a half-built opening on leg 3.

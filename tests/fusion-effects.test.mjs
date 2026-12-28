@@ -155,3 +155,57 @@ test('a crowded field still reserves the last slots for primary shots', () => {
   advance(g, 3)
   assert.equal(g.shots.filter(b => !b.main).length, 165)
 })
+
+test('catching Backdraft redirects the return once and respects the trigger boss limit', () => {
+  for (const catchIt of [false, true]) {
+    const { g, p } = range({ burst: true, mirror: true })
+    shoot(g, p, 0, false, true)
+    g.shots = saws(g)
+    advance(g, 20)
+    const boss = target(g, 166, 199)
+    boss.boss = true
+    for (const b of g.shots) b.rearOf[boss.uid] = 1
+    const upper = target(g, 186, 62)
+    if (!catchIt) p.x = 370
+    advance(g, 27)
+    assert.equal(upper.hp < upper.max, catchIt)
+    assert.equal(boss.hp, boss.max)
+    assert.equal(g.shots.length, 2)
+  }
+})
+
+test('a Split rail crosscut can bank once without hitting either pierced foe again', () => {
+  const { g, p } = range({ pierce: true, flak: true })
+  const one = target(g, 220)
+  const two = target(g, 295)
+  shoot(g, p, 0)
+  advance(g, 11)
+  g.shots = saws(g).filter(b => b.vy > 0)
+  assert.equal(g.shots.length, 1)
+  const rest = target(g, 412, 150)
+  const health = [one.hp, two.hp]
+  advance(g, 40)
+  assert.equal(rest.hp, rest.max - 21)
+  assert.deepEqual([one.hp, two.hp], health)
+})
+
+test('an entire Fuse box ring can arc across a gap just once per fresh target', () => {
+  const { g, p } = range({ shock: true, mine: true })
+  g.blasts.push({ p, x: 174, y: 120, t: 0.001 })
+  step(g, [blank()])
+  const middle = target(g, 270, 160)
+  // Two neighboring sparks will come within arc distance of this foe.
+  advance(g, 26)
+  assert.equal(middle.hp, middle.max - 17)
+  assert.ok(g.fx.some(f => f.type === 'ray'))
+})
+
+test('Cinder rain can fall on a foe entering the lane after the blast', () => {
+  const { g, p } = range({ big: true, impact: true })
+  target(g, 221)
+  shoot(g, p, 0)
+  advance(g, 16)
+  const lower = target(g, 395, 182)
+  advance(g, 38)
+  assert.ok(lower.burn)
+})

@@ -28,16 +28,18 @@ Highlight **Pair** on an early ticket to see how it works with a part you alread
 
 **Keep moving.** Even if you skip every specimen and locker, Quick can put together combos from ordinary parts and freight. Each of the 15 freight pairs has two sets of parts that work well with it. The seed and your starting weapons and cores shape the first set. Halfway through the ride, Quick looks for a different pair and factors in your weapon evolutions. In co-op, both pilots count. Freight favors a pilot who still needs their first weapon combo and can also evolve unexpected finds from lockers.
 
-Six more fusions work in both Quick and Full. Equip both parts to trigger the effect automatically. To browse all 16 recipes, pause, open the parts book with **B** and press **X**.
+Quick tries to get an attack and a fusion working early. For example, you might leave mines with your kicks, then get **Fuse box** to reach past the blast. Another ride might start with aerial bombs and turn landings into rocket volleys. Quick favors finishing crowd effects before the last Main Line rival. In the last stretch it looks for upgrades to your existing gear.
+
+Fusions work in both Quick and Full. Equip both parts to trigger the effect automatically. To browse all 16 recipes, pause, open the parts book with **B** and press **X**.
 
 | Fusion | Parts | What happens |
 | --- | --- | --- |
-| Backdraft | Fan the hammer + Backfire | Each fan sends two saws behind you that turn and come back. |
-| Split rail | Hole punch + Shatter | Pierce a second enemy to fire saws sideways. |
-| Fuse box | Spark plugs + Parting gift | Each kick mine throws a ring of sparks when it explodes. |
+| Backdraft | Fan the hammer + Backfire | Each fan sends two saws behind you. Catch them on the way back to fling them at a nearby enemy. |
+| Split rail | Hole punch + Shatter | Pierce a second enemy to fire saws sideways. They bank off a wall once if there's another target. |
+| Fuse box | Spark plugs + Parting gift | Kick mines throw a ring of sparks that arc to enemies outside the blast. |
 | Gold bugs | Fireflies + Pay dirt | Homing sparks from kills bounce once and keep hunting. |
-| Rip saw | Double play + Blowback | Each kicked wreck sends a saw back toward you on its first enemy hit. |
-| Cinder rain | Big iron + Shell shock | The first blast of a volley tosses two cinders into the crowd. |
+| Rip saw | Double play + Blowback | A wreck's first enemy hit sends a saw back. Catch it to sling it at another machine. |
+| Cinder rain | Big iron + Shell shock | Two cinders fly up from the blast and fall toward other enemies below. |
 
 Each pilot picks their weapon evolution. Check the mutation choices for **Gun combo**. Repeats rank up automatically. On Express, a sample can start a mix early. Quick can add Scrap King or Black Hole Heart, but it always leaves the choice to combine the two to you.
 
@@ -228,6 +230,12 @@ Watch the regular machines on the way in. A borrowed hat can be stomped, a valve
 The last two regular stops before a rival can each open with one striped attack. Move into a gap or jump the low sweep. A dodge pays a coin. Release fire, then tap it again at the chime for a counter and a bag of scrap. Both pilots can answer while reloading. When the last approach has two openings, split up. The first warning is harmless. On the next one a live attacker can cost one heart, never your last. You can also destroy the attacker or keep moving.
 
 The three secret sidings each borrow a move from their guardian. Before the final engine, look for brake grips on the ordinary line or diamonds on the Night Line. Main Line also lets you try firing from the two marked regions. These opportunities are optional and never hold up the train.
+
+## Comparing Quick stops across seeds
+
+Run `node tests/quick-runs.mjs --n 8 --offset 20 --out quick.json` from the source folder. This plays eight Easy seeds on both Express and Main Line, solo and in co-op. Change the offset to test another group. Every ride starts with Service, Barnstorm and Fence Posts. Co-op adds Buckshot and Riposte. The pilots always take Quickdraw and Dragon's Breath. They pass side deals and pick the first slot at shops.
+
+The script plays each fight at 60 simulation steps per second with in-memory controls and the normal boss retry rules. It removes specimens and lockers at the start of each leg to prevent accidental pickups. A death or timeout stays in the results. Each attempt records the fitted parts, fusions, freight links and visible attacks. Side percentage measures the share of primary projectiles fired off-axis. Some shots disappear before the end of a tick. Treat these counts as a way to compare what stays on screen, separate from damage or win rate.
 
 ## Repeating the first-run check
 
