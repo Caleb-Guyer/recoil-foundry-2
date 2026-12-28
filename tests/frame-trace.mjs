@@ -6,6 +6,11 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ms = (t) => Math.round(t / 10) / 100
+// Keep near-25 ms refreshes on both sides of the old cutoff visible.
+// Use raw microseconds. A 60 Hz period can round to 16,666 or 16,667.
+const tick = 1e6 / 60
+const late = tick + 500
+const twoTicks = 2 * tick - 500
 export function checkTrace(path) {
   const { traceEvents } = JSON.parse(readFileSync(path, 'utf8'))
   const marker = (name) => traceEvents.find((e) => e.name === name)?.ts
@@ -33,6 +38,8 @@ export function checkTrace(path) {
               atMs: ms(e.ts - t0),
               intervals: 0,
               maxMs: 0,
+              overTick: 0,
+              twoTicksOrMore: 0,
               over25: 0,
               over50: 0,
             }))
@@ -45,6 +52,8 @@ export function checkTrace(path) {
         const row = stops[index]
         row.intervals++
         row.maxMs = Math.max(row.maxMs, ms(d))
+        if (d > late) row.overTick++
+        if (d >= twoTicks) row.twoTicksOrMore++
         if (d > 25000) row.over25++
         if (d > 50000) row.over50++
       }
@@ -60,6 +69,8 @@ export function checkTrace(path) {
       p50Ms: ms(sorted[Math.floor(sorted.length * 0.5)]),
       p95Ms: ms(sorted[Math.floor(sorted.length * 0.95)]),
       p99Ms: ms(sorted[Math.floor(sorted.length * 0.99)]),
+      overTick: gaps.filter((v) => v > late).length,
+      twoTicksOrMore: gaps.filter((v) => v >= twoTicks).length,
       over25: gaps.filter((v) => v > 25000).length,
       maxMs: ms(sorted.at(-1)),
       over50: gaps.filter((v) => v > 50000).length,

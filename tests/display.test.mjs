@@ -20,6 +20,46 @@ test('A long nominal 60 Hz ride never skips a tick on rounded Chromium clocks', 
   }
 })
 
+test('rounded 240 Hz clock edges stay four refreshes apart on either side of a tick', () => {
+  for (const offset of [0, 0.0001, 0.0041]) {
+    let lag = offset,
+      last = 1000,
+      lastTick = last
+    for (let i = 1; i <= 48000; i++) {
+      const now = Math.round((1000 + i * (1000 / 240) + 0.15 * Math.sin(i * 1.91)) * 10) / 10
+      const dt = (now - last) / 1000
+      last = now
+      lag += dt
+      const n = stepsDue(lag, dt, 1, (now - lastTick) / 1000)
+      assert.equal(n, i % 4 === 0 ? 1 : 0)
+      if (n) lastTick = now
+      lag -= n / 60
+      assert.ok(lag >= -0.0005 && lag <= 1 / 60 + 0.0005)
+    }
+  }
+})
+
+test('drift, missed callbacks and speed changes still follow elapsed time', () => {
+  for (const period of [4.166, 4.167, 4.2, 1000 / 144, 1000 / 120, 1000 / 360]) {
+    let lag = 0,
+      elapsed = 0,
+      tick = 0,
+      count = 0
+    for (let i = 1; i <= 48000; i++) {
+      const dt = (period * (i % 997 ? 1 : 3)) / 1000
+      const speed = i % 2000 < 150 ? 0.7 : 1
+      elapsed += dt * speed
+      lag += dt * speed
+      tick += dt
+      const n = stepsDue(lag, dt, speed, tick)
+      if (n) tick = 0
+      count += n
+      lag -= n / 60
+      assert.ok(Math.abs(count - elapsed * 60) < 1.04)
+    }
+  }
+})
+
 test('Do not correct real speed differences, missed refreshes or pause recovery', () => {
   for (const rate of [59.94, 60.01, 75, 90, 120, 144, 240]) {
     let last = 100
@@ -39,7 +79,14 @@ test('Do not correct real speed differences, missed refreshes or pause recovery'
 
 // Timers, animation requests and rendering opportunities can each advance
 // independently. This keeps the starvation tests deterministic on any host.
-function display({ observer = true, stopAfter = Infinity, onFrame, keepMusic, channel } = {}) {
+function display({
+  observer = true,
+  stopAfter = Infinity,
+  onFrame,
+  keepMusic,
+  channel,
+  refresh,
+} = {}) {
   const surface = {}
   const calls = []
   let now = 0,
@@ -118,7 +165,7 @@ function display({ observer = true, stopAfter = Infinity, onFrame, keepMusic, ch
     },
     host,
     keepMusic && (() => keepMusic(now)),
-    !!channel,
+    channel && { refresh: refresh || (() => {}) },
   )
   return {
     calls,
@@ -350,6 +397,22 @@ test('worker frames use the refresh clock and invalidate stale turns on hide and
   assert.equal(channel.closed, 2)
   assert.equal(d.request, undefined)
   assert.equal(d.timer, undefined)
+})
+
+test('finished frames get the native refresh before simulation runs on the channel', () => {
+  const channel = [],
+    releases = []
+  const d = display({ channel, refresh: (now) => releases.push(now) })
+  for (const stamp of [4, 8, 12]) d.native(stamp)
+  assert.deepEqual(releases, [4, 8, 12])
+  assert.deepEqual(d.calls, [])
+  assert.equal(channel.length, 1)
+  d.native(8)
+  channel.shift()()
+  assert.deepEqual(d.calls, [[12, false]])
+  d.hidden(true)
+  d.advance(100)
+  assert.equal(releases.length, 4)
 })
 
 test('a backlogged worker clock keeps only the newest timestamp', () => {

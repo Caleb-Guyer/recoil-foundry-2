@@ -32,7 +32,11 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
     held
   function refresh(now) {
     const span = now - lastRefresh
-    fast = span > 0 && span < 5.1 ? fast + 1 : 0
+    if (span <= 0) return
+    // One missed refresh at 240 Hz doesn't mean the monitor changed.
+    // Two slower callbacks in succession, or a stall, unlock immediately.
+    if (span < 5.1) fast = Math.min(7, fast + 1)
+    else fast = fast === 7 && span < 10.2 ? 6 : 0
     lastRefresh = now
     if (held && now >= due) flush()
   }
@@ -44,6 +48,7 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
   }
   const copying = new Map()
   const supplied = new Set()
+  let refill
   let crew,
     team = 0
   function stop(e) {
@@ -55,6 +60,8 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
     current = crew = undefined
     pending.length = 0
     waiting = blockedAt = undefined
+    refill?.()
+    refill = undefined
   }
   try {
     if (typeof __BATTLE_SOURCE__ !== 'undefined') {
@@ -71,6 +78,13 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
   }
   worker.onerror = worker.onmessageerror = stop
   worker.onmessage = ({ data }) => {
+    if (data.page != null) {
+      if (data.missing) supplied.delete(data.page)
+      if (refill) refill(data.layers)
+      else if (data.layers) discard(data.layers)
+      refill = undefined
+      return
+    }
     if (data.ready) {
       ready = !!worker
       return
@@ -222,5 +236,20 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
   }
   share.canTransfer = (scene) => !!worker && !supplied.has(scene)
   share.has = (scene) => ready && supplied.has(scene)
+  // The scenery planner requests one panorama at a time. Refill the
+  // page's smaller cache from the battle copy without consuming a frame
+  // callback or handing ownership of the battle originals to the page.
+  share.restore = (scene) => {
+    if (refill || !share.has(scene)) return
+    return new Promise((resolve) => {
+      refill = resolve
+      try {
+        worker.postMessage({ page: scene })
+      } catch {
+        refill = undefined
+        resolve()
+      }
+    })
+  }
   return { draw, reset, share, preview, refresh }
 }

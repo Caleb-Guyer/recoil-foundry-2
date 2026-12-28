@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { battleDisplay } from '../battle-display.js'
-import { sceneryPlanner } from '../scenery.js'
-import { touchScene } from '../world.js'
+import { fresh, scenes } from '../catalog.js'
+import { start } from '../run.js'
+import { destinations, sceneryPlanner } from '../scenery.js'
+import { addPreviews, storeScene, touchScene } from '../world.js'
 
 function bitmap(source) {
   return {
@@ -156,4 +158,56 @@ test('A prepared scene supersedes a slow refill and releases copies if the worke
   assert.equal(layers[0].closed, 0)
   plan({ screen: 'play', g: { scene: 2, practice: true, mode: 'play' } })
   assert.equal(region.sent[0].data.battle, undefined)
+})
+
+test('the 600 ms route forecast reuses battle layers and preserves empty bands', async () => {
+  const { battle, display, region, plan, host } = harness()
+  const game = start(1, ['twin', 'rail'], fresh())
+  const route = [...new Set(destinations(game))].filter((id) => id !== game.scene)
+  assert.ok(route.length >= 2)
+  for (const id of scenes.keys()) {
+    addPreviews(id, { ticket: bitmap(), sample: bitmap(), event: bitmap() })
+    await display.share(id, [], [bitmap(), null])
+  }
+  battle.onmessage({ data: { ready: true } })
+  let forecast
+  host.setTimeout = (cb, delay) => {
+    assert.equal(delay, 600)
+    forecast = cb
+  }
+  plan({ screen: 'play', g: game })
+  assert.equal(battle.sent.length, scenes.length)
+  forecast()
+  for (const page of route) {
+    assert.deepEqual(battle.sent.at(-1).data, { page })
+    const layers = [bitmap(), null]
+    // A menu may have synchronously filled the same cache slot.
+    const synchronous = page === route.at(-1) && [bitmap(), null]
+    if (synchronous) storeScene(page, synchronous)
+    battle.onmessage({ data: { page, layers } })
+    await Promise.resolve()
+    assert.equal(touchScene(page), synchronous || layers)
+    assert.equal(layers[0].closed, synchronous ? 1 : 0)
+  }
+  assert.equal(region.sent.length, 0)
+})
+
+test('failed copies, lost battle layers and worker shutdown fall back to the region worker', async () => {
+  for (const [scene, failure] of [
+    [10, 'clone'],
+    [11, 'missing'],
+    [12, 'shutdown'],
+  ]) {
+    const { battle, display, region, plan } = harness()
+    addPreviews(scene, { ticket: bitmap(), sample: bitmap(), event: bitmap() })
+    await display.share(scene, [], [bitmap()])
+    battle.onmessage({ data: { ready: true } })
+    plan({ screen: 'draft', g: { scene, mode: 'draft', choices: [] } })
+    assert.deepEqual(battle.sent.at(-1).data, { page: scene })
+    if (failure === 'shutdown') battle.onerror()
+    else battle.onmessage({ data: { page: scene, missing: failure === 'missing' } })
+    await Promise.resolve()
+    assert.deepEqual(region.sent[0].data, { scene, full: true, previews: false })
+    assert.equal(display.share.has(scene), failure === 'clone')
+  }
 })

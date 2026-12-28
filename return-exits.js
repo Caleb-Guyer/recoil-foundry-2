@@ -219,18 +219,18 @@ function kiln(c, x, y, p, draw) {
   const dy = R(119 * sink)
   const base = y - 27
   if (base + dy < 244) {
-    c.save()
-    c.translate(0, dy)
-    c.beginPath()
-    c.rect(x - 75, base, 150, 244 - base - dy)
-    // Keep raised fists but remove each stack from the body as it ejects.
-    for (const d of sides) c.rect(x + (d < 0 ? -75 : 23), base - 55, 52, 55)
-    for (let i = -1; i <= 1; i++) {
-      if (p <= 0.16 + abs(i) * 0.04) c.rect(x + i * 15 - 7, base - 55, 15, 55)
+    // Simple rectangular cuts keep Chrome from masking every furnace
+    // stroke. Join adjacent stacks to the right fist until they eject.
+    piece(c, x, base, draw, -75, 0, 150, 244 - base - dy, 0, dy)
+    piece(c, x, base, draw, -75, -55, 52, 55, 0, dy)
+    if (p <= 0.16) {
+      piece(c, x, base, draw, -22, -55, 97, 55, 0, dy)
+    } else {
+      const attached = p <= 0.2
+      if (attached) piece(c, x, base, draw, -22, -55, 15, 55, 0, dy)
+      const left = attached ? 8 : 23
+      piece(c, x, base, draw, left, -55, 75 - left, 55, 0, dy)
     }
-    c.clip()
-    draw()
-    c.restore()
   }
   for (let i = -1; i <= 1; i++) {
     const q = part(p, 0.16 + abs(i) * 0.04, 0.87 + i * 0.045)

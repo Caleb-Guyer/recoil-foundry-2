@@ -135,6 +135,29 @@ test('fast displays pace early bitmaps without deferring pointer input or late f
     assert.deepEqual(closed, [0, 1, 2])
   }
 })
+test('one missed 240 Hz callback keeps the beat, switching refresh rates releases it', () => {
+  const { display, a, worker, drawn } = harness()
+  worker.ready()
+  a.mouse.active = false
+  for (let i = 0; i <= 8; i++) display.refresh(4 * i)
+  display.refresh(40)
+  display.refresh(40)
+  display.refresh(36)
+  display.draw()
+  worker.send(0)
+  assert.equal(drawn.length, 0)
+  display.refresh(48)
+  assert.equal(drawn.length, 1)
+  display.draw()
+  worker.send(1)
+  assert.equal(drawn.length, 2)
+  for (let i = 1; i <= 8; i++) display.refresh(48 + 4 * i)
+  display.refresh(96.7)
+  display.draw()
+  worker.send(2)
+  assert.equal(drawn.length, 3)
+})
+
 test('a paced bitmap never crosses a reset, worker error or pause', () => {
   for (const event of ['reset', 'error', 'pause']) {
     const { display, a, worker, drawn, closed } = harness()

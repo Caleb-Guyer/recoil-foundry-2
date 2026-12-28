@@ -79,6 +79,23 @@ export function sceneryPlanner(host = globalThis, share) {
       if (!full && !previews) continue
       active = true
       const request = { scene, full, previews }
+      // A page eviction needn't rasterize five new layers during combat.
+      // Keep the same six page slots, including the artwork for pause and
+      // victory screens. Missing crops still need the region worker.
+      const cached = full && !previews && share?.restore?.(scene)
+      if (cached) {
+        cached.then((layers) => {
+          if (!worker) {
+            if (layers) discard(layers)
+            return
+          }
+          if (!layers) return worker.postMessage(request)
+          storeScene(scene, layers)
+          active = false
+          if (forecast == null) next()
+        })
+        return
+      }
       if (full && share?.canTransfer?.(scene)) request.battle = true
       worker.postMessage(request)
       return

@@ -33,11 +33,17 @@ export function refreshClock() {
 
 // A 60 Hz display slowly crosses tick boundaries. At a boundary,
 // timestamp rounding alone can alternate between zero and two steps.
-// Use a half-millisecond margin in either direction for that refresh
-// rate only. The accumulator keeps the residual, including any debt.
-export function stepsDue(lag, elapsed, speed) {
+// Keep the residual in the accumulator, including any debt.
+export function stepsDue(lag, elapsed, speed, sinceTick = 0) {
   const step = 1 / 60,
     margin = 0.0005
+  // At 240 Hz a rounded timestamp at the tick boundary can alternate
+  // three and five refreshes per picture. Prefer four when the last tick
+  // confirms that rhythm. Preserve every fraction of elapsed time in lag.
+  if (speed === 1 && Math.abs(elapsed - step / 4) < margin && Math.abs(lag - step) < margin) {
+    if (Math.abs(sinceTick - step) < margin) return 1
+    if (Math.abs(sinceTick - (3 * step) / 4) < margin) return 0
+  }
   if (
     speed === 1 &&
     Math.abs(elapsed - step) < margin &&
@@ -51,7 +57,7 @@ export function stepsDue(lag, elapsed, speed) {
 // A fresh observation of the visible canvas is delivered during the
 // browser's rendering update, even if our animation callback went missing.
 // Timers can buffer gamepad taps and refill music, but never advance play.
-export function runFrames(surface, frame, host = globalThis, onGap, asyncCanvas = false) {
+export function runFrames(surface, frame, host = globalThis, onGap, display) {
   const doc = host.document
   const watch = !!(
     (host.ResizeObserver || onGap) &&
@@ -71,7 +77,7 @@ export function runFrames(surface, frame, host = globalThis, onGap, asyncCanvas 
   // synchronous menu would replace it *inside* the next update. That
   // consumes two pictures in one refresh, then leaves an empty refresh
   // when play resumes. Give both the same window between updates.
-  const channel = asyncCanvas && host.MessageChannel ? new host.MessageChannel() : null
+  const channel = display && host.MessageChannel ? new host.MessageChannel() : null
   // A busy browser can deliver every message one refresh late. Keep
   // one outstanding task and update its timestamp in place, otherwise
   // every message can be discarded as stale. Hide invalidates the token.
@@ -135,6 +141,7 @@ export function runFrames(surface, frame, host = globalThis, onGap, asyncCanvas 
     disarm()
     recovery = true
     const now = doc.timeline?.currentTime ?? host.performance.now()
+    display?.refresh(now)
     present(now, true)
     // Re-observe in a future task. Never resize the canvas or loop within
     // one rendering update. At most one animation callback stays queued.
@@ -145,8 +152,12 @@ export function runFrames(surface, frame, host = globalThis, onGap, asyncCanvas 
     if (stopped || doc.hidden) return
     if (observing || recovery) disarm()
     recovery = false
+    // A finished bitmap can make this rendering update. Waiting for the
+    // message task costs a whole extra refresh on fast displays. Keep new
+    // simulation, sound and menu work on the same turn as before.
+    display?.refresh(now)
     if (channel) {
-      latest = now
+      latest = queued === undefined ? now : Math.max(latest, now)
       if (queued === undefined) {
         queuedAt = now
         queued = ++token

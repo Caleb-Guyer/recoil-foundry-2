@@ -268,6 +268,7 @@ function commands(p, pad) {
   return u
 }
 let last = 0,
+  lastTick = 0,
   lag = 0
 let drawnGame, drawnTick, reticleX, reticleY, drawnScreen, drawnRevision
 function paint() {
@@ -312,14 +313,14 @@ function paint() {
   return queued ? 'queued' : true
 }
 function frame(now, alternate) {
-  display?.refresh(now)
   // Scale elapsed time only. All movement and hit tests still run in
   // fixed simulation steps. Taps stay queued until the next such step.
   const speed = playSpeed(a)
   const elapsed = elapsedSeconds(last, now)
   lag += speed * elapsed
   last = now
-  let steps = stepsDue(lag, elapsed, speed)
+  let steps = stepsDue(lag, elapsed, speed, (now - lastTick) / 1000)
+  if (steps) lastTick = now
   while (steps-- > 0) {
     if (!focused) {
       lag -= 1 / 60
@@ -411,4 +412,4 @@ function playSounds(speed) {
   }
 }
 render(c, a)
-runFrames(surface, frame, globalThis, onDisplayGap, !!display)
+runFrames(surface, frame, globalThis, onDisplayGap, display)

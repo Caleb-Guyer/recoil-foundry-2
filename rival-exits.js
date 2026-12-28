@@ -477,14 +477,21 @@ function quarry(c, e, p, draw) {
     y = R(e.y + (225 - e.y) * t * t)
   // The auger snaps at the bearing while the chassis sinks onto its
   // track. Keep the front tread with the chassis below the bearing.
-  c.save()
-  c.globalAlpha *= 1 - ease(p, 0.4, 0.72)
-  c.beginPath()
-  c.rect(x + (f === 1 ? -82 : -26), 0, 108, y + 23)
-  c.rect(x - 82, y + 23, 164, 23)
-  c.clip()
-  draw(x, y)
-  c.restore()
+  // Two rectangular scissors avoid a path mask on every stroke. Keep
+  // the fade on the strokes themselves so overlapping parts still blend.
+  if (p < 0.72) {
+    const opacity = 1 - ease(p, 0.4, 0.72)
+    c.save()
+    c.globalAlpha *= opacity
+    crop(c, x + (f === 1 ? -82 : -26), 0, 108, y + 23)
+    draw(x, y)
+    c.restore()
+    c.save()
+    c.globalAlpha *= opacity
+    crop(c, x - 82, y + 23, 164, 23)
+    draw(x, y)
+    c.restore()
+  }
   const bounce = unit(p, 0.67, 0.84)
   const a = R(e.x + 38 * f * t + 8 * f * bounce),
     b = R(e.y + (221 - e.y) * t - 39 * sin(PI * t) - 7 * sin(PI * bounce))

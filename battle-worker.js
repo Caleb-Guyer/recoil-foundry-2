@@ -2,7 +2,7 @@ import { unpackShots } from './draw-snapshot.js'
 import { battle } from './battle.js'
 import { drawDeck } from './train.js'
 import { primeRounds } from './shot-art.js'
-import { storeScene, touchScene } from './world.js'
+import { discard, storeScene, touchScene } from './world.js'
 
 const surface = new OffscreenCanvas(512, 288)
 const ctx = surface.getContext('2d', { alpha: false })
@@ -12,7 +12,23 @@ let team,
   players,
   lastRegion,
   misses = 0
+async function restore(page) {
+  const layers = touchScene(page)
+  const copies = []
+  if (layers) {
+    try {
+      for (const layer of layers) copies.push(layer ? await self.createImageBitmap(layer) : null)
+      self.postMessage({ page, layers: copies }, copies.filter(Boolean))
+      return
+    } catch {
+      discard(copies)
+    }
+  }
+  // Let the region worker rebuild a missing or uncopyable panorama.
+  self.postMessage({ page, missing: !layers })
+}
 self.onmessage = ({ data }) => {
+  if (data.page != null) return void restore(data.page)
   if (data.touch != null) {
     if (!touchScene(data.touch)) self.postMessage({ need: data.touch })
     return

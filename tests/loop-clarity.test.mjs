@@ -244,6 +244,9 @@ test('A missed presentation across the loop boundary stays in the full-campaign 
     assert.equal(r.loop.maxMs, 17)
     assert.equal(r.campaign.over100, 1)
     assert.equal(r.campaign.maxMs, 214)
+    assert.equal(r.campaign.twoTicksOrMore, 1)
+    assert.equal(r.campaign.stops[1].twoTicksOrMore, 1)
+    assert.equal(r.loop.overTick, 0)
     assert.equal(r.campaign.frames, 6)
     assert.deepEqual(
       r.campaign.stops.map((s) => [s.stop, s.intervals, s.maxMs, s.over25, s.over50]),
@@ -252,6 +255,34 @@ test('A missed presentation across the loop boundary stays in the full-campaign 
         [25, 3, 214, 1, 1],
       ],
     )
+  } finally {
+    unlinkSync(path)
+    rmdirSync(dir)
+  }
+})
+
+test('compositor counts show uneven cadence even at an average of 60 FPS', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'rf2-intervals-'))
+  const path = join(dir, 'frames.json')
+  try {
+    let ts = 1000
+    const traceEvents = [
+      { name: 'campaign-start', ts },
+      { name: 'rf-stop-1', ts },
+      ...[0, 16667, 24999, 8334, 33334, 4166, 12500].map((gap) => ({
+        name: 'Display::FrameDisplayed',
+        ts: (ts += gap),
+      })),
+      { name: 'campaign-end', ts },
+    ]
+    writeFileSync(path, JSON.stringify({ traceEvents }))
+    const { campaign } = checkTrace(path)
+    assert.equal(campaign.fps, 60)
+    for (const row of [campaign, campaign.stops[0]]) {
+      assert.equal(row.overTick, 2)
+      assert.equal(row.over25, 1)
+      assert.equal(row.twoTicksOrMore, 1)
+    }
   } finally {
     unlinkSync(path)
     rmdirSync(dir)
