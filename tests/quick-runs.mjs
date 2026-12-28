@@ -2,6 +2,7 @@
 // node tests/quick-runs.mjs --express --difficulty Normal --n 96 --offset 610
 // node tests/quick-runs.mjs --express-coop --difficulty Normal --rotate --n 96 --offset 2568
 // node tests/quick-runs.mjs --express --difficulty Hard --delayed --night --n 24 --offset 440
+// node tests/quick-runs.mjs --main-line --coop --difficulty Normal --rotate --n 24 --offset 2568
 // Fixed-input policy, real combat at 60 ticks/sec. Suppress only the optional
 // world pickups so accidental contact cannot give one seed an extra reward.
 import assert from 'node:assert/strict'
@@ -25,6 +26,9 @@ const { values } = parseArgs({
     delayed: { type: 'boolean', default: false },
     night: { type: 'boolean', default: false },
     rotate: { type: 'boolean', default: false },
+    solo: { type: 'boolean' },
+    coop: { type: 'boolean' },
+    'main-line': { type: 'boolean' },
     express: { type: 'boolean' },
     'express-solo': { type: 'boolean' },
     'express-coop': { type: 'boolean' },
@@ -34,10 +38,12 @@ const { values } = parseArgs({
 })
 const n = Number(values.n), offset = Number(values.offset)
 const series = values['express-series']
-const solo = values['express-solo']
-const coop = values['express-coop']
-assert.ok(!(solo && coop), 'Use --express to run both crew sizes')
-const express = values.express || series || solo || coop
+const solo = values.solo || values['express-solo']
+const coop = values.coop || values['express-coop']
+assert.ok(!(solo && coop), 'Omit crew flags to run both crew sizes')
+const express = values.express || series || values['express-solo'] || values['express-coop']
+const mainLine = values['main-line']
+assert.ok(!(mainLine && express), 'Choose either --main-line or an Express option')
 const difficulty = difficulties.findIndex(d => d.name.toLowerCase() === values.difficulty.toLowerCase())
 assert.ok(difficulty >= 0, 'Choose a difficulty from ' + difficulties.map(d => d.name).join(', '))
 assert.ok(Number.isInteger(n) && n > 0 && Number.isInteger(offset) && offset >= 0 && offset + n <= 900000)
@@ -132,7 +138,7 @@ function observe(g, seen, s) {
 
 const options = {
   teamwork: true, 'read-tells': true, counter: true, adapt: true,
-  react: true, split: true, pilot: 'tech', delayed: values.delayed, limit: 120,
+  react: true, split: true, pilot: 'tech', delayed: values.delayed, limit: 180,
 }
 const play = createLegPilot(options)
 const departed = Symbol('automatic departure')
@@ -222,7 +228,8 @@ function ride(seed, crew, legs, index) {
 const runs = []
 console.log('seed crew legs outcome level choices side% saws bombs wrecks mines')
 const crews = solo ? [1] : coop ? [2] : [1, 2]
-for (const legs of express ? [10] : [10, 24]) for (const crew of crews) {
+const lengths = mainLine ? [24] : express ? [10] : [10, 24]
+for (const legs of lengths) for (const crew of crews) {
   saves.clear()
   let wins = 0
   for (let i = offset; i < offset + n; i++) {
@@ -233,13 +240,14 @@ for (const legs of express ? [10] : [10, 24]) for (const crew of crews) {
       r.saws, r.bombs, r.wrecks, r.mines)
   }
   console.log(crew + 'P ' + legs + ' legs won ' + wins + '/' + n)
-  if (express) {
+  if (express || mainLine || solo || coop) {
+    const bossLegs = legs === 10 ? [4, 7, 10] : [6, 12, 18, 24]
     const group = runs.slice(-n)
     const finished = group.filter(r => r.outcome === 'win')
     const clean = finished.filter(r => r.attempts.every(s => !s.retry))
     console.log(difficulties[difficulty].name + ' clears without retries ' + clean.length +
       ', timeouts ' + group.filter(r => r.outcome === 'timeout').length)
-    for (const level of [4, 7, 10]) {
+    for (const level of bossLegs) {
       const reached = group.filter(r => r.level >= level)
       const retries = reached.filter(r => r.attempts.some(s => s.level === level && s.retry))
       const lost = reached.filter(r => r.level === level && r.outcome === 'dead')
@@ -250,9 +258,9 @@ for (const legs of express ? [10] : [10, 24]) for (const crew of crews) {
       const last = r.attempts.at(-1)
       return [...last.fused, ...last.evolved].sort().join('/')
     }))
-    const two = finished.filter(r => r.attempts.find(s => s.level === 7).fused.length >= 2)
+    const two = finished.filter(r => r.attempts.find(s => s.level === bossLegs[1]).fused.length >= 2)
     console.log(builds.size + ' distinct fusion and freight evolution sets, ' +
-      two.length + ' with two fusions by leg 7')
+      two.length + ' with two fusions by leg ' + bossLegs[1])
     const mixes = new Set(finished.map(r => {
       const last = r.attempts.at(-1)
       return [...last.fused, ...last.evolved, ...last.secret].sort().join('/')

@@ -5,11 +5,11 @@ import { blank, fresh, home } from '../catalog.js'
 import { step, api } from '../sim.js'
 import { exchange } from '../showdown.js'
 import { rivalCue, showField } from '../show-view.js'
-import { drill, flood, swarm, echo } from '../foundry-acts.js'
+import { rivalAct } from '../rival-act.js'
 import { diveY, floatHeight, crackKick, advanced } from '../reprisals.js'
 
-const acts = { digger: drill, kraken: flood, queen: swarm, oracle: echo }
-function room(job, tier = 2, index = 2, seed = 173) {
+const acts = ['digger', 'kraken', 'queen', 'oracle']
+function room(job, tier = 2, index = job === 'digger' ? 4 : 3, seed = 173) {
   const g = start(seed, ['rivet', 'scatter'], fresh(), false, true, { difficulty: tier })
   g.level = 11
   stage(g, { job, scene: home[job], mod: 'normal' })
@@ -28,7 +28,7 @@ function room(job, tier = 2, index = 2, seed = 173) {
   if (index) {
     s.index = index
     s.hot = true
-    acts[job].start(g, s, e, api)
+    rivalAct.start(g, s, e, api)
   }
   return { g, s, e }
 }
@@ -42,7 +42,7 @@ function until(g, stop, control = () => blank()) {
   assert.fail('Timed out during ' + g.job)
 }
 test('No reprisal in a demonstration or on Easy. Normal waits through two rounds.', () => {
-  for (const job of Object.keys(acts)) {
+  for (const job of acts) {
     for (const [tier, index] of [
       [0, 3],
       [1, 0],
@@ -101,7 +101,7 @@ test('An unbroken core holds its angle and cannot be kicked after it erupts', ()
   assert.equal(b.x, target)
 })
 test('Both mines follow the forecast curve. A real valve kick shuts every vent.', () => {
-  const { g, s } = room('kraken')
+  const { g, s } = room('kraken', 2, 3, 174)
   const v = s.tide,
     q = v.buoys
   assert.ok(q.split && q.launch - q.at >= 0.95)
@@ -123,7 +123,7 @@ test('Both mines follow the forecast curve. A real valve kick shuts every vent.'
 test('Banked dives follow the marked path and only unbroken cells launch a second brood', () => {
   const banks = new Set()
   for (const seed of [13, 14, 15, 16]) {
-    const { g, s, e } = room('queen', 2, 2, seed)
+    const { g, s, e } = room('queen', 2, 3, seed)
     const h = s.hive
     for (const p of g.players) p.inv = 15
     assert.ok(h.nests.every((n) => n.swing > 0))
@@ -173,11 +173,12 @@ test('Advanced cues stay within the existing title strip and draw finite geometr
       assert.ok(Number.isFinite(x + y + w + h))
     },
   }
-  for (const job of Object.keys(acts)) {
+  for (const job of acts) {
     const { g, s } = room(job, 3)
+    const index = s.index
     for (const p of g.players) p.inv = 20
     until(g, () => {
-      if (s.index !== 2) return true
+      if (s.index !== index) return true
       const cue = rivalCue(g)
       assert.ok(cue.action.length <= 19 && cue.progress >= 0 && cue.progress <= 1, job)
       showField(c, g)

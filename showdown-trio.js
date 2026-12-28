@@ -3,7 +3,7 @@
 import { clamp, rect, disk, ring, line, dark, gold, cream, red, mint } from './ink.js'
 import { kickCorners, kickStamp, kickTint, bullseye, seat } from './combat-ui.js'
 import { decide, intel } from './instinct.js'
-import { expressTier } from './difficulty.js'
+import { expressTier, mainLineTier } from './difficulty.js'
 import { chainBlast, crushHub, stealCoin } from './boss-build.js'
 
 const { min, max, abs, round, sin, cos, hypot, PI, atan2 } = Math
@@ -129,9 +129,10 @@ function open(g, s, e, a) {
         }
       // In the last yard, a gold charge arrives with a low sidecar
       // shell. A jump clears it and meets the bomb on its way down.
-      // On Express, alternate escorts with mine sweeps. Both pilots
-      // still have to deal with the charges while crossing the track.
-      const escort = (s.last || (!s.early && s.team)) && !(pair && expressTier(g))
+      // A double sweep already covers both pilots' low escape route.
+      // Save the escort for a lighter pass. Express alternates throughout.
+      const doubleSweep = s.team && mainLineTier(g) && t.mines.length === 2
+      const escort = (s.last || (!s.early && s.team)) && !doubleSweep && !(pair && expressTier(g))
       if (!t.spike && s.index > 0 && escort) {
         const dir = x > 256 ? 1 : -1
         const from = dir > 0 ? 0 : 512

@@ -46,17 +46,24 @@ export function loopRank(profile, ride) {
   return rank === 3 && clearCount(profile) !== 4 ? 2 : rank
 }
 export const rulesFor = (g) => difficulties[g.difficulty] || difficulties[g.challenge ? 3 : 2]
-// The shorter first trip has its own ramp above Easy. A return trip
+// Each route has its own first-trip ramp above Easy. A return trip
 // keeps the loop's rules regardless of which route unlocked it.
 export const expressTier = (g) => g.totalLegs === 10 && !g.loop ? (g.difficulty ?? 0) : 0
+export const mainLineTier = (g) => g.totalLegs === 24 && !g.loop ? (g.difficulty ?? 0) : 0
 // Use the original seats throughout a fight. Losing or reviving a
 // partner must never move a warning or change the next hit's timing.
 export const normalExpressPair = (g) => expressTier(g) === 1 && g.players.length === 2
+export const normalFirstTripPair = (g) =>
+  (expressTier(g) === 1 || mainLineTier(g) === 1) && g.players.length === 2
 
 export function bossRecovery(g) {
   const combined = g.show?.act && !g.show.normal
   const engine = g.finale && g.finale.phase < 3
-  return (combined || engine) && normalExpressPair(g) ? difficulties[2].recovery : rulesFor(g).recovery
+  // Main Line crews keep Normal recovery through the first shield.
+  // Match Hard from the second brake until the escape starts.
+  const fast = ((combined || g.finale?.phase === 2) && normalFirstTripPair(g)) ||
+    (engine && normalExpressPair(g))
+  return fast ? difficulties[2].recovery : rulesFor(g).recovery
 }
 
 export function finishDifficulty(g) {

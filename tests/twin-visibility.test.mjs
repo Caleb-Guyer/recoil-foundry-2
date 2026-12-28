@@ -4,7 +4,8 @@ import { fresh, home } from '../catalog.js'
 import { start, stage } from '../run.js'
 import { api } from '../sim.js'
 import { exchange } from '../showdown.js'
-import { trioStart, trioTick } from '../showdown-trio.js'
+import { trioTick } from '../showdown-trio.js'
+import { rivalAct } from '../rival-act.js'
 import { mint } from '../ink.js'
 import { playfield } from '../view.js'
 
@@ -48,7 +49,7 @@ test('The high springboard stays in front of the parked twin at the end of the r
   // Lock a high rail so that a late live frame crosses the parked wheel.
   s.index = 2
   Object.assign(g.players[0], { x: 195, y: 83, stand: 1 })
-  trioStart(g, s, e, api)
+  rivalAct.start(g, s, e, api)
   const t = s.trio
   s.age = t.start + t.wind + t.run * 59 / 60
   trioTick(g, s, e, api)

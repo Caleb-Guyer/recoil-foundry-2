@@ -1,4 +1,5 @@
 import { choose } from './read.js'
+import { normalFirstTripPair } from './difficulty.js'
 import { kickStamp } from './combat-ui.js'
 import { rect, ring, disk, line, cream, gold, red, mint, dark } from './ink.js'
 const { min, max, abs, round, sin, cos, PI, hypot } = Math
@@ -20,7 +21,7 @@ function prepare(g, e, h, s, crew) {
   if (g.difficulty === 0) {
     h.lead += 19
     h.period += 27
-  } else if (g.difficulty === 1) {
+  } else if (g.difficulty === 1 && !(s.phase === 2 && normalFirstTripPair(g))) {
     h.lead += 10
     h.period += 14
   }

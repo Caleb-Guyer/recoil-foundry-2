@@ -2,7 +2,7 @@
 // contract here only deals with score, stored shots and the crew's lives.
 import { mint, gold } from './ink.js'
 import { signal } from './instinct.js'
-import { expressTier, normalExpressPair } from './difficulty.js'
+import { expressTier, mainLineTier, normalFirstTripPair } from './difficulty.js'
 import { crackKick } from './reprisals.js'
 import { rivalPlates } from './showdown.js'
 import { trioStart, trioTick, trioDraw, trioCue, trioKick } from './showdown-trio.js'
@@ -29,6 +29,16 @@ const tips = {
   oracle: 'Run through a star. Your echo follows your trail into the trap.',
 }
 const liveBoss = (g) => g.foes.find((e) => e.hp > 0 && e.boss)
+// Number of exchanges before the full pattern. A solo pilot on
+// Overtime faces the original attack sequence from the first bell.
+function mainLineIntro(s, tier) {
+  if (!s.team) return tier === 1 ? 3 : tier === 2 ? 2 : 0
+  // Leave room to split up after Rally. Motherlode needs another
+  // pass for the crystal seam before the falling drills join it.
+  const shorter = tier === 3 || (tier === 2 && s.kind === 'twins')
+  return (shorter ? 2 : 3) + Number(s.early || s.kind === 'digger')
+}
+
 function next(g, s, e, a) {
   s.age = 0
   s.taps = s.kicks = s.hits = 0
@@ -55,10 +65,12 @@ function next(g, s, e, a) {
     const soloIntro = tier === 1 ? (s.early ? 2 : 1) : 0
     const warmup = s.team ? teamIntro : soloIntro
     s.normal = s.index < warmup || (s.kind === 'kraken' && !s.team && tier === 1)
+  } else if (mainLineTier(g)) {
+    s.normal = s.index < mainLineIntro(s, g.difficulty)
   }
   // Keep the opening at Normal speed, including Bell Diver's air cycle.
   // A crew meets Hard timing only once the full pattern starts.
-  const tempo = !s.normal && normalExpressPair(g) ? 2 : (g.difficulty ?? 2)
+  const tempo = !s.normal && normalFirstTripPair(g) ? 2 : (g.difficulty ?? 2)
   s.scale = 1 + 0.08 * tempo
   acts[s.kind].start(g, s, e, a)
   signal(g, e, s.name)

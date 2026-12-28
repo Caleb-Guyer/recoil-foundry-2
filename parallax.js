@@ -1,6 +1,6 @@
 import { rect, line, disk, ring, clamp, cream, mint, red, dark, gold } from './ink.js'
 import { choose } from './read.js'
-import { expressTier, normalExpressPair } from './difficulty.js'
+import { expressTier, normalFirstTripPair } from './difficulty.js'
 
 const { abs, min, max, floor, round, sin, cos, PI } = Math
 const turn = PI * 2
@@ -220,7 +220,7 @@ export function parallax(g, e, a) {
   const phase = e.phase
   // Carry the whole first shield at Normal tempo. The second uses
   // Hard's jump timing and its matching star and diamond geometry.
-  const lastPair = phase === 2 && normalExpressPair(g)
+  const lastPair = phase === 2 && normalFirstTripPair(g)
   const tier = lastPair ? 2 : g.difficulty
   const airborne = g.totalLegs === 24 || expressTier(g) >= 2 || lastPair
   const pattern = airborne && phase === 2 ? airPattern : score[phase]

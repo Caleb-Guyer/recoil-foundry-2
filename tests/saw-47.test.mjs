@@ -12,6 +12,10 @@ function room({ difficulty = 2, x = 125, x2, index = 1, seed = 9651 } = {}) {
     difficulty,
     totalLegs: 24,
   })
+  // Exercise individual saw patterns at their original round numbers.
+  // The return trip has no first-trip warmup.
+  g.loop = 1
+  g.pursuers = []
   g.level = 5
   stage(g, { job: 'twins', scene: home.twins, mod: 'normal' })
   g.clock = g.time = 2

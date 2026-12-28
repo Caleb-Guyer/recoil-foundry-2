@@ -102,8 +102,11 @@ test('Normal fits all six final eclipses into seven seconds with extra warning',
   assert.ok(s.done)
 })
 
-test('Normal keeps all four train passes with steam on just two of them', () => {
+for (const loop of [0, 1]) test('Normal train keeps four passes with ' +
+  (loop ? 'two steam volleys on a loop' : 'four steam volleys on the first trip'), () => {
   const g = run(2)
+  g.loop = loop
+  g.pursuers = []
   g.level = 23
   stage(g, { job: 'boss', scene: 6, mod: 'normal' })
   const [e] = g.foes
@@ -118,12 +121,15 @@ test('Normal keeps all four train passes with steam on just two of them', () => 
   }
   assert.ok(b.wave.done)
   assert.equal(passes.size, 4)
-  assert.equal(volleys.size, 2)
+  assert.equal(volleys.size, loop ? 2 : 4)
 })
 
-test('Normal widens the diamonds and keeps the overcharged co-op patterns intact', () => {
+for (const loop of [0, 1]) test('Normal overcharged diamonds ' +
+  (loop ? 'stay wider on a loop' : 'match the Hard pattern on the first trip'), () => {
   const [normal, hard] = [1, 2].map((difficulty) => {
     const g = run(2, difficulty)
+    g.loop = loop
+    g.pursuers = []
     g.level = 23
     stage(g, { job: 'ghost', scene: 10, mod: 'normal' })
     const [e] = g.foes
@@ -133,10 +139,10 @@ test('Normal widens the diamonds and keeps the overcharged co-op patterns intact
     return e.prism
   })
   assert.ok(normal.risen)
-  assert.equal(normal.strike, hard.strike + 10)
+  assert.equal(normal.strike, hard.strike + (loop ? 10 : 0))
   assert.equal(normal.gems.length, hard.gems.length)
   for (const [i, gem] of normal.gems.entries()) {
-    assert.equal(gem.w, hard.gems[i].w + 4)
-    assert.equal(gem.h, hard.gems[i].h + 3)
+    assert.equal(gem.w, hard.gems[i].w + (loop ? 4 : 0))
+    assert.equal(gem.h, hard.gems[i].h + (loop ? 3 : 0))
   }
 })

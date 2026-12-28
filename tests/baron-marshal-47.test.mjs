@@ -8,6 +8,10 @@ import { trioStart } from '../showdown-trio.js'
 
 function fight(job, difficulty, index, seed = 12, n = 2) {
   const g = start(seed, ['rivet', 'scatter'].slice(0, n), fresh(), false, true, { difficulty })
+  // The return trip still uses the full mine and coin patterns from
+  // the second exchange. First-trip timing is covered separately.
+  g.loop = 1
+  g.pursuers = []
   g.level = 11
   stage(g, { job, scene: home[job], mod: 'normal' })
   g.time = g.clock = 2

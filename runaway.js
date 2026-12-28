@@ -1,6 +1,6 @@
 import { rect as box, clamp, disk, line, label, dark, red, gold, cream, mint } from './ink.js'
 import { choose } from './read.js'
-import { expressTier, normalExpressPair } from './difficulty.js'
+import { expressTier, normalFirstTripPair } from './difficulty.js'
 import { kickStamp } from './combat-ui.js'
 const { abs, sin, cos, PI, max, min, round, floor } = Math
 const unit = (x) => clamp(x, 0, 1)
@@ -58,7 +58,7 @@ function horn(g, e, s, a, pass, i) {
   // A runaway handcar leaves the opposite siding on one or two later
   // passes. Keep it on the *same* hot rail and use the plow's hit list.
   // Reversing the engine cuts the tow line before the car can hit.
-  const towing = (g.difficulty ?? 2) >= 2 || normalExpressPair(g)
+  const towing = (g.difficulty ?? 2) >= 2 || normalFirstTripPair(g)
   if (e.read && adaptive && towing && s.hard && i === 1)
     s.towPass = 1 + floor(choose(g, s, 'tow') * 3)
   Object.assign(s, {
@@ -209,7 +209,7 @@ const crossfire = [1.02, 2.53, 3.62, 5.02]
 const normalCrossfire = [2.53, 5.02]
 const opening = [1.16, 2.74]
 function steam(g, e, b, s, a, land) {
-  const late = g.difficulty === 1 ? normalCrossfire : crossfire
+  const late = g.difficulty === 1 && !normalFirstTripPair(g) ? normalCrossfire : crossfire
   const jets = s.assisted ? null : s.heavy ? late : s.paired && !s.hard ? opening : null
   const volley = jets?.find((time) => s.t <= time + 0.25)
   s.cross = volley != null

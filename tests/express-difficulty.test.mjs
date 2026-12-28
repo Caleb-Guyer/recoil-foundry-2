@@ -95,9 +95,10 @@ test('The Baron alternates low escorts and mine sweeps in late Express co-op', (
   assert.equal(s.trio.bombs.length, 2)
 })
 
-test('Empty air costs one heart with a shared Express valve, hooks still hit for two', () => {
-  for (const [seats, legs] of [[1, 10], [2, 10], [2, 24]]) {
+test('Empty air costs one heart with a shared first-trip valve, hooks still hit for two', () => {
+  for (const [seats, legs, loop = 0] of [[1, 10], [2, 10], [1, 24], [2, 24], [2, 10, 1], [2, 24, 1]]) {
     const { g, s, e } = encounter('kraken', 2, seats, legs === 10 ? 7 : 12, legs)
+    g.loop = loop
     s.index = 1
     rivalAct.start(g, s, e, api)
     s.age = 1.46 / s.scale - api.dt
@@ -109,7 +110,7 @@ test('Empty air costs one heart with a shared Express valve, hooks still hit for
     }
     const hits = []
     rivalAct.tick(g, s, e, { ...api, hurt: (_, p, x, n) => hits.push([p.id, n]) }, assert.fail)
-    const air = seats === 2 && legs === 10 ? 1 : 2
+    const air = seats === 2 && !loop ? 1 : 2
     assert.deepEqual(hits, [...g.players.map(p => [p.id, air]), [0, 2]])
   }
 })

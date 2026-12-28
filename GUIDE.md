@@ -237,6 +237,8 @@ The three secret sidings each borrow a move from their guardian. Before the fina
 
 ## Comparing Quick stops across seeds
 
+Use `node tests/quick-runs.mjs --main-line --difficulty Normal --n 72 --offset 610 --out main.json` for a 24-leg comparison. Use `--solo` or `--coop` to run one crew size. Use `--rotate --n 48 --offset 1296` in place of the sample count and offset to cycle through the 24 weapon paths twice. The report counts arrivals, retries and defeats on legs 6, 12, 18 and 24.
+
 Run `node tests/quick-runs.mjs --express --difficulty Normal --n 96 --offset 610 --out normal.json` to compare solo and co-op on the same Express seeds. Repeat with Easy, Hard and Overtime, changing the output file each time. Use `--delayed --night --n 24 --offset 440` to try slower reactions and Last Lantern on fresh seeds. The pilots know the mechanics. The benchmark caps Easy retries at two per boss to avoid repeating the same mistake indefinitely. Players keep unlimited retries on Easy.
 
 Use `--express-coop` in place of `--express` to test only two-player runs. The report separates clears without a retry from total wins and shows how many crews reached, retried and lost each boss. Two additional batches use `--n 96 --offset 3540` for Old Ironsides and `--delayed --night --n 72 --offset 4710` for Last Lantern.
@@ -269,6 +271,8 @@ New careers start with Easy. Beat either Express (10 legs) or Main Line (24 legs
 | Normal | Heavy hits can cost two hearts. Rivals open more slowly than on Hard. | One, except the Express co-op finale | 40 / 26.25 |
 | Hard | Full attack patterns, overlapping volleys and short recovery | None | 32 / 21 |
 | Overtime | Full patterns with faster enemies and fewer repairs | None | 27.2 / 17.85 |
+
+On **Main Line**, your first three rivals build up to combined attacks. Normal lets you face those attacks with one retry per boss, including the final engine. Hard has a faster opening and no retries. Overtime brings the full patterns in earlier. Loop rules stay the same.
 
 On your first trip through Express, a solo pilot gets one heart repaired on arrival at a boss on Normal. Hard and Overtime skip that repair. The usual minimum health still applies.
 
@@ -767,14 +771,16 @@ At 45% health the seven regular rivals take over the arena. The boss and its mov
 
 ### Reading the follow-ups
 
-Easy keeps the original introductions and patterns. Normal introduces a smaller move set after two rounds. On Hard and Overtime the first demonstration gives way to extra attacks. The boss can use a previous jump, crossing or landing to choose a move. Once a path appears, it stays fixed.
+Easy keeps the original introductions and patterns. On Main Line before looping, solo rivals use simpler patterns for three rounds on Normal and two on Hard. Overtime solo goes straight to the advanced sequence. You can still shorten the fight with clean responses.
+
+In co-op, the first rival and Motherlode usually give you an extra round to split up. Normal reaches Hard speed and hit recovery once the attacks combine. At that point the Baron holds his low shells when both chain mines are out. Against Bell Diver, running out of air costs each submerged pilot one heart. Hooks can still take two. The boss can use a previous jump, crossing or landing to choose a move. Once a path appears, it stays fixed.
 
 | Rival | What to watch for |
 | --- | --- |
 | Motherlode | A lit core at your feet can be kicked before the crystal erupts. Watch the lean of the short drill dropping from above. |
 | Bell Diver | The two mines can follow separate heights. Kick the wheel to shut the vents for both pilots or leave the bubbling floor. |
 | Queen Vesper | Nests swing, and a second brood can dive from the ones you leave intact. Follow the bend in the queen's flight path before jumping. |
-| Star Reader | Your color marks your own threat. Move away from the footprint that starts to glow or cross the beam before it flashes. The third star traps the copy on Hard and Overtime. |
+| Star Reader | Your color marks your own threat. Move away from the footprint that starts to glow or cross the beam before it flashes. When the full pattern starts, the third star traps the copy. |
 | The Baron | Jump toward the chain mines or get below the high arc. A gold rim means the weight can return. Get out of the circle before the chain snaps. |
 | Buzz Brothers | Cutters can come from either direction. Late in Hard and Overtime co-op, flying high can bring a second saw across the upper rail. Drop under the red arrows. Stomp the low mint hub to jam both saws and cancel the flying teeth. |
 | The Marshal | Leave the red landing spot while you line up the mint draw. A white rim warns of a second bounce. The arrows show which way the coin rolls. Each draw can cost you at most one hit. |
@@ -892,9 +898,11 @@ Breaking the shield lets you shoot the moving engine. The gold stripes show how 
 - The last 14% of each Main Line engine belongs to two coils. Dodge to expose them, then fire at the engine from a mint zone. Your position at impact decides which coil takes damage. Take high and low stations against Old Ironsides while dodging the saws. Use left and right stations against Last Lantern while its mirrors fire.
 - In co-op, a full stripe can make the coils vent. Leave a red band before it flashes. Two co-op overloads trigger **Overdrive**. The coils open in stages, both sides can vent together and Last Lantern adds a third mirror line and a floor or ceiling flare. Dodge through the middle on a double vent. The crew keeps its damage bonuses and the boss keeps its original health budget.
 
+On **Main Line in Normal co-op**, the first shield keeps Normal timing. The second brings in the handcar and all four steam volleys on Old Ironsides, or Hard's faster diamonds on Last Lantern. The second Backfire speeds up too. Hit recovery returns to Normal for the escape. You can still retry the whole encounter once.
+
 Express skips Backfire and the split coils. Easy keeps one-heart hits. On Normal, solo pilots keep one-heart hits during the first shield. A plow or missed flash can then cost two hearts.
 
-On Normal in co-op, both engines attack at Hard speed and can hit for two hearts from the first shield. The first set of diamonds still has longer warnings. The escape keeps Normal timing. As on Hard and Overtime, watch for a handcar on the same hot rail during the second brake. Last Lantern lifts every diamond off the deck on the second and fourth flashes of the last shield. A regular jump reaches them. Express loops keep their original shield rules.
+On **Express in Normal co-op**, both engines attack at Hard speed and can hit for two hearts from the first shield. The first set of diamonds still has longer warnings. The escape keeps Normal timing. As on Hard and Overtime, watch for a handcar on the same hot rail during the second brake. Last Lantern lifts every diamond off the deck on the second and fourth flashes of the last shield. A regular jump reaches them. Express loops keep their original shield rules.
 
 ## Routes
 
@@ -967,6 +975,28 @@ Each gun opens three signature starting parts at 3, 9 and 18 legs cleared with t
 The two starting weapons are Service and Buckshot. Six more open through kills, kicks, airborne kills, boss fights, chaining and victory. Collect 1, 4 and 9 letters to unlock Bolt, Pepper and Ace. Bolt fetches scrap, Pepper intercepts shots and Ace fires at opponents. Press X at weapon selection to pick a companion or turn it off. Clear Hard to open Overtime.
 
 One checkpoint saves at departure, at the ticket counter and after each purchase or redraw. Pause and select Save + quit. Continue restarts an active leg or returns to the last draft. First-playtest saves load on Express with a starting core. Playtest 02 and 03 saves keep their route length, current stage or draft, parts and career. Later stages use the expanded route pool. Death ends the ride unless you have a boss retry left on Easy or Normal. Progress and unlocks stay in the current browser's local storage. Keep the file at the same location and use the same browser profile. File storage behavior varies by browser. On the Career rank page, O exports a career JSON file and I imports one, combining achievements and keeping better records. This backup covers permanent progress only. Keep the active ride in its original browser. The portable build needs no network and sends no telemetry.
+
+## Main Line checks in v0.91.0
+
+Each cell counts clears through the escape out of 192 starts. Both versions used the same seeds, pilot controls and menu choices. The pilots used Quick stops and passed every specimen and optional locker.
+
+| Crew and version | Easy | Normal | Hard | Overtime |
+| --- | ---: | ---: | ---: | ---: |
+| Solo 0.90 | 181 | 153 | 62 | 50 |
+| Solo 0.91 | 181 | 130 | 86 | 50 |
+| Co-op 0.90 | 186 | 140 | 18 | 9 |
+| Co-op 0.91 | 186 | 121 | 54 | 26 |
+
+On Hard, the first rival ended 21 co-op runs, down from 106. Of the 106 teams that reached the final engine, 52 lost there. On Normal, 82 of the 121 winning teams cleared without using a retry. The pilots know the attacks and can react to internal game state. These results compare patches and do not predict how often people will win.
+
+Use `node tests/quick-runs.mjs --main-line --difficulty Normal` with each set of options below. Repeat for the other three difficulties. The test caps a leg at 180 seconds and allows up to two retries per boss on Easy. No starts timed out.
+
+| Starts | Setup | Options |
+| ---: | --- | --- |
+| 72 | Same starting gear | `--n 72 --offset 610` |
+| 48 | All 24 weapon paths | `--rotate --n 48 --offset 1296` |
+| 48 | All paths on fresh seeds | `--rotate --n 48 --offset 3540` |
+| 24 | Slower reactions and Last Lantern | `--delayed --night --n 24 --offset 440` |
 
 ## Full campaign checks in playtest 33
 
