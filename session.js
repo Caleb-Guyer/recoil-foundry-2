@@ -1,5 +1,5 @@
 import { bossFight, readyCrew, fightTotals, reconcileAttempt } from './boss-checkpoint.js'
-import { difficulties, validDifficulty, clearCount, highestUnlocked, rulesFor, loopRank } from './difficulty.js'
+import { difficulties, validDifficulty, clearCount, highestUnlocked, normalExpressPair, rulesFor, loopRank } from './difficulty.js'
 import { newcomer, atDeparture } from './onboarding.js'
 import { takeSpecimen } from './specimens.js'
 import { planStop, boardingTicket, announceTicket } from './quick-stops.js'
@@ -555,6 +555,9 @@ function launch(
   const g = (a.g = start(seed, guns, a.prof, false, intro, {
     ...kit, starter: part, difficulty: a.difficulty,
   }))
+  // Store the rule at departure. An older checkpoint still has the
+  // finale retry that was offered when the crew picked its route.
+  if (normalExpressPair(g)) g.singleFinale = true
   if (g.rematch && g.rematch === a.opts.rematch) a.opts.rematch = null
   dress(g, a.opts.looks)
   g.starter = part
@@ -1222,8 +1225,10 @@ export function tick(a, commands = [], boarding = false) {
       bossFight(g) && a.check?.mode === 'play' && a.check.seed === g.seed &&
       a.check.level === g.level && a.check.job === g.job &&
       (!g.guardian || a.check.guardian?.name === g.guardian.name) ? a.check : null
-    if (a.lastFinal && g.mode === 'dead' && (g.bossRetries || 0) < rulesFor(g).retries) {
-      if (Number.isFinite(rulesFor(g).retries)) {
+    const finale = g.singleFinale && !g.loop && (g.job === 'boss' || g.job === 'ghost')
+    const retries = finale ? 0 : rulesFor(g).retries
+    if (a.lastFinal && g.mode === 'dead' && (g.bossRetries || 0) < retries) {
+      if (Number.isFinite(retries)) {
         a.check.bossRetries = (g.bossRetries || 0) + 1
         store(a, '.run', a.check)
       }

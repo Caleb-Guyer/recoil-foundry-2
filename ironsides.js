@@ -1,5 +1,6 @@
 import { seat } from './combat-ui.js'
 import { choose } from './read.js'
+import { normalExpressPair } from './difficulty.js'
 import { rect as box, clamp, disk, line, label, ring, dark, gold, cream, mint, red } from './ink.js'
 const { abs, min, max, floor, round, sin, cos, PI, hypot } = Math
 const unit = (x) => clamp(x, 0, 1)
@@ -18,8 +19,9 @@ const deck = 244,
 function cycle(s, period, warning, g) {
   // Only stretch the lead-in. The same local clock drives the artwork
   // and contacts, and the attack itself still travels at full speed.
-  const extra = g.difficulty === 0 ? 0.36 : g.difficulty === 1 ? 0.18 : 0
-  period += g.difficulty === 0 ? 0.56 : g.difficulty === 1 ? 0.28 : 0
+  const normal = g.difficulty === 1 && !normalExpressPair(g)
+  const extra = g.difficulty === 0 ? 0.36 : normal ? 0.18 : 0
+  period += g.difficulty === 0 ? 0.56 : normal ? 0.28 : 0
   const n = floor((s.t + 1e-6) / period)
   const t = s.t - n * period
   s.local = extra ? (t < warning + extra ? (t * warning) / (warning + extra) : t - extra) : t

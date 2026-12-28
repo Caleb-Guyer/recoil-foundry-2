@@ -1,4 +1,5 @@
 import { choose } from './read.js'
+import { normalExpressPair } from './difficulty.js'
 import { rect, line, disk, ring, clamp, cream, dark, red, gold, mint } from './ink.js'
 const { abs, round, floor, PI, sin, cos, hypot, min, max, sqrt } = Math
 const turn = 2 * PI
@@ -64,7 +65,7 @@ export function nightAct(g, s, a) {
   // Express crews have far fewer parts. Space out repeat attacks on the
   // short route, while preserving the actual tells and the seven-second coda.
   const assisted = g.difficulty === 0
-  const normal = g.difficulty === 1
+  const normal = g.difficulty === 1 && (final || !normalExpressPair(g))
   const interval = period[s.phase] + (!final && g.totalLegs === 10 ? 22 : 0) +
     (assisted ? (final ? 14 : 26) : normal && !final ? 13 : 0)
   const cycle = floor((frame - 1) / interval)

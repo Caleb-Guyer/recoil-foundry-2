@@ -1,6 +1,6 @@
 import { rect, line, disk, ring, clamp, cream, mint, red, dark, gold } from './ink.js'
 import { choose } from './read.js'
-import { expressTier } from './difficulty.js'
+import { expressTier, normalExpressPair } from './difficulty.js'
 
 const { abs, min, max, floor, round, sin, cos, PI } = Math
 const turn = PI * 2
@@ -10,8 +10,8 @@ const ice = '#a3fff1',
   opal = '#cfaaf5',
   coral = '#ff7864'
 
-// Main Line and the top two Express tiers drop the deck row on
-// alternate beats of the last shield. A full stock jump
+// The airborne pattern drops the deck row on alternate beats of
+// the last shield. A full stock jump
 // from the floor reaches y157, inside both airborne rows at the apex.
 const chords = [
   [
@@ -218,7 +218,11 @@ function returnStar(g, e, p, star, a) {
 
 export function parallax(g, e, a) {
   const phase = e.phase
-  const airborne = g.totalLegs === 24 || expressTier(g) >= 2
+  // Carry the whole first shield at Normal tempo. The second uses
+  // Hard's jump timing and its matching star and diamond geometry.
+  const lastPair = phase === 2 && normalExpressPair(g)
+  const tier = lastPair ? 2 : g.difficulty
+  const airborne = g.totalLegs === 24 || expressTier(g) >= 2 || lastPair
   const pattern = airborne && phase === 2 ? airPattern : score[phase]
   const s = (e.prism ??= {
     frame: 0,
@@ -233,7 +237,7 @@ export function parallax(g, e, a) {
   })
   if (s.done) return true
   const assisted = g.difficulty === 0
-  const normal = g.difficulty === 1
+  const normal = tier === 1
   const duration = measure[phase] + (assisted ? 24 : normal ? 12 : 0)
   const beat = floor(s.frame / duration)
   const age = (s.frame % duration) + 1
@@ -252,7 +256,7 @@ export function parallax(g, e, a) {
     s.air = s.risen || floorRow.length === 0
     s.high = s.risen && beat % 2 === 1
     s.mixed = false
-    s.strike = bellTick(phase, g.difficulty)
+    s.strike = bellTick(phase, tier)
     s.echoes =
       e.read && s.risen
         ? s.safe || (e.overloads > 0 ? players.map(({ x, y }) => ({ x, y })) : [])

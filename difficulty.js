@@ -49,6 +49,15 @@ export const rulesFor = (g) => difficulties[g.difficulty] || difficulties[g.chal
 // The shorter first trip has its own ramp above Easy. A return trip
 // keeps the loop's rules regardless of which route unlocked it.
 export const expressTier = (g) => g.totalLegs === 10 && !g.loop ? (g.difficulty ?? 0) : 0
+// Use the original seats throughout a fight. Losing or reviving a
+// partner must never move a warning or change the next hit's timing.
+export const normalExpressPair = (g) => expressTier(g) === 1 && g.players.length === 2
+
+export function bossRecovery(g) {
+  const combined = g.show?.act && !g.show.normal
+  const engine = g.finale && g.finale.phase < 3
+  return (combined || engine) && normalExpressPair(g) ? difficulties[2].recovery : rulesFor(g).recovery
+}
 
 export function finishDifficulty(g) {
   if (g.practice || !validDifficulty(g.difficulty)) return

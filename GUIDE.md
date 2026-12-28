@@ -239,6 +239,8 @@ The three secret sidings each borrow a move from their guardian. Before the fina
 
 Run `node tests/quick-runs.mjs --express --difficulty Normal --n 96 --offset 610 --out normal.json` to compare solo and co-op on the same Express seeds. Repeat with Easy, Hard and Overtime, changing the output file each time. Use `--delayed --night --n 24 --offset 440` to try slower reactions and Last Lantern on fresh seeds. The pilots know the mechanics. The benchmark caps Easy retries at two per boss to avoid repeating the same mistake indefinitely. Players keep unlimited retries on Easy.
 
+Use `--express-coop` in place of `--express` to test only two-player runs. The report separates clears without a retry from total wins and shows how many crews reached, retried and lost each boss. Two additional batches use `--n 96 --offset 3540` for Old Ironsides and `--delayed --night --n 72 --offset 4710` for Last Lantern.
+
 For a second check across all 24 weapon paths, add `--rotate`. Use `--n 48 --offset 1296` and `--n 96 --offset 2568` as separate batches. Each pilot cycles through eight weapons, changing evolution after each set. The crew takes the first mastery part for P1's gun and keeps both starting cores fixed.
 
 Run `node tests/quick-runs.mjs --express-solo --n 160 --offset 20 --out solo.json` for the fixed-loadout solo Express benchmark. Every seed starts from the same profile. The report includes entry health, damage taken and the parts equipped for each attempt. Retries of the same encounter can repeat identical inputs. Count wins by ride.
@@ -264,11 +266,15 @@ New careers start with Easy. Beat either Express (10 legs) or Main Line (24 legs
 | Difficulty | Boss fights | Retries per boss | Seconds per danger level, Main Line / Express |
 | --- | --- | --- | --- |
 | Easy | Longer warnings, fewer overlapping attacks, at most one heart lost per hit | Unlimited | 51.2 / 33.6 |
-| Normal | Heavy hits can cost two hearts. Warnings and openings are more generous than on Hard. | One | 40 / 26.25 |
+| Normal | Heavy hits can cost two hearts. Rivals open more slowly than on Hard. | One, except the Express co-op finale | 40 / 26.25 |
 | Hard | Full attack patterns, overlapping volleys and short recovery | None | 32 / 21 |
 | Overtime | Full patterns with faster enemies and fewer repairs | None | 27.2 / 17.85 |
 
-On your first trip through Express, a solo pilot gets one heart repaired on arrival at a boss on Normal. Hard and Overtime skip that repair. The usual minimum health still applies. In co-op, rivals give you the opening exchanges to split up before they combine attacks. Against Bell Diver, an empty air meter costs each submerged pilot one heart in co-op. Hooks can still hit for two.
+On your first trip through Express, a solo pilot gets one heart repaired on arrival at a boss on Normal. Hard and Overtime skip that repair. The usual minimum health still applies.
+
+In **Normal Express co-op**, rivals open at Normal speed. Once they combine attacks, the tempo and the time you stay protected after a hit match Hard. The change happens between attacks. Against Bell Diver, an empty air meter costs each submerged pilot one heart. Hooks can still hit for two.
+
+Both pilots keep the four-heart entry minimum. The crew can retry each rival and secret guardian once. **You get one attempt at the final engine** on new Normal Express co-op rides. This includes the escape. Solo, Main Line, loops and rides saved before this update keep their usual retries.
 
 All four keep movement, firing and recoil at full speed. The difficulty stays fixed for the run, including **Continue** and **Same seed**. Select **New ride** to change it. A win on an earlier difficulty counts toward career stats without skipping a step. Winning on Overtime completes all four. Practice does not advance your career. An older career with at least one win starts with Normal unlocked. Earlier wins cannot identify a specific difficulty.
 
@@ -886,7 +892,9 @@ Breaking the shield lets you shoot the moving engine. The gold stripes show how 
 - The last 14% of each Main Line engine belongs to two coils. Dodge to expose them, then fire at the engine from a mint zone. Your position at impact decides which coil takes damage. Take high and low stations against Old Ironsides while dodging the saws. Use left and right stations against Last Lantern while its mirrors fire.
 - In co-op, a full stripe can make the coils vent. Leave a red band before it flashes. Two co-op overloads trigger **Overdrive**. The coils open in stages, both sides can vent together and Last Lantern adds a third mirror line and a floor or ceiling flare. Dodge through the middle on a double vent. The crew keeps its damage bonuses and the boss keeps its original health budget.
 
-Express skips Backfire and the split coils. Easy keeps one-heart hits. On Normal the first shield costs at most one heart per hit, then the plow and missed flashes can cost two. On Hard and Overtime both shields can hit for two. Watch the height Old Ironsides picks at each whistle on the second brake. On the top two tiers a handcar can follow on the same hot rail, and Last Lantern puts every diamond in the air on the second and fourth flashes of the last shield. A regular jump reaches them. Express loops keep their original shield rules.
+Express skips Backfire and the split coils. Easy keeps one-heart hits. On Normal, solo pilots keep one-heart hits during the first shield. A plow or missed flash can then cost two hearts.
+
+On Normal in co-op, both engines attack at Hard speed and can hit for two hearts from the first shield. The first set of diamonds still has longer warnings. The escape keeps Normal timing. As on Hard and Overtime, watch for a handcar on the same hot rail during the second brake. Last Lantern lifts every diamond off the deck on the second and fourth flashes of the last shield. A regular jump reaches them. Express loops keep their original shield rules.
 
 ## Routes
 

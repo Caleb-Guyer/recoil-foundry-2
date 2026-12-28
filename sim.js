@@ -5,7 +5,7 @@ import { tapStrike, stepStrike } from './rival-strike.js'
 import { foremanHit, stepForeman } from './foreman.js'
 import { learning, simpleRide, highGoal, earlyTrack, openingCars } from './onboarding.js'
 import { bossFight, readyCrew } from './boss-checkpoint.js'
-import { rulesFor } from './difficulty.js'
+import { bossRecovery } from './difficulty.js'
 import { tickSpecimen } from './specimens.js'
 import { heirloomHooks, tickHeirlooms, useWing } from './heirlooms.js'
 import { evolutionHooks, tickEvolutions } from './evolutions.js'
@@ -371,7 +371,7 @@ function hurt(g, p, x, force = 1, source) {
   if (plated) pop(g, p.x, p.y - 27, g.show.plates[p.id] ? '-1 PLATE' : 'ARMOR OUT', mint)
   else if (loss > 1) pop(g, p.x, p.y - 27, '-2 HP', red)
   g.hitsTaken = (g.hitsTaken || 0) + 1
-  p.inv = boss ? rulesFor(g).recovery : g.challenge ? 0.7 : g.difficulty === 0 ? 1.12 : 0.89
+  p.inv = boss ? bossRecovery(g) : g.challenge ? 0.7 : g.difficulty === 0 ? 1.12 : 0.89
   p.flash = 0.16
   p.vy = -122
   p.vx = p.x < x ? -110 : 110

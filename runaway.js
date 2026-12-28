@@ -1,6 +1,6 @@
 import { rect as box, clamp, disk, line, label, dark, red, gold, cream, mint } from './ink.js'
 import { choose } from './read.js'
-import { expressTier } from './difficulty.js'
+import { expressTier, normalExpressPair } from './difficulty.js'
 import { kickStamp } from './combat-ui.js'
 const { abs, sin, cos, PI, max, min, round, floor } = Math
 const unit = (x) => clamp(x, 0, 1)
@@ -58,7 +58,8 @@ function horn(g, e, s, a, pass, i) {
   // A runaway handcar leaves the opposite siding on one or two later
   // passes. Keep it on the *same* hot rail and use the plow's hit list.
   // Reversing the engine cuts the tow line before the car can hit.
-  if (e.read && adaptive && (g.difficulty ?? 2) >= 2 && s.hard && i === 1)
+  const towing = (g.difficulty ?? 2) >= 2 || normalExpressPair(g)
+  if (e.read && adaptive && towing && s.hard && i === 1)
     s.towPass = 1 + floor(choose(g, s, 'tow') * 3)
   Object.assign(s, {
     pass: i,

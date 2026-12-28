@@ -114,8 +114,11 @@ export function difficultyScreen(c, a) {
       ['Escape', 'Back'],
     ])
   }
-  text(c, pick.lines[0], 268, 216, cream)
-  text(c, pick.lines[1], 268, 231, cream)
+  const lines = a.two && level === 1
+    ? ['Two-heart hits. One retry per boss.', 'No retry in the Express finale.']
+    : pick.lines
+  text(c, lines[0], 268, 216, cream)
+  text(c, lines[1], 268, 231, cream)
   footer(c, a, [
     ['vertical', 'Difficulty'],
     ['Enter', level > top ? 'Locked' : 'Choose a gun', level > top ? fog : sun],

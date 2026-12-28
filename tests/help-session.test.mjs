@@ -38,16 +38,18 @@ function clear(a) {
   a.g.finish = 0.001
   tick(a)
 }
-function launch(duo, id, secret, tier = 0) {
+function launch(duo, id, secret, tier = 0, legs = 24) {
   const a = model()
   a.opts.fullStops = true
   a.prof.difficultyClears = tier
   click(a, duo ? 'Local co-op' : 'Ride solo')
   click(a, ['Easy', 'Normal', 'Hard', 'Overtime'][tier])
+  if (a.totalLegs !== legs) act(a, 'KeyQ')
   while (a.screen === 'arm' || a.screen === 'core') act(a, 'Enter')
+  assert.equal(a.g.totalLegs, legs)
   assert.equal(a.g.difficulty, tier)
   if (secret) a.g.sidingPass = secret
-  if (id === 'boss' || id === 'ghost') a.g.level = 23
+  if (id === 'boss' || id === 'ghost') a.g.level = legs - 1
   clear(a)
   while (a.screen === 'evolve') click(a, choices(a)[0])
   if (a.screen === 'signal') click(a, 'Pass')
@@ -67,7 +69,41 @@ function launch(duo, id, secret, tier = 0) {
   return a
 }
 
-test('Normal has one extra attempt per boss even after a reload', () => {
+test('New Normal Express crews get one shot at either engine, including after Continue', () => {
+  for (const job of ['boss', 'ghost']) {
+    const a = launch(true, job, null, 1, 10)
+    assert.ok(a.check.singleFinale)
+    const resumed = model()
+    click(resumed, 'Continue')
+    assert.equal(resumed.g.job, job)
+    lose(resumed)
+    assert.ok(!choices(resumed).includes('Retry boss'))
+    assert.equal(model().check, null)
+    assert.equal(model().prof.difficultyClears, 1)
+  }
+})
+
+test('Express preserves retries for rivals, secret guardians, solo and previous saves', () => {
+  for (const [duo, id, secret, old] of [
+    [true, 'queen'], [true, null, 'bells'], [false, 'boss'], [true, 'ghost', null, true],
+  ]) {
+    const a = launch(duo, id, secret, 1, 10)
+    if (old) {
+      delete a.check.singleFinale
+      localStorage.setItem('rf2.express.1.run', JSON.stringify(a.check))
+    }
+    const resumed = model()
+    click(resumed, 'Continue')
+    lose(resumed)
+    assert.ok(choices(resumed).includes('Retry boss'))
+    click(resumed, 'Retry boss')
+    lose(resumed)
+    assert.ok(!choices(resumed).includes('Retry boss'))
+    assert.equal(model().check, null)
+  }
+})
+
+test('Normal Main Line has one extra attempt per boss even after a reload', () => {
   for (const [id, secret] of [['baron'], [null, 'bells'], ['ghost']]) {
     const a = launch(true, id, secret, 1)
     assert.equal(playSpeed(a), 1)

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fresh, home } from '../catalog.js'
-import { difficulties } from '../difficulty.js'
+import { bossRecovery, difficulties } from '../difficulty.js'
 import { start, stage } from '../run.js'
 import { api } from '../sim.js'
 import { observe } from '../read.js'
@@ -40,6 +40,36 @@ function encounter(job, difficulty, seats, level, totalLegs) {
   assert.ok(g.show.act)
   return { g, e, s: g.show }
 }
+
+test('Bell Diver switches tempo only between waves and keeps the current hit protection intact', () => {
+  for (const [level, intro] of [[4, 3], [7, 2]]) {
+    for (const seats of [1, 2]) {
+      const { g, s, e } = encounter('kraken', 1, seats, level)
+      const p = g.players[0]
+      for (let i = 0; i < intro; i++) {
+        assert.equal(s.index, i)
+        assert.equal(s.scale, 1.08)
+        assert.equal(s.normal, true)
+        assert.equal(bossRecovery(g), 1.2)
+        if (i === intro - 1) {
+          p.inv = 0
+          api.hurt(g, p, 300)
+          if (seats === 2) g.players[1].hp = 0
+        }
+        s.tide.time = api.dt
+        rivalAct.tick(g, s, e, api, assert.fail)
+      }
+      assert.equal(p.inv, 1.2)
+      assert.equal(s.index, intro)
+      assert.equal(s.scale, seats === 2 ? 1.16 : 1.08)
+      assert.equal(s.tide.rise, 2.1 / s.scale)
+      assert.equal(s.normal, seats === 1)
+      p.inv = 0
+      api.hurt(g, p, 300)
+      assert.equal(p.inv, seats === 2 ? 1.03 : 1.2)
+    }
+  }
+})
 
 test('Motherlode introduces the seam before adding falling drills for two pilots', () => {
   for (const difficulty of [1, 2, 3]) {
@@ -85,21 +115,22 @@ test('Empty air costs one heart with a shared Express valve, hooks still hit for
 })
 
 const harmless = { ...api, hurt() {} }
-test('Express shield damage ramps by tier, including the second shield on Normal', () => {
-  for (const job of ['boss', 'ghost']) for (const difficulty of difficulties.keys())
+test('Normal Express keeps the light first shield for solo and commits co-op damage at departure', () => {
+  for (const job of ['boss', 'ghost']) for (const seats of [1, 2]) for (const difficulty of difficulties.keys())
     for (const phase of [1, 2]) {
-      const g = room(job, difficulty, 1, 10)
+      const g = room(job, difficulty, seats, 10)
+      if (seats === 2) g.players[1].hp = 0
       const e = g.foes[0]
       e.brakes = e.phase = phase
       e.duel = {}
       advanceFinale(g, harmless)
-      assert.equal(g.finale.light, difficulty === 0 || (phase === 1 && difficulty === 1))
+      assert.equal(g.finale.light, difficulty === 0 || (seats === 1 && phase === 1 && difficulty === 1))
     }
 })
 
 test('Express handcar stays on the warned rail even when pilots change height', () => {
-  for (const difficulty of difficulties.keys()) {
-    const g = room('boss', difficulty, 2, 10)
+  for (const seats of [1, 2]) for (const difficulty of difficulties.keys()) {
+    const g = room('boss', difficulty, seats, 10)
     const e = g.foes[0]
     e.brakes = 2
     const brake = e.duel = {}
@@ -122,13 +153,13 @@ test('Express handcar stays on the warned rail even when pilots change height', 
       }
     }
     assert.equal(edges.size, 4)
-    assert.equal(cart, difficulty >= 2)
+    assert.equal(cart, difficulty >= 2 || (seats === 2 && difficulty === 1))
   }
 })
 
-test('Only Hard and Overtime remove the deck row on alternate Express bells', () => {
-  for (const difficulty of difficulties.keys()) {
-    const g = room('ghost', difficulty, 2, 10)
+test('Normal Express co-op learns the same jumping beats as Hard on the second shield', () => {
+  for (const seats of [1, 2]) for (const difficulty of difficulties.keys()) {
+    const g = room('ghost', difficulty, seats, 10)
     const e = g.foes[0]
     e.phase = 2
     e.duel = {}
@@ -140,6 +171,22 @@ test('Only Hard and Overtime remove the deck row on alternate Express bells', ()
       air.push(!w.gems.some(m => m.y === 220))
       assert.ok(w.gems.filter(m => Math.abs(m.y - 157) < m.h).length >= 2)
     }
-    assert.deepEqual(air, [false, difficulty >= 2, false, difficulty >= 2])
+    const jumps = difficulty >= 2 || (difficulty === 1 && seats === 2)
+    assert.deepEqual(air, [false, jumps, false, jumps])
+  }
+})
+
+test('Normal solo, Main Line, loops, guardians and escape keep their own recovery rules', () => {
+  for (const difficulty of difficulties.keys()) for (const seats of [1, 2]) {
+    const g = room('boss', difficulty, seats, 10)
+    const standard = difficulties[difficulty].recovery
+    const paired = seats === 2 && difficulty === 1
+    g.finale = { phase: 1 }
+    assert.equal(bossRecovery(g), paired ? difficulties[2].recovery : standard)
+    assert.equal(bossRecovery({ ...g, totalLegs: 24 }), standard)
+    assert.equal(bossRecovery({ ...g, loop: 1 }), standard)
+    assert.equal(bossRecovery({ ...g, finale: null, guardian: {} }), standard)
+    g.finale.phase = 3
+    assert.equal(bossRecovery(g), standard)
   }
 })

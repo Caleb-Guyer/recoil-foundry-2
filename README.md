@@ -4,7 +4,7 @@
 
 A solo and local co-op action roguelite aboard a runaway train. Fire down to launch yourself, kick wrecks through a crowd, and stack weapons, mutations and freight as you pick your route.
 
-**Desktop playtest v0.89.0** · Work in progress
+**Desktop playtest v0.90.0** · Work in progress
 
 **[Quick stops](GUIDE.md#quick-stops)** are on by default. Fly past every specimen and locker and you can still build combos from ordinary rewards. Express looks for a second way to fight as soon as you evolve your gun. It remembers your last three Express openings so you can keep your favorite loadout and get a fresh start. Shop picks, pins, weapon evolutions and secret routes stay in your hands. Switch **Options → Stops** to **Full** to pick every ticket.
 

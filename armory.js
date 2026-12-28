@@ -306,7 +306,9 @@ export function garage(c, a) {
   const tier = difficulties[a.difficulty]
   if (!learning || s.mail) {
     text(c, tier.name, 207, 243, sun)
-    text(c, buddy ? companion[a.opts.pup] : tier.lines[1], 494, 243, fog, 1, 'right')
+    const finale = a.two && a.difficulty === 1 && a.totalLegs === 10
+    const detail = finale ? 'No retry in the finale.' : buddy ? companion[a.opts.pup] : tier.lines[1]
+    text(c, detail, 494, 243, fog, 1, 'right')
   } else text(c, tier.name, 207, 15, sun)
   footer(c, a, [
     ['vertical', 'Gun'],

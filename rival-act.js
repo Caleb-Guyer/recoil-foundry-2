@@ -2,7 +2,7 @@
 // contract here only deals with score, stored shots and the crew's lives.
 import { mint, gold } from './ink.js'
 import { signal } from './instinct.js'
-import { expressTier } from './difficulty.js'
+import { expressTier, normalExpressPair } from './difficulty.js'
 import { crackKick } from './reprisals.js'
 import { rivalPlates } from './showdown.js'
 import { trioStart, trioTick, trioDraw, trioCue, trioKick } from './showdown-trio.js'
@@ -54,8 +54,12 @@ function next(g, s, e, a) {
     const teamIntro = s.early || s.kind === 'digger' ? 3 : 2
     const soloIntro = tier === 1 ? (s.early ? 2 : 1) : 0
     const warmup = s.team ? teamIntro : soloIntro
-    s.normal = s.index < warmup || (s.kind === 'kraken' && tier === 1)
+    s.normal = s.index < warmup || (s.kind === 'kraken' && !s.team && tier === 1)
   }
+  // Keep the opening at Normal speed, including Bell Diver's air cycle.
+  // A crew meets Hard timing only once the full pattern starts.
+  const tempo = !s.normal && normalExpressPair(g) ? 2 : (g.difficulty ?? 2)
+  s.scale = 1 + 0.08 * tempo
   acts[s.kind].start(g, s, e, a)
   signal(g, e, s.name)
   a.sound(g, s.index ? 'warning' : 'whistle', e.x)
@@ -63,7 +67,6 @@ function next(g, s, e, a) {
 export const rivalAct = {
   start(g, s, e, a) {
     s.act = true
-    s.scale = 1 + 0.08 * (g.difficulty ?? 2)
     s.hint = tips[s.kind]
     // A clean response shortens the fight, even against high-tier builds.
     // A failed round never resets progress or discards weapon damage.

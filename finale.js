@@ -48,7 +48,7 @@ export function storeHit(g, e, dmg, p, a, src) {
 function counter(g, e, s, a) {
   const tier = expressTier(g)
   s.light = g.totalLegs === 10
-    ? !tier || (tier === 1 && s.phase === 1)
+    ? !tier || (tier === 1 && s.phase === 1 && g.players.length === 1)
     : g.players.length === 1 && s.phase === 1
   const rules = s.light ? { ...a, hurt: (g, p, x) => a.hurt(g, p, x, 1) } : a
   if (e.kind === 'boss') runaway(g, e, e.duel, rules)

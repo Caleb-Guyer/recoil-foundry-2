@@ -1,5 +1,6 @@
 // node tests/quick-runs.mjs --n 8 --offset 20 --out quick.json
 // node tests/quick-runs.mjs --express --difficulty Normal --n 96 --offset 610
+// node tests/quick-runs.mjs --express-coop --difficulty Normal --rotate --n 96 --offset 2568
 // node tests/quick-runs.mjs --express --difficulty Hard --delayed --night --n 24 --offset 440
 // Fixed-input policy, real combat at 60 ticks/sec. Suppress only the optional
 // world pickups so accidental contact cannot give one seed an extra reward.
@@ -11,6 +12,7 @@ import { bosses, fresh, fusions, guns, specialties } from '../catalog.js'
 import { difficulties } from '../difficulty.js'
 import { evolved, evolutions } from '../evolutions.js'
 import { freightPairs } from '../freight.js'
+import { secrets } from '../oddities.js'
 import { gunPaths, nextSmith } from '../gun-paths.js'
 import { carried } from '../mutations.js'
 import { createLegPilot } from './leg-pilot.mjs'
@@ -25,6 +27,7 @@ const { values } = parseArgs({
     rotate: { type: 'boolean', default: false },
     express: { type: 'boolean' },
     'express-solo': { type: 'boolean' },
+    'express-coop': { type: 'boolean' },
     'express-series': { type: 'boolean' },
     out: { type: 'string' },
   },
@@ -32,7 +35,9 @@ const { values } = parseArgs({
 const n = Number(values.n), offset = Number(values.offset)
 const series = values['express-series']
 const solo = values['express-solo']
-const express = values.express || series || solo
+const coop = values['express-coop']
+assert.ok(!(solo && coop), 'Use --express to run both crew sizes')
+const express = values.express || series || solo || coop
 const difficulty = difficulties.findIndex(d => d.name.toLowerCase() === values.difficulty.toLowerCase())
 assert.ok(difficulty >= 0, 'Choose a difficulty from ' + difficulties.map(d => d.name).join(', '))
 assert.ok(Number.isInteger(n) && n > 0 && Number.isInteger(offset) && offset >= 0 && offset + n <= 900000)
@@ -142,6 +147,7 @@ function attempt(a, retry) {
     fused: fusions.filter(([x, y]) => g.m[x] && g.m[y]).map(pair => pair[2]),
     linked: freightPairs.filter(([x, y]) => g.cargo?.[x] && g.cargo?.[y]).map(pair => pair[2]),
     evolved: evolutions.filter((_, i) => evolved(g, i)).map(pair => pair[0]),
+    secret: secrets.filter(s => g.players.some(p => s.active(g, p))).map(s => s.name),
   }
   g.specimen = g.freight = g.nextLocker = null
   options.offsetFrames = retry * 37
@@ -215,7 +221,8 @@ function ride(seed, crew, legs, index) {
 
 const runs = []
 console.log('seed crew legs outcome level choices side% saws bombs wrecks mines')
-for (const legs of express ? [10] : [10, 24]) for (const crew of solo ? [1] : [1, 2]) {
+const crews = solo ? [1] : coop ? [2] : [1, 2]
+for (const legs of express ? [10] : [10, 24]) for (const crew of crews) {
   saves.clear()
   let wins = 0
   for (let i = offset; i < offset + n; i++) {
@@ -232,6 +239,13 @@ for (const legs of express ? [10] : [10, 24]) for (const crew of solo ? [1] : [1
     const clean = finished.filter(r => r.attempts.every(s => !s.retry))
     console.log(difficulties[difficulty].name + ' clears without retries ' + clean.length +
       ', timeouts ' + group.filter(r => r.outcome === 'timeout').length)
+    for (const level of [4, 7, 10]) {
+      const reached = group.filter(r => r.level >= level)
+      const retries = reached.filter(r => r.attempts.some(s => s.level === level && s.retry))
+      const lost = reached.filter(r => r.level === level && r.outcome === 'dead')
+      console.log('Leg ' + level + ' reached ' + reached.length +
+        ', retried ' + retries.length + ', lost ' + lost.length)
+    }
     const builds = new Set(finished.map(r => {
       const last = r.attempts.at(-1)
       return [...last.fused, ...last.evolved].sort().join('/')
@@ -239,6 +253,11 @@ for (const legs of express ? [10] : [10, 24]) for (const crew of solo ? [1] : [1
     const two = finished.filter(r => r.attempts.find(s => s.level === 7).fused.length >= 2)
     console.log(builds.size + ' distinct fusion and freight evolution sets, ' +
       two.length + ' with two fusions by leg 7')
+    const mixes = new Set(finished.map(r => {
+      const last = r.attempts.at(-1)
+      return [...last.fused, ...last.evolved, ...last.secret].sort().join('/')
+    }))
+    console.log(mixes.size + ' distinct sets including secret links')
   }
 }
 if (values.out) writeFileSync(values.out, JSON.stringify(runs) + '\n')
