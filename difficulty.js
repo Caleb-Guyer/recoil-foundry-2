@@ -46,6 +46,9 @@ export function loopRank(profile, ride) {
   return rank === 3 && clearCount(profile) !== 4 ? 2 : rank
 }
 export const rulesFor = (g) => difficulties[g.difficulty] || difficulties[g.challenge ? 3 : 2]
+// The shorter first trip has its own ramp above Easy. A return trip
+// keeps the loop's rules regardless of which route unlocked it.
+export const expressTier = (g) => g.totalLegs === 10 && !g.loop ? (g.difficulty ?? 0) : 0
 
 export function finishDifficulty(g) {
   if (g.practice || !validDifficulty(g.difficulty)) return

@@ -1,5 +1,6 @@
 import { clamp, mint, gold, cream, red } from './ink.js'
 import { decide, intel } from './instinct.js'
+import { expressTier } from './difficulty.js'
 import { discharge, hatchAlly, flyAlly, explosive, backfire } from './boss-build.js'
 import {
   advanced,
@@ -386,7 +387,9 @@ export const flood = {
         v.air[p.id] += a.dt / (s.easyTier ? 1.34 : s.normal ? 1.12 : 0.95)
         if (v.air[p.id] >= 1) {
           v.air[p.id] = 0
-          a.hurt(g, p, e.x, force(s))
+          // Both divers share one valve. Keep the repeated air penalty
+          // distinct from a direct hit by a hook or a jet.
+          a.hurt(g, p, e.x, s.team && expressTier(g) ? 1 : force(s))
         }
       } else v.air[p.id] = max(0, v.air[p.id] - a.dt * 2.2)
     }

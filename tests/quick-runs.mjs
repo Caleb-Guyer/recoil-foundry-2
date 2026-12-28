@@ -1,14 +1,17 @@
 // node tests/quick-runs.mjs --n 8 --offset 20 --out quick.json
+// node tests/quick-runs.mjs --express --difficulty Normal --n 96 --offset 610
+// node tests/quick-runs.mjs --express --difficulty Hard --delayed --night --n 24 --offset 440
 // Fixed-input policy, real combat at 60 ticks/sec. Suppress only the optional
 // world pickups so accidental contact cannot give one seed an extra reward.
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { act, canRetryBoss, choices, model, tick } from '../session.js'
-import { bosses, fresh, fusions } from '../catalog.js'
+import { bosses, fresh, fusions, guns, specialties } from '../catalog.js'
+import { difficulties } from '../difficulty.js'
 import { evolved, evolutions } from '../evolutions.js'
 import { freightPairs } from '../freight.js'
-import { nextSmith } from '../gun-paths.js'
+import { gunPaths, nextSmith } from '../gun-paths.js'
 import { carried } from '../mutations.js'
 import { createLegPilot } from './leg-pilot.mjs'
 
@@ -16,6 +19,11 @@ const { values } = parseArgs({
   options: {
     n: { type: 'string', default: '8' },
     offset: { type: 'string', default: '20' },
+    difficulty: { type: 'string', default: 'Easy' },
+    delayed: { type: 'boolean', default: false },
+    night: { type: 'boolean', default: false },
+    rotate: { type: 'boolean', default: false },
+    express: { type: 'boolean' },
     'express-solo': { type: 'boolean' },
     'express-series': { type: 'boolean' },
     out: { type: 'string' },
@@ -24,6 +32,9 @@ const { values } = parseArgs({
 const n = Number(values.n), offset = Number(values.offset)
 const series = values['express-series']
 const solo = values['express-solo']
+const express = values.express || series || solo
+const difficulty = difficulties.findIndex(d => d.name.toLowerCase() === values.difficulty.toLowerCase())
+assert.ok(difficulty >= 0, 'Choose a difficulty from ' + difficulties.map(d => d.name).join(', '))
 assert.ok(Number.isInteger(n) && n > 0 && Number.isInteger(offset) && offset >= 0 && offset + n <= 900000)
 const saves = new Map()
 globalThis.localStorage = {
@@ -37,10 +48,12 @@ function pick(a, index) {
   act(a, 'Enter', index)
 }
 
-function launch(seed, crew, legs) {
+const arms = Object.keys(guns)
+function launch(seed, crew, legs, index) {
   if (!series) saves.clear()
+  const mastery = values.rotate ? Object.fromEntries(arms.map(gun => [gun, 3])) : { rivet: 3 }
   const prof = {
-    ...fresh(), mastery: { rivet: 3 }, difficultyClears: 3, wins: 3, runs: 20, xp: 600,
+    ...fresh(), mastery, difficultyClears: 3, wins: 3, runs: 20, xp: 600,
     kills: 600, bosses: 15, kicks: 160, air: 72, chain: 10, contracts: 9,
   }
   if (!saves.size) saves.set('rf2.express.1', JSON.stringify({ prof }))
@@ -52,21 +65,24 @@ function launch(seed, crew, legs) {
   const random = Math.random
   try {
     Math.random = () => (seed - 100000 + 0.125) / 900000
-    pick(a, 0)
+    pick(a, difficulty)
   } finally {
     Math.random = random
   }
   if (legs === 10) act(a, 'KeyQ')
-  // Scroll past the random starters to the first Service mastery part.
+  // Skip random starters. With rotation, each gun gets its own first
+  // mastery part and the second seat stays three guns ahead.
   a.roll = a.starters.length
-  for (let i = 0; i < crew; i++) pick(a, i)
+  const slots = Array.from({ length: crew }, (_, i) => values.rotate ? (index + 3 * i) % arms.length : i)
+  for (const slot of slots) pick(a, slot)
   for (let i = 0; i < crew; i++) pick(a, i)
   assert.equal(a.screen, 'play')
   const g = a.g
-  assert.deepEqual([g.seed, g.difficulty, g.totalLegs, g.starter], [seed, 0, legs, 'wp_link'])
-  assert.deepEqual(Object.keys(g.m), ['wp_link'])
+  const starter = values.rotate ? specialties(arms[slots[0]])[0] : 'wp_link'
+  assert.deepEqual([g.seed, g.difficulty, g.totalLegs, g.starter], [seed, difficulty, legs, starter])
+  assert.deepEqual(Object.keys(g.m), [starter])
   assert.deepEqual(g.players.map(p => [p.gun, p.core]),
-    [['rivet', 'cr_wing'], ['scatter', 'cr_saber']].slice(0, crew))
+    slots.map((slot, i) => [arms[slot], i ? 'cr_saber' : 'cr_wing']))
   return a
 }
 
@@ -111,7 +127,7 @@ function observe(g, seen, s) {
 
 const options = {
   teamwork: true, 'read-tells': true, counter: true, adapt: true,
-  react: true, split: true, pilot: 'tech', limit: 120,
+  react: true, split: true, pilot: 'tech', delayed: values.delayed, limit: 120,
 }
 const play = createLegPilot(options)
 const departed = Symbol('automatic departure')
@@ -151,17 +167,20 @@ function attempt(a, retry) {
   return s
 }
 
-function ride(seed, crew, legs) {
-  const a = launch(seed, crew, legs)
+function ride(seed, crew, legs, index) {
+  const a = launch(seed, crew, legs, index)
+  const path = values.rotate ? Math.floor(index / arms.length) % 3 : 0
   const kit = a.g.players.map(p => [p.gun, p.core])
+  const paths = values.rotate
+    ? kit.map(([gun], i) => gunPaths[gun][(path + i) % 3].id)
+    : ['quickdraw', 'dragon'].slice(0, crew)
   const attempts = []
   let retry = 0, decisions = 0
   while (a.screen === 'play') {
     const g = a.g
     assert.ok(g.level <= legs && attempts.length < 3 * legs)
     assert.ok(g.players.every(p => !carried(p).length))
-    if (g.level > 3)
-      assert.deepEqual(g.players.map(p => p.evolution), ['quickdraw', 'dragon'].slice(0, crew))
+    if (g.level > 3) assert.deepEqual(g.players.map(p => p.evolution), paths)
     const s = attempt(a, retry)
     attempts.push(s)
     assert.ok(!g.lastSample && g.players.every(p => !carried(p).length))
@@ -176,8 +195,9 @@ function ride(seed, crew, legs) {
     while (a.screen !== 'play') {
       assert.ok(++decisions <= 5 * legs)
       assert.notEqual(a.screen, 'splice')
-      // Pass side deals, take the same evolution per seat, first slot elsewhere.
-      pick(a, a.screen === 'signal' ? 2 : a.screen === 'evolve' ? nextSmith(g).id : 0)
+      // Pass side deals unless testing the alternate finale.
+      if (a.screen === 'signal') pick(a, values.night && g.signal.id === 'night' ? 0 : 2)
+      else pick(a, a.screen === 'evolve' ? (path + nextSmith(g).id) % 3 : 0)
     }
     assert.equal(a.g.level, s.level + 1)
   }
@@ -186,7 +206,8 @@ function ride(seed, crew, legs) {
   const sum = key => attempts.reduce((n, s) => n + s[key], 0)
   const sidePct = Math.round(100 * sum('side') / Math.max(1, sum('main')))
   return {
-    seed, crew, legs, kit, starter: a.g.starter, paths: a.g.players.map(p => p.evolution),
+    seed, crew, legs, difficulty, delayed: values.delayed, night: values.night,
+    kit, starter: a.g.starter, paths: a.g.players.map(p => p.evolution),
     outcome, level, decisions, sidePct,
     saws: sum('saws'), bombs: sum('bombs'), wrecks: sum('wrecks'), mines: sum('mines'), attempts,
   }
@@ -194,19 +215,23 @@ function ride(seed, crew, legs) {
 
 const runs = []
 console.log('seed crew legs outcome level choices side% saws bombs wrecks mines')
-for (const legs of series || solo ? [10] : [10, 24]) for (const crew of solo ? [1] : [1, 2]) {
+for (const legs of express ? [10] : [10, 24]) for (const crew of solo ? [1] : [1, 2]) {
   saves.clear()
   let wins = 0
   for (let i = offset; i < offset + n; i++) {
-    const r = ride(100000 + (296542 + i * 104729) % 900000, crew, legs)
+    const r = ride(100000 + (296542 + i * 104729) % 900000, crew, legs, i)
     runs.push(r)
     if (r.outcome === 'win') wins++
     console.log(r.seed, crew, legs, r.outcome, r.level, r.decisions, r.sidePct,
       r.saws, r.bombs, r.wrecks, r.mines)
   }
   console.log(crew + 'P ' + legs + ' legs won ' + wins + '/' + n)
-  if (series || solo) {
-    const finished = runs.filter(r => r.crew === crew && r.outcome === 'win')
+  if (express) {
+    const group = runs.slice(-n)
+    const finished = group.filter(r => r.outcome === 'win')
+    const clean = finished.filter(r => r.attempts.every(s => !s.retry))
+    console.log(difficulties[difficulty].name + ' clears without retries ' + clean.length +
+      ', timeouts ' + group.filter(r => r.outcome === 'timeout').length)
     const builds = new Set(finished.map(r => {
       const last = r.attempts.at(-1)
       return [...last.fused, ...last.evolved].sort().join('/')

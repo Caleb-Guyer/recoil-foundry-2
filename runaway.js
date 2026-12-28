@@ -1,5 +1,6 @@
 import { rect as box, clamp, disk, line, label, dark, red, gold, cream, mint } from './ink.js'
 import { choose } from './read.js'
+import { expressTier } from './difficulty.js'
 import { kickStamp } from './combat-ui.js'
 const { abs, sin, cos, PI, max, min, round, floor } = Math
 const unit = (x) => clamp(x, 0, 1)
@@ -39,7 +40,8 @@ function horn(g, e, s, a, pass, i) {
   const outbound = i % 2 === 0
   const fromRight = outbound !== !!s.reversed
   let low = outbound
-  if (e.read && g.totalLegs === 24 && (s.hard || s.paired)) {
+  const adaptive = g.totalLegs === 24 || expressTier(g) > 0
+  if (e.read && adaptive && (s.hard || s.paired)) {
     // Heights are independent of direction. A crew living on the roof
     // draws the upper track. Change the beat only at the whistle.
     const odds = clamp(0.53 + 0.49 * (e.read.deck - e.read.air), 0.08, 0.94)
@@ -56,7 +58,7 @@ function horn(g, e, s, a, pass, i) {
   // A runaway handcar leaves the opposite siding on one or two later
   // passes. Keep it on the *same* hot rail and use the plow's hit list.
   // Reversing the engine cuts the tow line before the car can hit.
-  if (e.read && (g.difficulty ?? 2) >= 2 && g.totalLegs === 24 && s.hard && i === 1)
+  if (e.read && adaptive && (g.difficulty ?? 2) >= 2 && s.hard && i === 1)
     s.towPass = 1 + floor(choose(g, s, 'tow') * 3)
   Object.assign(s, {
     pass: i,

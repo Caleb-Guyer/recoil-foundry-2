@@ -3,6 +3,7 @@
 import { clamp, rect, disk, ring, line, dark, gold, cream, red, mint } from './ink.js'
 import { kickCorners, kickStamp, kickTint, bullseye, seat } from './combat-ui.js'
 import { decide, intel } from './instinct.js'
+import { expressTier } from './difficulty.js'
 import { chainBlast, crushHub, stealCoin } from './boss-build.js'
 
 const { min, max, abs, round, sin, cos, hypot, PI, atan2 } = Math
@@ -128,7 +129,10 @@ function open(g, s, e, a) {
         }
       // In the last yard, a gold charge arrives with a low sidecar
       // shell. A jump clears it and meets the bomb on its way down.
-      if (!t.spike && s.index > 0 && (s.last || (!s.early && s.team))) {
+      // On Express, alternate escorts with mine sweeps. Both pilots
+      // still have to deal with the charges while crossing the track.
+      const escort = (s.last || (!s.early && s.team)) && !(pair && expressTier(g))
+      if (!t.spike && s.index > 0 && escort) {
         const dir = x > 256 ? 1 : -1
         const from = dir > 0 ? 0 : 512
         const speed = abs(x - from) / (t.fuse * 0.86)
@@ -441,6 +445,9 @@ function wheelY(t, x) {
 // rails before the windup. A lost brother leaves a spare cutter in his
 // rack, never a second health bar. No steering or loadout checks.
 function couple(g, s, t, pilots, active, bend) {
+  // The double rail is reserved for Hard and Overtime even when an
+  // Express crew has reached the last set of attacks on Normal.
+  if (g.difficulty < 2) return
   const height = pilots.length > 1 ? min(pilots[0].y, pilots[1].y) : pilots[0].y
   if (height >= 98 && !pilots.some((p) => intel(g, p)?.air > 0.46)) return
   const other = g.foes.find((w) => w !== active && w.boss && w.kind === 'twins' && w.hp > 0)

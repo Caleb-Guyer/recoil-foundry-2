@@ -1,5 +1,6 @@
 import { rect, line, disk, ring, clamp, cream, mint, red, dark, gold } from './ink.js'
 import { choose } from './read.js'
+import { expressTier } from './difficulty.js'
 
 const { abs, min, max, floor, round, sin, cos, PI } = Math
 const turn = PI * 2
@@ -9,8 +10,8 @@ const ice = '#a3fff1',
   opal = '#cfaaf5',
   coral = '#ff7864'
 
-// The first row is on the deck, the second in the air. Main Line drops
-// the deck row on alternate beats of the last shield. A full stock jump
+// Main Line and the top two Express tiers drop the deck row on
+// alternate beats of the last shield. A full stock jump
 // from the floor reaches y157, inside both airborne rows at the apex.
 const chords = [
   [
@@ -217,7 +218,8 @@ function returnStar(g, e, p, star, a) {
 
 export function parallax(g, e, a) {
   const phase = e.phase
-  const pattern = g.totalLegs === 24 && phase === 2 ? airPattern : score[phase]
+  const airborne = g.totalLegs === 24 || expressTier(g) >= 2
+  const pattern = airborne && phase === 2 ? airPattern : score[phase]
   const s = (e.prism ??= {
     frame: 0,
     phase,

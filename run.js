@@ -12,7 +12,7 @@ import { leadIn, setupStrike } from './rival-strike.js'
 import { setupForeman } from './foreman.js'
 import { guideOpeningDeal, pairHint } from './pairing.js'
 import { learning, openingCars, earlyTrack } from './onboarding.js'
-import { finishDifficulty, validDifficulty } from './difficulty.js'
+import { expressTier, finishDifficulty, validDifficulty } from './difficulty.js'
 import { setupSpecimen, openSpecimens } from './specimens.js'
 import { setupHeirlooms, spoilsFor } from './heirlooms.js'
 import { setupEvolutions, evolved, evolutions } from './evolutions.js'
@@ -761,6 +761,10 @@ export function stage(g, card) {
   )
   const paired = g.players.length > 1,
     later = tier(g) >= 2
+  // Carry some of the approach into a short solo fight. The checkpoint
+  // below still guarantees the tier's minimum, even on a bad approach.
+  const express = expressTier(g)
+  const soloRepair = express ? Number(express === 1) : later ? 2 : 3
   // The first veteran crews appear before the first rival in co-op.
   // Give each Easy pilot the solo starting floor on those approaches.
   const firstVeterans = g.difficulty === 0 && !g.practice && openingCars(g) && tier(g) === 1
@@ -774,9 +778,7 @@ export function stage(g, card) {
         : bosses.includes(job)
           ? paired
             ? 1
-            : later
-              ? 2
-              : 3
+            : soloRepair
           : g.challenge
             ? 0
             : paired && g.level > 2

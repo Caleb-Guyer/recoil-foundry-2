@@ -7,6 +7,7 @@ import { nightAct, drawNightAct } from './nightfall.js'
 import { attackTimer, bossMeter } from './combat-ui.js'
 import { text, clamp, cream, red, mint, gold } from './ink.js'
 import { raids } from './raids.js'
+import { expressTier } from './difficulty.js'
 
 const phases = {
   boss: ['Pile driver', 'Meltdown', 'Flywheels', 'Last exit'],
@@ -45,7 +46,10 @@ export function storeHit(g, e, dmg, p, a, src) {
 }
 
 function counter(g, e, s, a) {
-  s.light = g.totalLegs === 10 || (g.players.length === 1 && s.phase === 1)
+  const tier = expressTier(g)
+  s.light = g.totalLegs === 10
+    ? !tier || (tier === 1 && s.phase === 1)
+    : g.players.length === 1 && s.phase === 1
   const rules = s.light ? { ...a, hurt: (g, p, x) => a.hurt(g, p, x, 1) } : a
   if (e.kind === 'boss') runaway(g, e, e.duel, rules)
   else parallax(g, e, rules)
@@ -197,8 +201,10 @@ export function drawFinalBar(c, g, e) {
   })
   text(c, s.phase + 1 + '/4  ' + phaseName(g), 10, 275, last ? mint : cream)
   const light = g.difficulty === 0 || (!last && s.light)
-  if ((last || s.duel || s.heart) && !s.escaped)
-    text(c, light ? '1 HP PER HIT' : '2 HP PER HIT', 256, 275, '#ff7866', 1, 'center')
+  if ((last || s.duel || s.heart) && !s.escaped) {
+    const mixed = s.duel && !night && expressTier(g)
+    text(c, light ? '1 HP PER HIT' : mixed ? 'UP TO 2 HP' : '2 HP PER HIT', 256, 275, '#ff7866', 1, 'center')
+  }
   if (status) text(c, status, 499, 275, last ? mint : gold, 1, 'right')
   if (!last && !s.escaped) {
     const hot = s.backfire && e.backfire.open

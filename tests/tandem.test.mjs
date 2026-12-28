@@ -4,7 +4,8 @@ import { fresh, blank, home } from '../catalog.js'
 import { start, stage } from '../run.js'
 import { exchange } from '../showdown.js'
 import { api, step } from '../sim.js'
-import { trioStart, trioTick } from '../showdown-trio.js'
+import { trioTick } from '../showdown-trio.js'
+import { rivalAct } from '../rival-act.js'
 import { rivalCue, showField } from '../show-view.js'
 import { observeRun } from '../instinct.js'
 
@@ -31,7 +32,8 @@ function duel({ difficulty = 2, seed = 810, level = 18, totalLegs = 24, index = 
   const s = g.show
   if (index) {
     s.index = index
-    trioStart(g, s, e, api)
+    // Re-enter through the same pattern selection as a live exchange.
+    rivalAct.start(g, s, e, api)
   }
   const t = s.trio
   function at(time) {
@@ -43,7 +45,9 @@ function duel({ difficulty = 2, seed = 810, level = 18, totalLegs = 24, index = 
 
 test('the upper rail responds to height or sustained flight only in later Hard+ co-op', () => {
   for (const opts of [{ difficulty: 0 }, { difficulty: 1 }, { seats: 1 }, { index: 0 },
-    { level: 6 }, { totalLegs: 10, level: 4 }, { high: 234 }])
+    { level: 6 }, { totalLegs: 10, level: 4 }, { high: 234 },
+    { totalLegs: 10, level: 7, difficulty: 1, index: 4 },
+    { totalLegs: 10, level: 7, difficulty: 2, index: 1 }])
     assert.equal(duel(opts).t.tandem, null)
   for (const opts of [{ difficulty: 3 }, { high: 89 }, { totalLegs: 10, level: 7 },
     { history: true }, { level: 12 }])

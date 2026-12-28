@@ -2,6 +2,7 @@
 // contract here only deals with score, stored shots and the crew's lives.
 import { mint, gold } from './ink.js'
 import { signal } from './instinct.js'
+import { expressTier } from './difficulty.js'
 import { crackKick } from './reprisals.js'
 import { rivalPlates } from './showdown.js'
 import { trioStart, trioTick, trioDraw, trioCue, trioKick } from './showdown-trio.js'
@@ -43,6 +44,17 @@ function next(g, s, e, a) {
       s.plates = [s.plateMax, s.plateMax]
     }
     a.sound(g, 'whistle')
+  }
+  // Introduce the solo pattern before layering attacks onto it. Give
+  // two pilots time to split up. Never change an attack after its tell.
+  const tier = expressTier(g)
+  if (tier) {
+    // Let two pilots see the first fault without the falling drill
+    // and the crystal seam arriving together on the same pass.
+    const teamIntro = s.early || s.kind === 'digger' ? 3 : 2
+    const soloIntro = tier === 1 ? (s.early ? 2 : 1) : 0
+    const warmup = s.team ? teamIntro : soloIntro
+    s.normal = s.index < warmup || (s.kind === 'kraken' && tier === 1)
   }
   acts[s.kind].start(g, s, e, a)
   signal(g, e, s.name)

@@ -126,16 +126,18 @@ test('There is no camping spot on the deck even at maximum seam width', () => {
     assert.equal(safe.size, 0)
   }
 })
-test('Express and the first Main Line shield remain clearable on foot after a quarter second reaction', () => {
-  for (const [totalLegs, phase] of [
-    [10, 1],
-    [10, 2],
-    [24, 1],
+test('First shields and the Easy and Normal Express finale allow walking after a quarter second reaction', () => {
+  for (const [totalLegs, phase, difficulty] of [
+    [10, 1, 2],
+    [10, 2, 0],
+    [10, 2, 1],
+    [24, 1, 2],
   ])
     for (const count of [1, 2]) {
       const { e, g } = field(phase, count, totalLegs)
+      g.difficulty = difficulty
       for (const p of g.players) p.hp = 1
-      for (let n = 0; n < 300 && !e.prism?.done; n++) {
+      for (let n = 0; n < 400 && !e.prism?.done; n++) {
         const s = e.prism
         for (const p of g.players) {
           const i = p.id === 0 ? 0 : phase === 2 && s?.beat === 2 ? 2 : 1
@@ -196,10 +198,11 @@ test('No platform lets a stationary pilot wait out all four Main Line pulses', (
     }
   }
 })
-test('Stock jumps clear the live Main Line shield with one heart and all three lamps armed', () => {
-  for (const count of [1, 2])
+test('Stock jumps clear the live airborne shields with one heart and all three lamps armed', () => {
+  for (const [legs, difficulty] of [[24, 2], [10, 2], [10, 3]]) for (const count of [1, 2])
     for (const jumpAt of [20, 26, 34]) {
-      const g = arena(count)
+      const g = arena(count, legs)
+      g.difficulty = difficulty
       const e = g.foes[0]
       e.phase = 1
       e.warn = 0
