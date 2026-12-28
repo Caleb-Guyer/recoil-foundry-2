@@ -67,7 +67,7 @@ export function tickSpecimen(g, a) {
   a.burst(g, o.x, o.y, '#ff8dcb', 10)
   a.sound(g, 'pickup', o.x)
   a.pop(g, o.x, o.y - 28, 'MUTATION', '#ffaad8')
-  g.toast = 'Mutation found / Choose after this leg'
+  g.toast = 'Mutation found'
   g.toastT = 2.35
 }
 

@@ -12,6 +12,7 @@ function stats(a) {
 export function tourMeter(a, band, recording, tick, act, scenery) {
   const { actions, seed, guns, options } = recording
   const initial = startReplay(seed, guns, options, recording.max)
+  a.opts.fullStops = true
   a.g = null
   // Allow the recorded tier in the opening menus only.
   a.prof = { ...initial.profile, difficultyClears: initial.difficulty }

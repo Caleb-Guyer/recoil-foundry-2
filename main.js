@@ -342,8 +342,10 @@ function frame(now, alternate) {
         ? a.g.players.map((p) => commands(p, pad.players[p.id]))
         : []
     const presenting = entrances.holding(inputs, tap.has('Enter'), speed)
+    const level = a.g?.level
     tick(a, inputs, motion.boarding(inputs, tap.has('Enter')) || presenting)
     entrances.observe(inputs)
+    if (a.screen === 'play' && level !== a.g.level) motion.sync(undefined, inputs)
     if (a.intro && a.intro.frame >= 0 && ++a.intro.frame >= a.intro.duration) {
       a.intro = null
       clearInputs()

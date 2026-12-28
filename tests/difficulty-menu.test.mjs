@@ -80,7 +80,7 @@ for (const ride of ['Ride solo', 'Local co-op']) {
     assert.equal(playSpeed(a), 1)
     act(a, 'Escape')
     select(a, 'Options')
-    assert.deepEqual(choices(a), ['Music', 'Effects', 'Motion', 'Auto aim', 'Contrast', 'Back'])
+    assert.deepEqual(choices(a), ['Music', 'Effects', 'Motion', 'Auto aim', 'Contrast', 'Stops', 'Back'])
   })
 }
 

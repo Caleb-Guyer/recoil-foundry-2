@@ -2,6 +2,7 @@ import { bossFight, readyCrew, fightTotals, reconcileAttempt } from './boss-chec
 import { difficulties, validDifficulty, clearCount, highestUnlocked, rulesFor, loopRank } from './difficulty.js'
 import { newcomer, atDeparture } from './onboarding.js'
 import { takeSpecimen } from './specimens.js'
+import { planStop, boardingTicket, announceTicket } from './quick-stops.js'
 import { gunPaths, nextSmith, evolveGun, pathFor } from './gun-paths.js'
 import { heirlooms } from './heirlooms.js'
 import { mutationKeys, mutations, carried } from './mutations.js'
@@ -44,6 +45,7 @@ const config = {
   fx: 8,
   calm: false,
   contrast: false,
+  fullStops: false,
   assist: true,
 }
 
@@ -146,6 +148,29 @@ function nextStop(g) {
   if (g.splices?.length) return 'splice'
   if (nextSmith(g)) return 'evolve'
   return g.signal ? 'signal' : g.prize ? 'prize' : 'draft'
+}
+function board(a, index, automatic = false) {
+  const g = a.g
+  const bonus = g.quickStop?.bonus, id = g.choices[index].id
+  choose(g, index, g.boardSiding)
+  if (g.mode !== 'play') return
+  delete g.quickStop
+  if (!automatic) g.lastShop = g.level - 1
+  if (automatic) announceTicket(g, id, bonus)
+  open(a, 'play')
+  checkpoint(a)
+  save(a)
+}
+function continueStop(a, changed = true) {
+  const g = a.g
+  const screen = nextStop(g)
+  if (screen === 'draft') {
+    const ticket = boardingTicket(g)
+    if (ticket >= 0) return board(a, ticket, true)
+  }
+  checkpoint(a)
+  if (changed) save(a)
+  open(a, screen)
 }
 function restore(a) {
   let g = (a.g = JSON.parse(JSON.stringify(a.check)))
@@ -444,7 +469,7 @@ export function choices(a) {
       if (canRetryBoss(a)) return ['Retry boss', 'New ride', 'Same seed', 'Title']
       return ['New ride', 'Same seed', 'Title']
     case 'options':
-      return ['Music', 'Effects', 'Motion', 'Auto aim', 'Contrast', 'Back']
+      return ['Music', 'Effects', 'Motion', 'Auto aim', 'Contrast', 'Stops', 'Back']
     case 'confirm':
       return ['Keep riding', 'End ride']
     case 'replace':
@@ -711,9 +736,8 @@ export function act(a, key, index) {
       a.cursor = (k + sideways + n) % n
       click(a)
     } else if (ok && a.age >= 0.18 && evolveGun(g, k)) {
-      checkpoint(a)
       click(a, 'pickup')
-      open(a, nextStop(g))
+      continueStop(a, false)
     }
     return
   }
@@ -729,10 +753,8 @@ export function act(a, key, index) {
     } else if (a.age >= 0.18 && (ok || (s === 'splice' && key === 'KeyX'))) {
       const accepted = s === 'splice' ? takeSpecimen(g, ok ? k : -1) : claimHeirloom(g, k)
       if (accepted) {
-        checkpoint(a)
-        save(a)
         click(a, 'pickup')
-        open(a, nextStop(g))
+        continueStop(a)
       }
     }
     return
@@ -794,10 +816,8 @@ export function act(a, key, index) {
       click(a)
     }
     if (ok && a.age > 0.22 && decide(g, k)) {
-      checkpoint(a)
-      save(a)
       click(a)
-      open(a, g.prize ? 'prize' : 'draft')
+      continueStop(a)
     }
     return
   }
@@ -834,9 +854,7 @@ export function act(a, key, index) {
     }
     if (ok && a.age > 0.2) {
       claim(g, k)
-      checkpoint(a)
-      save(a)
-      open(a, 'draft')
+      continueStop(a)
     }
     return
   }
@@ -998,16 +1016,11 @@ export function act(a, key, index) {
       checkpoint(a)
       save(a)
     }
-    if (ok && !g.m[g.choices[k].id]) {
-      choose(g, k, g.boardSiding)
-      open(a, 'play')
-      checkpoint(a)
-      save(a)
-    }
+    if (ok && !g.m[g.choices[k].id]) board(a, k)
     return
   }
-  if (s === 'options' && (ok || sideways) && k < 5) {
-    const name = ['music', 'fx', 'calm', 'assist', 'contrast'][k]
+  if (s === 'options' && (ok || sideways) && k < 6) {
+    const name = ['music', 'fx', 'calm', 'assist', 'contrast', 'fullStops'][k]
     if (k < 2) a.opts[name] = (a.opts[name] + (sideways || 1) + 11) % 11
     else a.opts[name] = !a.opts[name]
     save(a)
@@ -1188,11 +1201,11 @@ export function tick(a, commands = [], boarding = false) {
     a.check.letterCredited = true
     store(a, '.run', a.check)
   }
-  if (g.dirty) save(a)
   if (g.mode === 'draft') {
-    checkpoint(a)
-    open(a, nextStop(g))
+    if (!a.opts.fullStops) planStop(g)
+    return continueStop(a)
   }
+  if (g.dirty) save(a)
   if (g.mode === 'dead' || g.mode === 'win') {
     // Spend the retry at defeat so reloading the saved departure cannot
     // refresh Normal's single chance. Practice never reaches this branch.

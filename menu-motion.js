@@ -1,5 +1,6 @@
 import { canvas, rect, line, disk, R, clamp, cream, mint } from './ink.js'
 import { ink, sun } from './panels.js'
+import { freshCommand } from './arrival.js'
 
 const width = 512,
   height = 288,
@@ -25,7 +26,7 @@ function page(a) {
     case 'mutant':
       return 2 * a.mutantPilot + Number(!!a.mixPage)
     case 'splice':
-      return Number(!!a.mixPage)
+      return 2 * (a.g.splices?.[0]?.pilot ?? 0) + Number(!!a.mixPage)
     case 'evolve':
       return a.g.players.filter(p => p.evolution).length
     case 'journal':
@@ -225,11 +226,12 @@ export function menuMotion(c, a) {
     incoming
   let last = c,
     level = a.g?.level
-  function sync(key) {
-    if (!active && screen === 'play' && a.screen === screen) return
+  function sync(key, inputs) {
+    const through = screen === 'play' && a.screen === screen && level !== a.g?.level
+    if (!active && screen === 'play' && a.screen === screen && !through) return
     const to = a.screen,
       index = page(a)
-    if (screen === to && section === index) {
+    if (screen === to && section === index && !through) {
       if (
         active &&
         (a.t < active.start ||
@@ -251,7 +253,8 @@ export function menuMotion(c, a) {
       (same && index < section && rack(to))
     screen = to
     section = index
-    const leaving = to === 'play' && key && from === 'draft' && a.g.level !== level
+    const leaving = through || (to === 'play' && key && a.g.level !== level &&
+      ['draft', 'signal', 'prize', 'heirloom', 'splice', 'evolve'].includes(from))
     const stopping = from === 'play' && a.g?.mode === 'draft' && to !== 'play'
     level = a.g?.level
     active = null
@@ -276,7 +279,7 @@ export function menuMotion(c, a) {
               ? 'shop'
               : 'cross'
     const frames = leaving
-      ? a.arrival
+      ? through || a.arrival
         ? 14
         : 22
       : stopping
@@ -304,7 +307,7 @@ export function menuMotion(c, a) {
       old ??= blank()
       old.drawImage(last.canvas, 0, 0)
     }
-    active = { from, style, start: a.t, frames, dir: back ? -1 : 1, color }
+    active = { from, style, start: a.t, frames, dir: back ? -1 : 1, color, prior: through ? inputs : null }
   }
   function target() {
     if (!active || screen === 'play' || active.style === 'edge') return c
@@ -354,9 +357,11 @@ export function menuMotion(c, a) {
     if (
       !skip &&
       (a.t - active.start) * 60 < active.frames - 1 - 1e-7 &&
-      !inputs.some((u) => u.move || u.fire || u.jump || u.drop || u.kick || u.special)
-    )
+      !freshCommand(inputs, active.prior)
+    ) {
+      active.prior = inputs
       return true
+    }
     active = null
     return false
   }

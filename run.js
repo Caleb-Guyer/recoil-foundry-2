@@ -270,6 +270,8 @@ export function loopRide(g) {
   g.rematch = g.signal = g.prize = g.chest = null
   g.fittedPair = null
   g.lastSample = g.nextPin = 0
+  delete g.offeredPass
+  delete g.lastShop
   delete g.clearedTier
   const opening = returnScene(g, scene)
   const hawkFirst = last === 'kiln' || (last !== 'kestrel' && (g.seed & 1))

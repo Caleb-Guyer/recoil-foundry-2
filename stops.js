@@ -477,7 +477,7 @@ function ticket(c, a, i, t, shared, bonus, hint) {
 
 function ticketHeader(c, a, offer, route) {
   const g = a.g
-  heading(c, learning(g) ? (offer ? 'Pick a part' : 'Choose an upgrade') : 'Pick a ticket', g.scrap + ' scrap')
+  heading(c, learning(g) || g.quickStop ? (offer ? 'Pick a part' : 'Choose an upgrade') : 'Pick a ticket', g.scrap + ' scrap')
   cog(c, 486 - (String(g.scrap).length + 6) * 6, 18)
   if (g.loop) text(c, 'Loop ' + g.loop, 397, 8, sun, 1, 'right')
   text(c, 'Leg ' + (g.level + 1) + '/' + total(g), 397, g.loop ? 22 : 15, cream, 1, 'right')
@@ -491,7 +491,7 @@ function ticketHeader(c, a, offer, route) {
     bound(a, null, 145, 0, 175, 38, 'ArrowUp')
   } else if (receipt(a) && a.age < 3) {
     text(c, receipt(a), 330, 15, mint, 1, 'right')
-  } else if (!learning(g)) {
+  } else if (!learning(g) && !g.quickStop) {
     text(c, '<', 151, 15, sun)
     text(c, '>', 163, 15, sun)
     text(c, 'Part + route', 179, 15, fog)
@@ -597,7 +597,7 @@ export function draft(c, a) {
   const infoY = rows.length === 3 ? 246 : 242
   const price = extraCost(g),
     cost = rollCost(g)
-  if (learning(g)) {
+  if (learning(g) || g.quickStop) {
     const extra = !g.bonus && !taken && g.scrap >= price
     const note = extra ? 'You can take an extra before your free pick.'
       : 'Pick one for free. Keep it for this run.'
@@ -611,7 +611,11 @@ export function draft(c, a) {
       const name = mods[g.starter][0]
       text(c, name, 86, infoY, cream)
       text(c, partText(g, g.starter), 98 + 6 * name.length, infoY, fog)
-    } else text(c, note, 18, infoY, fog)
+    } else if (learning(g)) text(c, note, 18, infoY, fog)
+    else {
+      const notice = g.quickStop.bonus || g.awards?.[0]
+      if (notice) text(c, notice, 18, infoY, mint)
+    }
     if (risk) text(c, 'Raid  +15 scrap', 494, infoY, sun, 1, 'right')
     const actions = [['Enter', taken ? 'Already fitted' : 'Take free + go', taken ? fog : sun]]
     if (g.freeRoll || g.scrap >= cost)

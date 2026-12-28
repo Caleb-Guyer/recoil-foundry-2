@@ -233,6 +233,7 @@ function select(a, i = 0, key = 'Enter') {
 test('Continue at each pilot decision, then keep both additions through the next checkpoint', () =>
   saveTest((resume) => {
     let a = model()
+    a.opts.fullStops = true
     select(a, 1)
     select(a, 0, 'KeyX')
     assert.equal(a.screen, 'arm')

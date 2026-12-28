@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { arrivals } from '../arrival.js'
+import { home } from '../catalog.js'
 import { menuMotion } from '../menu-motion.js'
+import { stage } from '../run.js'
 import { act, model, tick } from '../session.js'
 
 class Surface {
@@ -175,6 +178,101 @@ test('Only a new leg gets the passing signal, and movement immediately clears th
   assert.equal(m.boarding([{}, { move: 1 }]), false)
   assert.equal(m.changing, false)
 })
+
+test('An automatic departure paints one short signal over play and keeps held controls through it', () => {
+  const { a, m, c, send, draw } = setup()
+  send('ArrowDown')
+  send('Enter')
+  send('Enter')
+  draw(20)
+  const held = [{ move: 0.7 }, { fire: true }]
+  const next = [{ move: 0.75 }, { fire: true }]
+  a.g.level++
+  c.calls.length = 0
+  m.sync(undefined, held)
+  const clock = a.g.clock
+  for (let i = 0; i < 13; i++) {
+    assert.equal(m.boarding(next), true)
+    tick(a, next, true)
+    assert.equal(draw(), c)
+  }
+  assert.ok(c.calls.some(([, , , width]) => width > 0 && width < 512))
+  assert.equal(a.g.clock, clock)
+  assert.equal(m.changing, false)
+  tick(a, next, m.boarding(next))
+  assert.ok(a.g.clock > clock)
+  draw()
+  assert.equal(m.changing, false)
+})
+
+test('A fresh input from either seat can interrupt a through signal on the first tick', () => {
+  const { a, m, send, draw } = setup()
+  send('ArrowDown')
+  send('Enter')
+  send('Enter')
+  draw(20)
+  const held = [{ fire: true }, { move: 1 }]
+  for (const next of [[{ fire: true }, { move: -1 }], [{ kick: true }, {}], [{}, { fire: true }]]) {
+    a.g.level++
+    m.sync(undefined, held)
+    assert.equal(m.changing, true)
+    assert.equal(m.boarding(next), false)
+    assert.equal(m.changing, false)
+  }
+  a.g.level++
+  m.sync(undefined, held)
+  const y = a.g.players[1].y
+  const jump = [{ fire: true }, { move: 1, jump: true, hold: true }]
+  tick(a, jump, m.boarding(jump))
+  assert.ok(a.g.players[1].y < y)
+})
+
+test('Releasing and firing again clears a simultaneous signal and boss entrance on the same tick', () => {
+  const { a, m, send, draw } = setup()
+  send('Enter')
+  send('Enter')
+  draw(20)
+  const d = arrivals(a, () => 90)
+  d.observe()
+  const held = [{ fire: true }]
+  stage(a.g, { job: 'twins', scene: home.twins, mod: 'normal' })
+  d.observe(held)
+  m.sync(undefined, held)
+  for (const inputs of [held, [{}], held]) {
+    const reveal = d.holding(inputs)
+    const wipe = m.boarding(inputs)
+    assert.equal(reveal, wipe)
+    tick(a, inputs, wipe || reveal)
+    d.observe(inputs)
+    draw()
+  }
+  assert.ok(!a.arrival && !m.changing)
+  assert.equal(a.g.clock, 1 / 60)
+  assert.equal(a.g.players[0].shots, 1)
+})
+
+test('A direct reward departure gets the signal without an intervening ticket page', () => {
+  const { a, m, c, send, draw } = setup()
+  send('Enter')
+  send('Enter')
+  draw(20)
+  for (const stop of ['signal', 'prize', 'heirloom', 'splice', 'evolve']) {
+    a.g.mode = 'draft'
+    a.screen = stop
+    draw()
+    draw(14)
+    a.g.level++
+    a.g.mode = a.screen = 'play'
+    c.calls.length = 0
+    m.sync('Enter')
+    assert.equal(m.boarding([]), true, stop)
+    assert.equal(draw(8), c)
+    assert.ok(c.calls.some(([, , , width]) => width > 0 && width < 512), stop)
+    assert.equal(m.boarding([{ fire: true }]), false, stop)
+    assert.equal(m.changing, false)
+  }
+})
+
 test('Continuing a cleared room does not delay its upcoming reward', () => {
   const { a, m } = setup()
   a.g = { finish: 0.001 }
@@ -195,6 +293,11 @@ test('Calm and reduced motion use direct menu paints and never hold the opening 
     }
     assert.equal(a.screen, 'play')
     assert.equal(m.boarding([]), false)
+    assert.equal(c.calls.length, 0)
+    a.g.level++
+    m.sync(undefined, [{ fire: true }])
+    assert.equal(m.boarding([]), false)
+    assert.equal(draw(), c)
     assert.equal(c.calls.length, 0)
   }
 })

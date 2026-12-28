@@ -115,8 +115,9 @@ test('A side job and boss increase career XP, same-gun co-op advances one master
   assert.equal(g.freeRoll, 4)
   assert.deepEqual(starters({ prof, starters: [] }, 'rail'), specialties('rail'))
 })
-test('Express keeps ten legs and two one-time salvage choices, separate time and records', () => {
+test('Express with Full stops keeps ten legs and two one-time salvage choices, separate time and records', () => {
   const [a] = app()
+  a.opts.fullStops = true
   keys(a, 'Enter', 'KeyX', 'KeyQ', 'Enter', 'Enter')
   assert.equal(a.g.totalLegs, 10)
   let n = 0
@@ -199,6 +200,7 @@ test('Pre-expansion runs load as Express with a starter core and complete a leg'
   assert.equal(b.g.totalLegs, 10)
   assert.equal(b.prof.expressTime, 100)
   assert.equal(b.prof.bestTime, 0)
+  b.opts.fullStops = true
   clear(b)
   assert.equal(b.screen, 'draft')
 })

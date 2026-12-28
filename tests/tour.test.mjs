@@ -30,6 +30,7 @@ test('Max co-op replay starts fully equipped and wins all 24 legs on one input t
   // Replay the serialized inputs on a fresh session. Never reload a leg or
   // reconstruct a player from the recorder's snapshots.
   const a = Object.assign(model(), { g, prof: g.profile, two: true, screen: 'play' })
+  a.opts.fullStops = true
   const legs = []
   let ticks = 0,
     steps = 0,

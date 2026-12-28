@@ -254,6 +254,7 @@ const help = [
   ['Motion', 'Calm reduces scenery motion', 'and camera shake.'],
   ['Auto aim', 'Aim at enemies when firing', 'without manual aim.'],
   ['Combat contrast', 'Dim scenery and friendly trails.', 'Keep enemy shots bright.'],
+  ['Stops', 'Quick fits routine upgrades.', 'Full lets you pick every time.'],
   ['Back', 'Your settings save locally.', 'Return to the previous screen.'],
 ]
 export function options(c, a) {
@@ -266,6 +267,7 @@ export function options(c, a) {
     o.calm ? 'Calm' : 'Full',
     o.assist ? 'On' : 'Off',
     o.contrast ? 'High' : 'Normal',
+    o.fullStops ? 'Full' : 'Quick',
   ]
   world(c, 0, 0, t * 0.24, o.calm)
   if (o.contrast) r(c, 0, 0, 512, 260, '#0c0c28a1')
@@ -282,7 +284,7 @@ export function options(c, a) {
   text(c, one, 294, 209, cream)
   text(c, two, 294, 224, cream)
   for (const [i, item] of choices(a).entries()) {
-    const y = 55 + i * 30 + (i === 5 ? 14 : 0),
+    const y = 47 + i * 27 + (i === 6 ? 12 : 0),
       active = a.cursor === i
     const col = active ? ink : cream
     if (active) blade(c, 11, y, 255, 24)
@@ -292,7 +294,7 @@ export function options(c, a) {
       for (let j = 0; j < 10; j++)
         r(c, 116 + 7 * j, y + 8, 5, 8, j < n ? (active ? ink : sun) : active ? '#d38d3b' : rule)
     }
-    if (i < 5) {
+    if (i < 6) {
       text(c, '<', 192, y + 8, active ? ink : fog)
       text(c, v[i], 219, y + 8, active ? ink : sun, 1, 'center')
       text(c, '>', 241, y + 8, active ? ink : fog)
@@ -305,7 +307,7 @@ export function options(c, a) {
   footer(c, a, [
     ['vertical', 'Option'],
     ['arrows', 'Change'],
-    ['Enter', a.cursor === 5 ? 'Return' : 'Cycle'],
+    ['Enter', a.cursor === 6 ? 'Return' : 'Cycle'],
     ['Escape', 'Back'],
   ])
 }

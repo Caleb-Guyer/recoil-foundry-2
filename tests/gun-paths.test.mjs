@@ -47,6 +47,7 @@ test('each base gun offers three distinct paths and two real, independently usab
 test('same-gun pilots can stop between picks, resume and take different paths before the next ticket', t => {
   memory(t)
   let a = model()
+  a.opts.fullStops = true
   const g = a.g = start(731252, ['scatter', 'scatter'], a.prof, false, false)
   a.screen = 'play'
   g.level = 3

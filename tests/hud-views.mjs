@@ -346,6 +346,7 @@ async function ride({ pads = [], ...route }, samples, stops = []) {
   const { model, tick, act } = await import('../session.js')
   const tape = recordTour({ max: true, loop: true, ...route })
   const a = model()
+  a.opts.fullStops = true
   const g = startReplay(tape.seed, tape.guns, tape.options, true)
   Object.assign(a, { g, prof: g.profile, two: true, screen: 'play', pilotPads: pads, padHints: !!pads[0] })
   let n = 0, m = 0, leg = 0, frame = 0

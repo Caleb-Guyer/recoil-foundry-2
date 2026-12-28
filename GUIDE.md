@@ -4,7 +4,7 @@ Open **Recoil Foundry 2.html** in a desktop browser. Press any key, click the ga
 
 You can navigate while the menus slide into place. Move, jump or fire to finish the launch animation immediately. Calm mode and reduced motion skip the slides.
 
-When a leg ends, the signal slides past to reveal your rewards. Each boss gets one bar of music to make an entrance. The fight and danger clock wait until the reveal ends. Either pilot can move, jump or fire to skip it and act immediately. Press **Enter** to skip without taking an action. Calm mode and reduced motion go straight to the fight with the same music.
+When a leg ends, the signal slides past as you leave for the next leg or pull in for a choice. Each boss gets one bar of music to make an entrance. The fight and danger clock wait until the reveal ends. Either pilot can move, jump or fire to skip it and act immediately. Press **Enter** to skip without taking an action. Calm mode and reduced motion go straight to the fight with the same music.
 
 On regular stops, the rhythm changes with the landscape. Threats, kicks and quick kills bring more of the band into the mix. The music eases back when the track clears. Look beyond the train for Moss Creek’s other railway, Frostline’s cable cars and the sky lanterns of Maple Pass. These are scenery and can’t hurt you.
 
@@ -18,11 +18,21 @@ Shoot the first hound. When the brackets light up, tap E (P2 uses L) to send the
 
 Highlight **Pair** on an early ticket to see how it works with a part you already own. In co-op a small helmet marks an upgrade for just one pilot. Shared upgrades have no helmet. Buying an extra leaves a free ticket selected.
 
-**Ride now** introduces pickups in stages. Look for mutations from leg 2, freight lockers from leg 3 and secret keys from leg 4 on eligible routes. At a stop, choose a free upgrade and your next destination together. You can spend scrap on an extra part before taking the free one. The first three stops keep the focus on that choice. The timer and route meters return on leg 4. The danger clock runs during play from the start.
+**Ride now** introduces pickups in stages. Look for mutations from leg 2, freight lockers from leg 3 and secret keys from leg 4 on eligible routes. The timer and route meters return on leg 4. The danger clock runs during play from the start.
+
+### Quick stops
+
+**Quick** is the default. On a routine clear, the train rolls straight on. You get a free part and its freight. The game favors safer routes, compatible parts and combinations. It saves your scrap and redraws. When a shop opens, you can spend scrap on an extra part before taking the free one.
+
+Each pilot still picks a weapon evolution. A repeat mutation can rank up automatically. Quick can also add Scrap King or Black Hole Heart when other choices are waiting or you already have a mutation. The first eligible stop after finding a secret key always offers the detour. If you stay on the main route, your key stays available at later shops.
+
+Quick takes free gifts and often picks legendary cargo. It passes on early or competing side deals that would cost you resources or change the route. You still decide on world rules, secret heirlooms and the final junction. When a world rule and a boss trophy arrive together, the trophy can drop automatically.
+
+For every ticket, mutation, event and cargo offer, set **Options → Stops → Full**. You can change it from pause during a ride. The change applies from the next clear. Continue keeps any choices you already had open.
 
 On Easy, press X for **Choose gear** if you want to pick your own loadout, try Express or find all the optional pickups from the beginning. Once you clear three legs, reach 90 XP or win a run, Enter goes straight to gear selection. Use **Q** on Easy for **Ride now** on an established career, including when introducing a friend. On a controller, use A to confirm, X for Choose gear and Y for the returning player's Ride now shortcut.
 
-This 68th desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 24 weapon evolutions, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
+This 69th desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 24 weapon evolutions, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
 
 ## Weapon evolutions
 
@@ -169,7 +179,7 @@ Jump clear as Rail Shears closes its blades. Stay inside the Locksmith's shrinki
 
 ## Lost Cargo and loops
 
-**Lost Cargo** offers a choice for the whole crew. There are five legendary items, five corrupted items and ten secret combinations. The first Main Line offer comes after leg 2 or 3. With Ride now it comes after leg 3, 4 or 5. Main Line has four offers in total. Express has two, after legs 3 and 6. Pass keeps your normal tickets and scrap.
+**Lost Cargo** offers a choice for the whole crew. There are five legendary items, five corrupted items and ten secret combinations. With Full stops, the first Main Line offer comes after leg 2 or 3. With Ride now it comes after leg 3, 4 or 5. Main Line has four offers in total. Express has two, after legs 3 and 6. Pass keeps your normal tickets and scrap.
 
 Try releasing the Time Spool after it catches enemy shots or jumping high enough to drop a Sky Anvil. Corrupted items show their drawback in orange. The same power can come with a different cost on a new seed. The price stays fixed through saves and loops. Devil's Mint always uses scrap for its volleys. Check **R** from pause, tickets or results for the exact effects, recipes you have discovered and which pilots can use them. Your crew shares equipment, though a mutation can activate a combination for one pilot.
 
@@ -204,7 +214,7 @@ The three secret sidings each borrow a move from their guardian. Before the fina
 
 ## Repeating the first-run check
 
-Run `node tests/first-trip.mjs --n 64 --out trips.json` in the source folder. Each seed gets one Easy Main Line attempt per crew size, stock weapons, the same upgrade slot each stop and no retry. The script samples positions and control cues from game state every 14 to 23 frames. It sets a 90-second limit per leg. A timeout is recorded separately from a death. These are scripted attempts. They can measure whether cues lead to the intended action, but cannot estimate how many people will notice those cues or win.
+Run `node tests/first-trip.mjs --n 64 --out trips.json` in the source folder. Each seed gets one Easy Main Line attempt per crew size, stock weapons, Quick stops, the same slot whenever a shop opens and no retry. The script samples positions and control cues from game state every 14 to 23 frames. It sets a 90-second limit per leg. A timeout is recorded separately from a death. These are scripted attempts. They can measure whether cues lead to the intended action, but cannot estimate how many people will notice those cues or win.
 
 Use `--crew 1` or `--crew 2` to select a crew size. Use `--offset 64` for a second group. Add `--cap 6` to stop after the first rival. Compare `--hold` (keeps firing through the cues), `--still` (fire alone at leg six) and, on older versions, `--brace` (stops on Hold the Gap). With an earlier build extracted alongside this folder as `previous`, use `--source ../../previous` for the original route. Each test uses in-memory controls and an isolated save.
 

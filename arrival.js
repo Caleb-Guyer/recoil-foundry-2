@@ -1,5 +1,15 @@
 import { allBosses } from './catalog.js'
 
+// A through stop and a boss reveal can play together. Both must
+// release the same input on the same tick.
+export function freshCommand(inputs, prior) {
+  return inputs.some((u, i) => {
+    const before = prior?.[i]
+    return u.jump || u.drop || u.kick || u.special || (u.fire && !before?.fire) ||
+      (u.move && Math.sign(u.move) !== Math.sign(before?.move || 0))
+  })
+}
+
 // Only the presentation owns this clock. Checkpoints, recorded fights,
 // damage gates and route RNG must see exactly the usual first combat tick.
 export function arrivals(a, startScore) {
@@ -15,7 +25,7 @@ export function arrivals(a, startScore) {
       return
     }
     if (ride === g && level === g.level && guardian === g.guardian && loop === g.loop) return
-    const inMotion = g === ride && level === g.level && !!g.guardian
+    const inMotion = g === ride && !!inputs
     ride = g
     level = g.level
     guardian = g.guardian
@@ -25,25 +35,15 @@ export function arrivals(a, startScore) {
     if (!id || g.finish || g.finale?.phase === 3 || !g.foes.some((e) => e.boss && e.hp > 0)) return
     const frames = startScore(id)
     if (a.opts.calm || a.reduceMotion) return
-    // Completing a siding while holding the trigger isn't a request to
-    // skip its reveal. A new command from either seat still acts at once.
+    // Holding fire across a through stop or a siding clear isn't a request
+    // to skip the reveal. A new command from either seat still acts at once.
     prior = inMotion ? inputs : null
     a.arrival = { id, frames, age: 0 }
   }
   function holding(inputs, skip = false, speed = 1) {
     const entry = a.arrival
     if (!entry || a.screen !== 'play') return false
-    const action = inputs.some((u, i) => {
-      const before = prior?.[i]
-      return (
-        u.jump ||
-        u.drop ||
-        u.kick ||
-        u.special ||
-        (u.fire && !before?.fire) ||
-        (u.move && Math.sign(u.move) !== Math.sign(before?.move || 0))
-      )
-    })
+    const action = freshCommand(inputs, prior)
     prior = inputs
     // Practice can run at half speed. Keep this bar at the music tempo.
     entry.age += 1 / speed

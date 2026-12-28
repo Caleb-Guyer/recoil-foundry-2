@@ -38,6 +38,7 @@ function launch({ i, seed, gun, crew, tier, legs, partner }) {
     kills: 600, bosses: 15, kicks: 160, air: 72, chain: 10, contracts: 9 }
   store.set('rf2.express.1', JSON.stringify({ prof }))
   const a = model()
+  a.opts.fullStops = true
   pick(a, crew - 1)
   assert.equal(a.screen, 'difficulty')
   const original = Math.random

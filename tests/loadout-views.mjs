@@ -74,6 +74,7 @@ for (const pad of [false, true]) {
   }
   saves.clear()
   a = model()
+  a.opts.fullStops = true
   a.padHints = pad
   act(a, 'Enter', 0)
   screen('difficulty')

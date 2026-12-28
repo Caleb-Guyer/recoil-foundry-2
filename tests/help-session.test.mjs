@@ -40,6 +40,7 @@ function clear(a) {
 }
 function launch(duo, id, secret, tier = 0) {
   const a = model()
+  a.opts.fullStops = true
   a.prof.difficultyClears = tier
   click(a, duo ? 'Local co-op' : 'Ride solo')
   click(a, ['Easy', 'Normal', 'Hard', 'Overtime'][tier])

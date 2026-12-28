@@ -29,6 +29,8 @@ export function recordTour({
   ticket,
 } = {}) {
   const a = model()
+  // The recorder scripts every stop, including purchases and side deals.
+  a.opts.fullStops = true
   const g = startReplay(seed, guns, options, max)
   const initial = JSON.parse(JSON.stringify(g))
   a.g = g

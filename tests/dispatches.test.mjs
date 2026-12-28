@@ -128,6 +128,7 @@ for (const totalLegs of [10, 24])
   test('Continue at every counter and bank only the first win on ' + totalLegs + ' legs', (t) => {
     storage(t)
     let a = model()
+    a.opts.fullStops = true
     const seed = 327541
     a.g = start(seed, totalLegs === 10 ? ['rivet'] : ['rivet', 'scatter'], a.prof, false, true, {
       totalLegs,

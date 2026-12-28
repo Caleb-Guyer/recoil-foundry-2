@@ -125,6 +125,7 @@ test('Signal choices resume on the same screen, then commit once and appear in j
   const data = {}
   globalThis.localStorage = { getItem: (k) => data[k], setItem: (k, v) => (data[k] = v) }
   let a = model()
+  a.opts.fullStops = true
   for (let i = 0; i < 4; i++) act(a, 'Enter')
   a.g.stops[1] = 'debt'
   a.g.finish = 0.001

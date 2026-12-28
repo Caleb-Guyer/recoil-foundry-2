@@ -138,7 +138,7 @@ function ride(i, crew) {
       x: 0,
       delay: 14 + ((i * 7 + p.id * 3) % 10),
     }))
-    for (let f = 0; f < 60 * 90 && a.screen === 'play'; f++) {
+    for (let f = 0; f < 60 * 90 && a.screen === 'play' && g.level === leg.level; f++) {
       const buttons = g.players.map((p) => {
         const m = pilots[p.id]
         const read = f % m.delay === 0
@@ -164,6 +164,12 @@ function ride(i, crew) {
         : g.showDone ? 'after' : 'field'
       const before = g.damageTaken
       const strike = g.show
+      if (g.finish > 0) {
+        leg.t = +g.clock.toFixed(1)
+        leg.end = g.players.map(p => p.hp)
+        leg.done = g.done
+        leg.total = g.total
+      }
       tick(a, buttons)
       if (strike) {
         leg.reached = Math.min(strike.count, strike.index + 1)
@@ -173,6 +179,10 @@ function ride(i, crew) {
         leg.damage[phase] = (leg.damage[phase] || 0) + g.damageTaken - before
       a.sounds.length = g.sounds.length = 0
     }
+    if (g.level !== leg.level) {
+      leg.status = 'clear'
+      continue
+    }
     Object.assign(leg, {
       t: +g.clock.toFixed(1),
       end: g.players.map((p) => p.hp),
@@ -180,7 +190,7 @@ function ride(i, crew) {
       total: g.total,
       status: a.screen === 'play' ? 'stuck' : a.screen === 'over' ? g.mode : 'clear',
     })
-    if (leg.status !== 'clear' || legs.length >= Number(opt.cap) || g.level === g.totalLegs) break
+    if (leg.status !== 'clear' || legs.length >= Number(opt.cap)) break
     for (let j = 0; a.screen !== 'play' && j < 8; j++) {
       if (a.screen === 'signal') choose(choices(a).length - 1)
       else if (a.screen === 'draft') choose(i % 3)

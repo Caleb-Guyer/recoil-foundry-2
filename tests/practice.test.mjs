@@ -177,6 +177,7 @@ test('Practice cannot pin over a saved ride, and pause retry restores the exact 
 
 test('Practice win, death and retries leave an existing draft and all career awards untouched', (t) => {
   const { a, data, writes } = boot(t)
+  a.opts.fullStops = true
   launch(a)
   finish(a)
   assert.equal(a.screen, 'draft')
@@ -218,6 +219,7 @@ for (const win of [false, true])
     (t) => {
       const { a, data, writes } = boot(t)
       a.prof.difficultyClears = 2
+      a.opts.fullStops = true
       launch(a, 2)
       while (a.g.level < 10) {
         finish(a)

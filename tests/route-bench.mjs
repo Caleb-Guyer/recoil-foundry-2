@@ -39,6 +39,7 @@ function ride({ i, crew, legs, tier }) {
     kills: 600, bosses: 15, kicks: 160, air: 72, chain: 10, contracts: 9 }
   if (!args.first) store.set('rf2.express.1', JSON.stringify({ prof: profile }))
   const a = model()
+  a.opts.fullStops = true
   function pick(index, key = 'Enter') {
     assert.notEqual(a.screen, 'play')
     for (let k = 0; k < 20; k++) tick(a)

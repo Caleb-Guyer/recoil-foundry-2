@@ -1,4 +1,4 @@
-RECOIL FOUNDRY 2    /    WINDOWS    /    0.82.0
+RECOIL FOUNDRY 2    /    WINDOWS    /    0.83.0
 
 Press any key, click the game or press a controller button to open the menu.
 Skins lets you paint both pilots and change the title scene.
@@ -13,6 +13,8 @@ Pick Ride solo or Local co-op, then press Enter on Easy.
 Use A/D to move, W to jump and hold F to fire. P2 uses the arrows and K.
 The goal is at the top. Esc shows controls, gear and the optional job.
 Kick a marked wreck with E or L. Jump and hold S+F or Down+K to fly.
+Quick stops fit routine upgrades automatically. To pick every ticket,
+open Options and switch Stops to Full. You can do this from pause.
 On the upgrade screen, Pair marks a part that works with your gear.
 After leg 3, each pilot picks one of three weapon evolutions for the ride.
 Browse to see it fire. Press Enter to keep it, including through loops.
@@ -20,9 +22,8 @@ Pause and press Q to see your weapon combos. Press Q again for P2.
 Choose gear with X on Easy to pick your own kit and route.
 On an established career, Enter opens gear and Q starts Ride now on Easy.
 
-P1 wears a cyan dome. P2 has orange twin vents. In a boss fight,
-look between the two health panels for the next move. Two slashes
-show kick charges. The bar beside your core fills as it recharges.
+P1 wears a cyan dome. P2 has orange twin vents. Two slashes show
+kick charges. The bar beside your core fills as it recharges.
 Press Esc to check the clock and scrap. Highlight a ticket to see
 its full upgrade effect and any matches with your build.
 

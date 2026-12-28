@@ -76,6 +76,35 @@ test('An existing trigger or small stick drift cannot skip a guardian, but a new
   tick(a, input, wait)
   assert.ok(a.g.players[1].y < before)
 })
+test('Crossing directly into a boss preserves held triggers and sticks until a new command arrives', () => {
+  const a = model()
+  a.g = start(123, ['rivet', 'scatter'], a.prof, false, false, { difficulty: 0, totalLegs: 24 })
+  a.screen = 'play'
+  const g = a.g
+  g.level = 5
+  const d = arrivals(a, bossIntroFrames)
+  d.observe()
+  assert.ok(!a.arrival)
+  stage(g, { job: 'twins', scene: home.twins, mod: 'normal' })
+  d.observe([{ move: 0.77 }, { fire: true }])
+  assert.equal(a.arrival.id, 'twins')
+  const held = [{ move: 0.7 }, { fire: true }]
+  const before = structuredClone(g)
+  for (let i = 0; i < 16; i++) {
+    const wait = d.holding(held)
+    assert.equal(wait, true)
+    tick(a, held, wait)
+    d.observe(held)
+  }
+  assert.deepEqual(g, before)
+  assert.equal(a.arrival.age, 16)
+  const command = [{ move: 0.7 }, { fire: true, jump: true, hold: true }]
+  tick(a, command, d.holding(command))
+  d.observe(command)
+  assert.ok(!a.arrival)
+  assert.ok(g.players[1].y < before.players[1].y)
+})
+
 test('Pause preserves the entrance, practice retry restarts it, and half-speed drills keep the bar duration', () => {
   const a = model(),
     d = arrivals(a, bossIntroFrames)
