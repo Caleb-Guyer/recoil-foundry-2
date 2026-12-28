@@ -1,7 +1,7 @@
 import { clearCount, difficulties, highestUnlocked } from './difficulty.js'
 import { newcomer } from './onboarding.js'
 import { rect as r, text, line, cream, mint, R } from './ink.js'
-import { blade, bound, fog, footer, heading, ink, panel, sun, type } from './panels.js'
+import { action, blade, bound, fog, heading, ink, panel, sun, type } from './panels.js'
 import { drawBoss } from './boss.js'
 import { drawHero } from './actors.js'
 import { drawDeck } from './train.js'
@@ -78,13 +78,13 @@ export function difficultyScreen(c, a) {
   const pick = difficulties[level]
   const ready = level === 0 && newcomer(a.prof)
   r(c, 0, 0, 512, 288, ink)
-  heading(c, 'Choose difficulty', (a.two ? 'Local co-op' : 'Solo') + '   /   ' + clears + ' of 4 cleared')
+  heading(c, 'Choose difficulty', (a.two ? 'Local co-op' : 'Solo') + '   /   ' + clears + ' of 4 cleared', '', a)
   train(c, level, a.two, a.opts.calm ? 0 : a.t, a.opts.looks)
 
   for (const [i, tier] of difficulties.entries()) {
     const active = i === level
     const locked = i > top
-    const y = 53 + i * 42
+    const y = 57 + i * 47
     const col = active ? ink : locked ? fog : cream
     if (active) blade(c, 10, y, 235, 36)
     text(c, '0' + (i + 1), 26, y + 15, active ? ink : fog)
@@ -100,29 +100,27 @@ export function difficultyScreen(c, a) {
     }
     bound(a, i, 10, y, 235, 36)
   }
-  text(c, ready ? 'Win a run to unlock Normal.' : clears === difficulties.length ? 'All difficulties cleared.' : 'Win on either route to advance.', 18, 235, fog)
+  text(c, ready ? 'Win a run to unlock Normal.' : clears === difficulties.length ? 'All difficulties cleared.' : 'Win on either route to advance.', 18, 256, fog)
 
-  r(c, 248, 181, 264, 79, panel)
+  r(c, 248, 181, 264, 107, panel)
   type(c, pick.name, 268, 193, sun)
   if (ready) {
     text(c, (a.totalLegs === 10 ? 'Express   /   10 legs' : 'Main Line   /   24 legs'), 494, 195, fog, 1, 'right')
     text(c, a.two ? 'Service and Buckshot equipped.' : 'Start with the Service pistol.', 268, 216, cream)
     text(c, 'Retry any boss with your build.', 268, 231, cream)
-    return footer(c, a, [
-      ['Enter', 'Ride now', sun],
-      ['KeyX', 'Choose gear'],
-      ['Escape', 'Back'],
-    ])
+  } else {
+    const lines = a.two && level === 1
+      ? ['Two-heart hits. One retry per boss.', 'No retry in the Express finale.']
+      : pick.lines
+    text(c, lines[0], 268, 216, cream)
+    text(c, lines[1], 268, 231, cream)
   }
-  const lines = a.two && level === 1
-    ? ['Two-heart hits. One retry per boss.', 'No retry in the Express finale.']
-    : pick.lines
-  text(c, lines[0], 268, 216, cream)
-  text(c, lines[1], 268, 231, cream)
-  footer(c, a, [
-    ['vertical', 'Difficulty'],
-    ['Enter', level > top ? 'Locked' : 'Choose a gun', level > top ? fog : sun],
-    ...(level === 0 ? [['KeyQ', 'Ride now']] : []),
-    ['Escape', 'Back'],
-  ])
+  if (level > top) {
+    padlock(c, 268, 256, fog)
+    text(c, 'Clear ' + difficulties[level - 1].name + ' to unlock', 286, 258, fog)
+  } else if (!level) {
+    // The primary action follows Enter for both new and returning crews.
+    action(c, a, ready ? 'KeyX' : 'KeyQ', ready ? 'Choose gear' : 'Ride now', 268, 248, 108, 27)
+    action(c, a, 'Enter', ready ? 'Ride now' : 'Choose gear', 382, 248, 112, 27, 'primary')
+  } else action(c, a, 'Enter', 'Choose gear', 268, 248, 226, 27, 'primary')
 }

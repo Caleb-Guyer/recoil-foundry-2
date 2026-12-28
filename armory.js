@@ -1,7 +1,7 @@
 import { ranges } from './selection-scenes.js'
 import { mutations, starters as cargo } from './mutations.js'
 import { rect as r, text, cream, mint, disk, line, ring } from './ink.js'
-import { ink, sun, fog, panel, rule, bound, type, blade, cap, footer, badge } from './panels.js'
+import { ink, sun, fog, panel, rule, bound, type, blade, action, backButton, badge } from './panels.js'
 import {
   guns,
   unlocks,
@@ -41,19 +41,20 @@ function lock(c, x, y, col, inside) {
 
 function picker(c, a, core, pilot, title, t) {
   const rows = core ? coreKeys : gunList
-  const step = core ? 34 : 26
+  const step = core ? 40 : 30
+  backButton(c, a)
   if (a.two) {
-    r(c, 18, 11, 21, 14, pilot ? sun : mint)
-    text(c, 'P' + (pilot + 1), 23, 15, ink)
+    r(c, 46, 11, 21, 14, pilot ? sun : mint)
+    text(c, 'P' + (pilot + 1), 51, 15, ink)
   }
-  type(c, title, a.two ? 48 : 18, 13)
+  type(c, title, a.two ? 75 : 46, 13)
   for (const [i, id] of rows.entries()) {
-    const y = 43 + i * step,
+    const y = 41 + i * step,
       cy = y + Math.floor(step / 2)
     const open = core ? hasCore(a.prof, i) : unlocked(a.prof, id)
     const hot = i === a.cursor
     const col = hot ? ink : open ? cream : fog
-    if (hot) blade(c, 11, y, 185, step - 1)
+    if (hot) blade(c, 11, y, 183, step - 3)
     c.globalAlpha = open || hot ? 1 : 0.55
     if (core) drawCore(c, id, 33, cy - 1, t)
     else at(c, id === 'twin' ? 34 : 24, cy - 1, 1, () =>
@@ -67,7 +68,7 @@ function picker(c, a, core, pilot, title, t) {
       line(c, 166, cy + 3, 172, cy - 4, hot ? ink : mint, 2)
     } else if (pilot && (core ? a.cores[0] === id || a.seconds[0] === id : a.guns[0] === id))
       text(c, 'P1', 163, cy - 4, hot ? ink : mint)
-    bound(a, i, 11, y, 185, step)
+    bound(a, i, 11, y, 183, step)
   }
 }
 
@@ -94,9 +95,18 @@ function stage(c, scene, t, draw) {
   }
 }
 
-function side(c, a, key, label, x, y) {
-  const w = cap(c, a, key, x, y, sun)
-  text(c, label, x + w + 6, y + 3, cream)
+function switcher(c, a, key, label, x, w) {
+  action(c, a, key, label, x, 7, w, 23)
+  turn(c, x + w - 12, 17, 1, a.hoverKey === key ? ink : sun)
+}
+function advance(c, a, label, disabled) {
+  if (disabled) {
+    lock(c, 322, 263, fog, ink)
+    text(c, label, 338, 265, fog)
+  } else {
+    action(c, a, 'Enter', label, 197, 257, 306, 23, 'primary')
+    turn(c, 488, 267, 1, ink)
+  }
 }
 function turn(c, x, y, dir, col = sun) {
   for (let j = 0; j < 5; j++) r(c, x + j * dir, y - 4 + j, 1, 9 - j * 2, col)
@@ -266,23 +276,15 @@ export function garage(c, a) {
   const buddy = s.mail && a.opts.pup
   stage(c, ranges.arm[a.cursor], t, () => range(c, id, p, buddy, t, a.opts.looks?.[p]))
   picker(c, a, false, p, 'Choose a gun', t)
-  side(c, a, 'KeyQ', a.totalLegs === 10 ? 'Express   10 legs' : 'Main Line   24 legs', 352, 11)
-  bound(a, null, 347, 0, 165, 36, 'KeyQ')
+  switcher(c, a, 'KeyQ', a.totalLegs === 10 ? 'Express  10 legs' : 'Main Line  24 legs', 349, 154)
   if (s.mail) {
-    side(
-      c,
-      a,
-      'KeyX',
-      a.opts.pup
-        ? pups[a.opts.pup] + ' / ' + ['', 'Fetch', 'Block', 'Homing'][a.opts.pup]
-        : 'Buddy off',
-      216,
-      11,
-    )
-    bound(a, null, 216, 0, 131, 36, 'KeyX')
+    const name = a.opts.pup
+      ? pups[a.opts.pup] + ' / ' + ['', 'Fetch', 'Block', 'Homing'][a.opts.pup]
+      : 'Buddy off'
+    switcher(c, a, 'KeyX', name, 207, 136)
   }
 
-  bound(a, null, 218, 36, 294, 105, 'Enter')
+  if (ready) bound(a, null, 218, 36, 294, 105, 'Enter')
   gunInfo(c, a, id, ready, p, learning)
   const cy = 210
   r(c, 197, cy - 24, 306, 48, panel)
@@ -310,12 +312,7 @@ export function garage(c, a) {
     const detail = finale ? 'No retry in the finale.' : buddy ? companion[a.opts.pup] : tier.lines[1]
     text(c, detail, 494, 243, fog, 1, 'right')
   } else text(c, tier.name, 207, 15, sun)
-  footer(c, a, [
-    ['vertical', 'Gun'],
-    ...(p ? [] : [['arrows', 'Starter']]),
-    ['Enter', ready ? (a.two && !p ? 'Next pilot' : 'Pick core') : 'Locked', ready ? sun : fog],
-    ['Escape', 'Back'],
-  ])
+  advance(c, a, ready ? 'Equip ' + guns[id][0] : 'Locked', !ready)
 }
 const coreHands = [
   'Drop through a gap between volleys.',
@@ -447,13 +444,13 @@ function mutationSlot(c, a, pilot, t) {
   const m = a.mutations?.[pilot] || 'plain',
     freight = cargo[m]
   r(c, 197, 194, 306, 28, a.hoverKey === 'KeyQ' ? rule : panel)
-  cap(c, a, 'KeyQ', 206, 201, mint)
-  at(c, 241, 208, 0.88, () => mutantArt(c, m, 0, 0, t))
-  text(c, freight ? mutations[m][0] : 'Choose a mutation', 264, 204, mint)
+  at(c, 218, 208, 0.88, () => mutantArt(c, m, 0, 0, t))
+  text(c, freight ? mutations[m][0] : 'Choose a mutation', 240, 204, mint)
   if (freight) {
-    freightIcon(c, freight, 403, 208)
-    text(c, '+ ' + freightItems[freight][0], 416, 204, cream)
-  } else text(c, 'Optional', 493, 204, fog, 1, 'right')
+    freightIcon(c, freight, 390, 208)
+    text(c, '+ ' + freightItems[freight][0], 403, 204, cream)
+  } else text(c, 'Optional', 476, 204, fog, 1, 'right')
+  turn(c, 488, 207, 1, a.hoverKey === 'KeyQ' ? cream : sun)
   bound(a, null, 197, 194, 306, 28, 'KeyQ')
 }
 export function engine(c, a) {
@@ -478,7 +475,8 @@ export function engine(c, a) {
     fog,
   )
   text(c, difficulties[a.difficulty].name, 494, 15, sun, 1, 'right')
-  bound(a, null, 218, 36, 294, 105, 'Enter')
+  const duplicate = second && a.cores[pilot] === id
+  if (ready && !duplicate) bound(a, null, 218, 36, 294, 105, 'Enter')
   type(c, cores[id][0], 206, 149)
   const key = pilot ? 'J' : 'Q'
   if (learning) {
@@ -488,7 +486,6 @@ export function engine(c, a) {
     text(c, hint, 494, 151, fog, 1, 'right')
   }
   const [stat, n, goal] = coreGoals[i]
-  const duplicate = second && a.cores[pilot] === id
   text(c, cores[id][1], 206, 167, cream)
   text(
     c,
@@ -525,14 +522,10 @@ export function engine(c, a) {
       1,
       canChange ? 'center' : 'left',
     )
-    if (canChange) cycle(c, a, 239, 222, 37)
+    if (canChange) cycle(c, a, 239, 222, 33)
   }
   const launch = pilot === a.guns.length - 1 && (a.rule !== 3 || second)
-  const action = !ready ? 'Locked' : duplicate ? 'In use' : launch ? 'Depart' : 'Next'
-  footer(c, a, [
-    ['vertical', 'Core'],
-    ...(canChange ? [['arrows', 'Rule']] : []),
-    ['Enter', action, !ready || duplicate ? fog : sun],
-    ['Escape', 'Back'],
-  ])
+  const label = !ready ? 'Locked' : duplicate ? 'In use' : launch ? 'Depart' :
+    a.rule === 3 && !second ? 'Pick second core' : 'Next pilot'
+  advance(c, a, label, !ready || duplicate)
 }

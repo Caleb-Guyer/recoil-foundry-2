@@ -18,8 +18,8 @@ import {
   blade,
   heading,
   stopHeading,
-  keycap,
-  footer,
+  pauseButton,
+  action,
   badge,
   partText,
 } from './panels.js'
@@ -34,6 +34,7 @@ import {
   weather,
   toward,
 } from './catalog.js'
+import { drawDeck } from './train.js'
 import { dispatchScreen } from './dispatch-art.js'
 import { stories, rollCost, extraCost } from './signals.js'
 import { raids } from './raids.js'
@@ -472,30 +473,45 @@ function ticket(c, a, i, t, shared, bonus, hint) {
       r(c, x, y, 4 - j, 1, ink)
       r(c, x + 152 + j, y, 4 - j, 1, ink)
     }
-  bound(a, i, x, 38, 156, shared ? 130 : 172)
+  bound(a, i, x, 38, 156, end - 38)
 }
 
 function ticketHeader(c, a, offer, route) {
   const g = a.g
-  heading(c, learning(g) || g.quickStop ? (offer ? 'Pick a part' : 'Choose an upgrade') : 'Pick a ticket', g.scrap + ' scrap')
+  heading(c, learning(g) || g.quickStop ? 'Upgrade' : 'Tickets', g.scrap + ' scrap', '', a, pauseButton)
   cog(c, 486 - (String(g.scrap).length + 6) * 6, 18)
   if (g.loop) text(c, 'Loop ' + g.loop, 397, 8, sun, 1, 'right')
   text(c, 'Leg ' + (g.level + 1) + '/' + total(g), 397, g.loop ? 22 : 15, cream, 1, 'right')
   if (offer) {
-    const col = a.hoverKey === 'ArrowUp' ? cream : route ? mint : sun
-    const label = route ? 'Back to main route' : 'Secret / ' + offer.name
-    keycap(c, '  ', 153, 12, col)
-    for (let j = 0; j < 4; j++) r(c, 163 - j, 14 + j, 2 * j + 1, 1, ink)
-    r(c, 162, 18, 3, 4, ink)
-    text(c, label, 180, 15, col)
-    bound(a, null, 145, 0, 175, 38, 'ArrowUp')
+    action(c, a, 'ArrowUp', route ? 'Main route' : 'Secret / ' + offer.name, 122, 7, 135, 23, 'active')
   } else if (receipt(a) && a.age < 3) {
-    text(c, receipt(a), 330, 15, mint, 1, 'right')
-  } else if (!learning(g) && !g.quickStop) {
-    text(c, '<', 151, 15, sun)
-    text(c, '>', 163, 15, sun)
-    text(c, 'Part + route', 179, 15, fog)
+    const note = receipt(a)
+    if (note.length <= 23) text(c, note, 189, 15, mint, 1, 'center')
+    else {
+      const end = note.lastIndexOf(' ')
+      text(c, note.slice(0, end), 189, 8, mint, 1, 'center')
+      text(c, note.slice(end + 1), 189, 22, mint, 1, 'center')
+    }
   }
+  const cost = rollCost(g)
+  if (g.freeRoll || g.scrap >= cost)
+    action(c, a, 'KeyQ', g.freeRoll ? 'Redraw free' : 'Redraw  ' + cost, 261, 7, 78, 23)
+}
+
+// Keep both actions attached to their own ticket. Crossing another
+// card before a purchase must never change what the player is buying.
+function ticketStub(c, a, i, y, price) {
+  const x = 12 + 166 * i
+  const hot = a.cursor === i
+  const buying = hot && a.hoverKey === 'KeyX'
+  r(c, x, y, 68, 22, hot && !buying ? sun : panel)
+  text(c, 'Take free', x + 34, y + 7, hot && !buying ? ink : cream, 1, 'center')
+  bound(a, i, x, y, 68, 22)
+  r(c, x + 70, y, 86, 22, buying ? mint : '#243743')
+  const label = price ? 'Extra    ' + price : 'Free extra'
+  text(c, label, x + 113, y + 7, buying ? ink : mint, 1, 'center')
+  if (price) cog(c, x + 125 - 3 * String(price).length, y + 10)
+  bound(a, i, x + 70, y, 86, 22, 'KeyX')
 }
 
 function commonStop(c, b, route) {
@@ -552,6 +568,15 @@ export function draft(c, a) {
   // once below the choices when the free ticket can be boarded.
   const fullRack = bonuses.length && bonuses.every((id) => id === 'scrap')
   for (let i = 0; i < 3; i++) ticket(c, a, i, t, shared, !fullRack && bonuses[i], hints[i])
+  const price = extraCost(g)
+  const extra = !g.bonus && g.scrap >= price
+  if (extra) {
+    for (let i = 0; i < 3; i++) {
+      if (!g.m[g.choices[i].id]) ticketStub(c, a, i, shared ? 164 : 208, price)
+    }
+  }
+  c.save()
+  if (extra) c.translate(0, 24)
   if (shared) commonStop(c, b, route)
   const reward = g.raid
     ? 'Earned +' + (g.lastJob ? 24 : 15) + ' scrap   +' + g.earned + ' XP'
@@ -595,10 +620,7 @@ export function draft(c, a) {
     text(c, full ? 'Full repair' : 'Crew repair', 494, start, mint, 1, 'right')
   }
   const infoY = rows.length === 3 ? 246 : 242
-  const price = extraCost(g),
-    cost = rollCost(g)
   if (learning(g) || g.quickStop) {
-    const extra = !g.bonus && !taken && g.scrap >= price
     const note = extra ? 'You can take an extra before your free pick.'
       : 'Pick one for free. Keep it for this run.'
     const hint = hints[a.cursor]
@@ -617,11 +639,8 @@ export function draft(c, a) {
       if (notice) text(c, notice, 18, infoY, mint)
     }
     if (risk) text(c, 'Raid  +15 scrap', 494, infoY, sun, 1, 'right')
-    const actions = [['Enter', taken ? 'Already fitted' : 'Take free + go', taken ? fog : sun]]
-    if (g.freeRoll || g.scrap >= cost)
-      actions.push(['KeyQ', g.freeRoll ? 'Redraw free' : 'Redraw ' + cost + ' scrap', mint])
-    if (extra) actions.push(['KeyX', price ? 'Extra ' + price + ' scrap' : 'Extra free'])
-    return footer(c, a, actions)
+    c.restore()
+    return
   }
   text(c, reward, 18, infoY, sun)
   const counter = !route && counterTip(g, b.job, id, haul)
@@ -634,27 +653,15 @@ export function draft(c, a) {
       ? 'Next raid  +15 scrap   +10 XP'
       : counter && (!g.awards?.length || a.age % 5 >= 2.5) ? counter : news
   text(c, note, 494, infoY, finale || risk ? sun : note === counter ? mint : fog, 1, 'right')
-  footer(c, a, [
-    ['Enter', taken ? 'Fitted' : 'Fit + board', taken ? fog : undefined],
-    [
-      'KeyQ',
-      'Redraw ' + (g.freeRoll ? 'Free' : cost),
-      g.freeRoll ? mint : g.scrap < cost ? fog : undefined,
-    ],
-    [
-      'KeyX',
-      g.bonus ? 'Taken' : 'Extra ' + (price || 'Free'),
-      g.bonus || taken || g.scrap < price ? fog : !price ? mint : undefined,
-    ],
-    ['KeyB', 'Parts'],
-    ['KeyR', 'Journal'],
-  ])
+  c.restore()
 }
 
 function backdrop(c, scene, w) {
   r(c, 0, 0, 512, 288, ink)
-  c.drawImage(still(scene, 'event'), 0, 0)
-  for (let j = 0; j < 260; j++) {
+  c.drawImage(still(scene, 'event'), 0, 28)
+  drawDeck(c, 30, 0, scene)
+  r(c, 0, 244, w, 44, '#11122570')
+  for (let j = 0; j < 288; j++) {
     const x = w - Math.floor(j / 6)
     r(c, x, j, 512 - x, 1, ink)
     r(c, x - 4, j, 4, 1, '#16152896')
@@ -665,8 +672,8 @@ export function salvage(c, a) {
   const g = a.g,
     t = a.opts.calm ? 0 : a.t
   backdrop(c, g.scene, 173)
-  if (g.loop) stopHeading(c, g, 'Boss salvage', jobs[g.job][0])
-  else heading(c, 'Boss salvage', jobs[g.job][0] + '   /   Cleared')
+  if (g.loop) stopHeading(c, g, 'Boss salvage', jobs[g.job][0], a)
+  else heading(c, 'Boss salvage', jobs[g.job][0] + '   /   Cleared', '', a, pauseButton)
   const spares = g.prize.filter(k => g.m[k]).length
   const note = spares === g.prize.length ? 'Sell one spare for 24 scrap'
     : spares ? 'Keep a new trophy or sell the spare'
@@ -674,22 +681,19 @@ export function salvage(c, a) {
   text(c, note, 181, 51, fog)
   for (const [i, k] of g.prize.entries()) {
     const hot = i === a.cursor,
-      y = 73 + i * 91,
+      y = 80 + i * 101,
       [name, desc, , , , tip] = mods[k]
     const x = 82 - i * 15
     medal(c, x, y + 33, 38, hot)
     medalArt(c, drawTrophy, k, x, y + 33, hot ? t : 0, 2.25)
-    r(c, 165, y, 331, 77, hot ? '#282b48' : panel)
+    r(c, 165, y, 331, 86, hot ? '#282b48' : panel)
     if (hot) blade(c, 165, y, 331, 26)
     type(c, name, 181, y + 7, hot ? ink : cream)
-    text(c, g.m[k] ? 'Already fitted' : desc, 181, y + 36, cream)
-    text(c, g.m[k] ? 'Sell the spare for 24 scrap' : tip, 181, y + 52, hot ? mint : fog)
-    bound(a, i, 11, y - 6, 485, 83)
+    text(c, g.m[k] ? 'Sell spare' : 'Keep', 468, y + 9, hot ? ink : mint, 1, 'right')
+    text(c, g.m[k] ? 'Already fitted' : desc, 181, y + 42, cream)
+    text(c, g.m[k] ? 'Sell the spare for 24 scrap' : tip, 181, y + 59, hot ? mint : fog)
+    bound(a, i, 11, y - 6, 485, 92)
   }
-  footer(c, a, [
-    ['vertical', 'Compare'],
-    ['Enter', g.m[g.prize[a.cursor]] ? 'Sell spare' : 'Keep ' + mods[g.prize[a.cursor]][0]],
-  ])
 }
 
 // Enamel signs identify an event before the crew reads the two offers.
@@ -711,9 +715,9 @@ function sign(c, id, t) {
     return
   }
   const x = 59
-  r(c, x - 5, 98, 11, 162, ink)
-  r(c, x - 3, 100, 5, 160, '#555774')
-  r(c, x - 3, 100, 2, 160, fog)
+  r(c, x - 5, 98, 11, 190, ink)
+  r(c, x - 3, 100, 5, 188, '#555774')
+  r(c, x - 3, 100, 2, 188, fog)
   semaphore(c, x, 98, t)
   medal(c, x, 158, 33, true)
   const mark = signs[id]
@@ -746,7 +750,7 @@ function sign(c, id, t) {
     cog(c, x - 8, 155, gold, true)
     cog(c, x + 9, 164, mint, true)
   }
-  for (let y = 201; y <= 253; y += 13) {
+  for (let y = 201; y <= 279; y += 13) {
     r(c, x - 9, y, 19, 5, ink)
     r(c, x - 7, y + 1, 15, 2, fog)
   }
@@ -758,7 +762,7 @@ export function radio(c, a) {
   if (s.id === 'cache' || s.id === 'current' || s.id === 'outlaw') return dispatchScreen(c, a)
   const [name, prompt, scene] = stories[s.id]
   backdrop(c, scene, 146)
-  stopHeading(c, g, name, g.scrap + ' scrap')
+  stopHeading(c, g, name, g.scrap + ' scrap', a)
   const junction = g.loop && s.id === 'night'
   if (junction && a.cursor === 1) {
     at(c, 64, 141 + Math.sin(t * 2.3) * 5, 1.12, () =>
@@ -770,21 +774,19 @@ export function radio(c, a) {
   } else sign(c, s.id, t)
   text(c, junction ? 'Three tracks lead out of the station.' : prompt, 159, 53, cream)
   for (const [i, b] of s.choices.entries()) {
-    const y = 74 + i * 74,
+    const y = 76 + i * 82,
       hot = a.cursor === i
-    r(c, 144, y, 354, 67, hot ? '#282b48' : panel)
+    r(c, 144, y, 354, 72, hot ? '#282b48' : panel)
     if (hot) blade(c, 144, y, 354, 25)
     type(c, b.name, 159, y + 7, hot ? ink : cream)
     text(c, b.line, 159, y + 33, cream)
     text(c, b.detail, 159, y + 48, hot ? mint : '#c5c7df')
-    bound(a, i, 144, y, 354, 70)
+    bound(a, i, 144, y, 354, 72)
   }
-  if (a.cursor === 2) blade(c, 144, 224, 354, 25)
-  type(c, 'Pass', 159, 231, a.cursor === 2 ? ink : fog)
-  text(c, s.id === 'night' && g.loop ? 'Old Ironsides' : 'Keep my route', 232, 233, a.cursor === 2 ? ink : fog)
-  bound(a, 2, 144, 224, 354, 25)
-  footer(c, a, [
-    ['vertical', 'Choose'],
-    ['Enter', a.cursor === 2 ? 'Pass' : s.choices[a.cursor].name],
-  ])
+  const pass = a.cursor === 2
+  if (pass) blade(c, 144, 240, 354, 33)
+  else r(c, 144, 240, 354, 33, panel)
+  type(c, 'Pass', 159, 251, pass ? ink : cream)
+  text(c, junction ? 'Old Ironsides' : 'Keep my route', 232, 253, pass ? ink : fog)
+  bound(a, 2, 144, 240, 354, 33)
 }

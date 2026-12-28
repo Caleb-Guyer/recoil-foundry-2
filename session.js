@@ -341,6 +341,7 @@ export function model() {
   return a
 }
 const open = (a, name, cursor = 0) => {
+  if (name === 'title' || name === 'play') a.pausedStop = null
   if (name === 'splice') a.mixPage = false
   if (name === 'book') a.fusionPage = false
   a.screen = name
@@ -416,6 +417,7 @@ export function choices(a) {
         'Skins',
         'Controls',
         'Options',
+        'Boss practice',
       ]
     case 'skins':
       return skinRows
@@ -595,6 +597,14 @@ export function pause(a) {
     if (!a.g.practice) save(a)
   }
 }
+function resume(a) {
+  const stop = a.pausedStop
+  if (stop) {
+    a.pausedStop = null
+    open(a, stop[0], stop[1])
+    if (stop[2]) a.mixPage = true
+  } else open(a, 'play')
+}
 function browseSkins(a, category) {
   const fit = a.fitting
   const items = skinItems(category)
@@ -708,6 +718,15 @@ export function act(a, key, index) {
     click(a)
     return
   }
+  // A stop is already checkpointed. Pause over the pending decision
+  // without accepting it, replaying its rewards or starting a new leg.
+  if ((back || key === 'KeyP') && ['draft', 'signal', 'prize', 'evolve', 'heirloom', 'splice'].includes(s)
+      && !(back && s === 'splice' && a.mixPage)) {
+    a.pausedStop = [s, k, s === 'splice' && a.mixPage]
+    open(a, 'pause')
+    click(a)
+    return
+  }
   if (s === 'evolve') {
     if (sideways) {
       a.cursor = (k + sideways + n) % n
@@ -744,6 +763,10 @@ export function act(a, key, index) {
     return
   }
   if (s === 'mutant') {
+    if (a.inspectMutation && key === 'click' && Number.isInteger(index)) {
+      click(a)
+      return
+    }
     if (a.inspectMutation && key === 'KeyX' && g.heirlooms?.length) {
       a.inspectRow = k
       open(a, 'vaultbook')
@@ -766,13 +789,14 @@ export function act(a, key, index) {
     click(a, ok && !a.inspectMutation ? 'pickup' : 'select')
     return
   }
-  if (s === 'title' && key === 'KeyX') {
+  if (s === 'title' && (key === 'KeyX' || (ok && row === 'Boss practice'))) {
+    a.practiceReturn = a.cursor
     open(a, 'finals')
     click(a)
     return
   }
   if (s === 'finals') {
-    if (back) open(a, 'title')
+    if (back) open(a, 'title', a.practiceReturn || 0)
     else if (key === 'KeyX') a.practiceDuo = !a.practiceDuo
     else if (key === 'KeyB') a.practiceSlow = !a.practiceSlow
     else if (key === 'KeyR' && midbosses.includes(practiceBosses[k]))
@@ -784,6 +808,7 @@ export function act(a, key, index) {
     return
   }
   if (s === 'over' && key === 'KeyX' && !g.practice && a.lastFinal && a.age > 0.3) {
+    a.practiceReturn = 0
     enterPractice(a, g.job, a.lastFinal)
     return
   }
@@ -888,8 +913,8 @@ export function act(a, key, index) {
     } else click(a, 'warning')
     return
   }
-  if (s === 'records' && sideways) {
-    a.tab = (a.tab + sideways + 5) % 5
+  if (s === 'records' && (sideways || /^tab:[0-4]$/.test(key))) {
+    a.tab = sideways ? (a.tab + sideways + 5) % 5 : Number(key.slice(4))
     a.cursor = 0
     click(a)
     return
@@ -953,11 +978,6 @@ export function act(a, key, index) {
     click(a)
     return
   }
-  if (s === 'draft' && key === 'Escape') {
-    a.ret = ['draft', a.cursor]
-    open(a, 'controls')
-    return
-  }
   if (s === 'arm' && sideways) {
     if (a.guns.length) return
     const n = starters(a, gunList[k]).length
@@ -996,10 +1016,17 @@ export function act(a, key, index) {
     if (ok && !g.m[g.choices[k].id]) board(a, k)
     return
   }
-  if (s === 'options' && (ok || sideways) && k < 6) {
+  if (s === 'options' && k < 6 && !back) {
     const name = ['music', 'fx', 'calm', 'assist', 'contrast', 'fullStops'][k]
-    if (k < 2) a.opts[name] = (a.opts[name] + (sideways || 1) + 11) % 11
-    else a.opts[name] = !a.opts[name]
+    if (k < 2 && (key === 'quieter' || key === 'louder')) {
+      const change = key === 'quieter' ? -1 : 1
+      a.opts[name] = Math.min(10, Math.max(0, a.opts[name] + change))
+    } else if (k < 2 && /^set:(10|[0-9])$/.test(key)) a.opts[name] = Number(key.slice(4))
+    else if (k >= 2 && (key === 'set:0' || key === 'set:1')) a.opts[name] = key === 'set:1'
+    else if (ok || sideways) {
+      if (k < 2) a.opts[name] = (a.opts[name] + (sideways || 1) + 11) % 11
+      else a.opts[name] = !a.opts[name]
+    } else return
     save(a)
     click(a)
     return
@@ -1027,7 +1054,7 @@ export function act(a, key, index) {
     return
   }
   if (s === 'replace' && (ok || back)) {
-    if (back) open(a, 'title')
+    if (back) open(a, 'title', a.requestTwo ? 2 : 1)
     else if (k === 0) restore(a)
     else pickDifficulty(a, a.requestTwo)
     click(a)
@@ -1065,7 +1092,7 @@ export function act(a, key, index) {
     return
   }
   if (s === 'pause' && (ok || back)) {
-    if (back || k === 0) open(a, 'play')
+    if (back || k === 0) resume(a)
     else if (g.practice && k === 3) enterPractice(a, g.job, JSON.parse(a.practiceStart))
     else if (g.practice && k === 4) exitPractice(a)
     else if (k === 3) {
@@ -1083,7 +1110,8 @@ export function act(a, key, index) {
     return
   }
   if (s === 'confirm' && (ok || back)) {
-    if (back || k === 0) open(a, 'play')
+    if (back) open(a, 'pause', 4)
+    else if (k === 0) resume(a)
     else {
       a.g = null
       a.check = null

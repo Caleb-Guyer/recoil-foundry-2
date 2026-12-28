@@ -19,6 +19,10 @@ function screen(id) {
   assert.equal(a.screen, id)
   a.age = 1
   render(c, a)
+  if (['difficulty', 'arm', 'core', 'mutant', 'draft', 'prize', 'signal', 'evolve', 'pause'].includes(id)) {
+    const back = a.bounds.find(b => b.key === 'Escape')
+    assert.ok(back && back.x < 20 && back.y < 10, id + ' missing top-left navigation')
+  }
   for (const [i, b] of a.bounds.entries()) {
     assert.ok(
       b.x >= 0 && b.y >= 0 && b.w > 0 && b.h > 0 && b.x + b.w <= 512 && b.y + b.h <= 288,
@@ -66,9 +70,17 @@ for (const pad of [false, true]) {
     // Pay dirt can be dealt on either ticket. Its immediate grant
     // survives the purchase even when we spent the full 30 scrap.
     const grant = i => a.g.choices[i].id === 'cash' ? 10 : 0
-    const extraScrap = grant(a.cursor)
+    // A purchase belongs to the button hit, even when the last hover
+    // or keyboard focus was on one of the other tickets.
+    const target = crew === 1 ? 0 : 2
+    const extraScrap = grant(target)
     const totalScrap = extraScrap + grant(1)
-    press('KeyX')
+    screen('draft')
+    const extras = a.bounds.filter(b => b.key === 'KeyX')
+    assert.deepEqual(extras.map(b => b.i), [0, 1, 2])
+    a.cursor = 1
+    act(a, extras[target].key, extras[target].i)
+    assert.ok(a.g.m[a.g.choices[target].id])
     screen('draft')
     assert.equal(a.g.scrap, extraScrap)
     assert.ok(!a.bounds.some(b => b.key === 'KeyX'))
@@ -83,10 +95,15 @@ for (const pad of [false, true]) {
   a.padHints = pad
   act(a, 'Enter', 0)
   screen('difficulty')
+  press(1)
+  screen('difficulty')
+  assert.ok(!a.bounds.some(b => b.key === 'Enter'), 'locked difficulty has a launch button')
+  act(a, 'ArrowUp')
   press('KeyX')
   for (let i = 0; i < Object.keys(guns).length; i++) {
     a.cursor = i
     screen('arm')
+    assert.equal(a.bounds.some(b => b.key === 'Enter' && b.y > 240), i < 2)
     if (i >= 2) {
       press(i)
       assert.equal(a.screen, 'arm')
@@ -95,17 +112,23 @@ for (const pad of [false, true]) {
   press(1)
   press('KeyQ')
   assert.equal(a.screen, 'mutant')
-  act(a, 'Escape')
+  act(a, 'ArrowDown')
+  press('KeyB')
+  assert.equal(a.mixPage, true)
+  press('KeyB')
+  assert.equal(a.mixPage, false)
+  press('Escape')
   for (let i = 0; i < coreKeys.length; i++) {
     a.cursor = i
     screen('core')
+    assert.equal(a.bounds.some(b => b.key === 'Enter' && b.y > 240), i < 3)
     if (i >= 3) {
       press(i)
       assert.equal(a.screen, 'core')
     }
   }
-  act(a, 'Escape')
-  act(a, 'Escape')
+  press('Escape')
+  press('Escape')
   screen('difficulty')
   press('Escape')
   Object.assign(a.prof, {
@@ -157,12 +180,18 @@ for (const pad of [false, true]) {
   a.g.finish = 0.001
   tick(a)
   screen('draft')
+  const selected = a.cursor
+  press('Escape')
+  screen('pause')
   press('KeyB')
   assert.equal(a.screen, 'book')
   act(a, 'Escape')
   press('KeyR')
   assert.equal(a.screen, 'journal')
   act(a, 'Escape')
+  press('Escape')
+  screen('draft')
+  assert.equal(a.cursor, selected)
   const g = a.g
   g.freeRoll = 1
   const funds = g.scrap
@@ -245,7 +274,7 @@ for (const [gun, paths] of Object.entries(gunPaths)) {
   g.mode = a.screen = 'play'
   act(a, 'Escape')
   const paused = JSON.stringify(g)
-  press('KeyQ')
+  press('pilot1')
   for (const p of g.players) {
     if (p.id) press('KeyQ')
     assert.equal(choices(a)[a.cursor], paths[p.id].name)

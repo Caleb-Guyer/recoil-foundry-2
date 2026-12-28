@@ -107,33 +107,68 @@ export function blade(c, x, y, w, h, col = sun) {
     r(c, tail - 2, y + j, 2, 1, col)
   }
 }
-export function heading(c, title, note = '', detail = '') {
+// Active tabs, primary actions and utility buttons share their hit boxes
+// with their visible faces, including when the game is scaled up.
+function face(c, a, key, i, x, y, w, h, style) {
+  const contact = i == null ? a.hoverKey === key : a.cursor === i
+  const hot = style === 'primary' || contact
+  const color = hot ? sun : style === 'active' ? mint : style === 'quiet' ? '#282b46' : '#222540'
+  r(c, x, y, w, h, color)
+  r(c, x, y, w, 1, contact ? cream : hot ? '#ffdf80' : style === 'active' ? '#a1fff0' : '#414665')
+  r(c, x, y + h - 2, w, 2, hot ? '#c97330' : style === 'active' ? '#228879' : '#0b0d1e')
+  bound(a, i, x, y, w, h, key)
+  return hot || style === 'active' ? ink : cream
+}
+
+export function action(c, a, key, label, x, y, w, h = 22, style = 'normal', i = null) {
+  const col = face(c, a, key, i, x, y, w, h, style)
+  text(c, label, x + Math.floor(w / 2), y + Math.floor((h - 8) / 2), col, 1, 'center')
+}
+
+export function turnButton(c, a, key, dir, x, y, w = 23, h = 22) {
+  const col = face(c, a, key, null, x, y, w, h)
+  const cx = x + Math.floor(w / 2) + dir * 2, cy = y + Math.floor(h / 2) - 1
+  const vertical = key === 'ArrowDown' || key === 'ArrowUp'
+  for (let d = -4; d <= 4; d++) {
+    if (vertical) r(c, cx - dir * 2 + d, cy + dir * (2 - Math.abs(d)) - 1, 1, 3, col)
+    else r(c, cx - dir * Math.abs(d) - 1, cy + d, 3, 1, col)
+  }
+}
+
+export function backArrow(c, x, y, col) {
+  r(c, x - 6, y - 1, 14, 3, col)
+  for (let i = 0; i < 6; i++) {
+    r(c, x - 8 + i, y - i - 1, 3, 2, col)
+    r(c, x - 8 + i, y + i, 3, 2, col)
+  }
+}
+
+export function backButton(c, a, key = 'Escape', i = null) {
+  const col = face(c, a, key, i, 12, 7, 25, 23)
+  backArrow(c, 24, 17, col)
+}
+
+export function pauseButton(c, a) {
+  const col = face(c, a, 'Escape', null, 12, 7, 25, 23)
+  r(c, 19, 12, 4, 11, col)
+  r(c, 26, 12, 4, 11, col)
+}
+
+export function heading(c, title, note = '', detail = '', a = null, control = backButton) {
   r(c, 0, 0, 512, 38, ink)
   r(c, 0, 37, 512, 1, rule)
-  type(c, title, 18, 13, cream)
+  if (a) control(c, a)
+  type(c, title, a ? 46 : 18, 13, cream)
   if (note) text(c, note, 494, detail ? 8 : 15, sun, 1, 'right')
   if (detail) text(c, detail, 494, 22, fog, 1, 'right')
 }
 // Keep the leg and its loop together when a long event description
 // or gear notice occupies the rest of the header.
-export function stopHeading(c, g, title, note) {
+export function stopHeading(c, g, title, note, a = null) {
   const leg = 'Leg ' + g.level + ' clear'
-  if (g.loop) heading(c, title, 'Loop ' + g.loop + '  /  ' + leg, note)
-  else heading(c, title, leg + '   /   ' + note)
+  if (g.loop) heading(c, title, 'Loop ' + g.loop + '  /  ' + leg, note, a, pauseButton)
+  else heading(c, title, leg + '   /   ' + note, '', a, pauseButton)
 }
-const keys = {
-  Enter: 'Enter',
-  Escape: 'Esc',
-  KeyB: 'B',
-  KeyQ: 'Q',
-  KeyX: 'X',
-  KeyR: 'R',
-  KeyO: 'O',
-  KeyI: 'I',
-  ArrowLeft: '<',
-  ArrowRight: '>',
-}
-const pad = { Enter: 'A', Escape: 'B', KeyB: 'RB', KeyQ: 'Y', KeyX: 'X', KeyR: 'LB' }
 // Key faces and prompts share a baseline even on the shorter gamepad hints.
 export function keycap(c, label, x, y, col, strong = false) {
   const w = label.length * 6 + 9
@@ -154,45 +189,6 @@ export function keycap(c, label, x, y, col, strong = false) {
     text(c, label, x + 4, y + 3, ink, 1, 'left', 1)
   else text(c, label, x + 5, y + 3, ink)
   return w
-}
-export function cap(c, a, key, x, y, col = fog) {
-  const label = (a.padHints && pad[key]) || keys[key] || key.replace(/^Key/, '')
-  return keycap(c, label, x, y, a.hoverKey === key ? cream : col)
-}
-export function footer(c, a, entries) {
-  r(c, 0, 260, 512, 28, '#0c0e20')
-  r(c, 0, 260, 512, 1, rule)
-  const sizes = entries.map(([k, s]) => {
-    const key = (a.padHints && pad[k]) || keys[k] || k.replace(/^Key/, '')
-    return (
-      (k === 'arrows' || k === 'vertical' ? 14 : key.length * 6 + 9) +
-      (s ? 5 + s.length * 6 - 1 : 0)
-    )
-  })
-  const total = sizes.reduce((a, b) => a + b, 0)
-  const gap = (476 - total) / Math.max(1, entries.length - 1)
-  let pos = entries.length === 1 ? (512 - total) / 2 : 18
-  for (const [i, [key, label, col]] of entries.entries()) {
-    let x = Math.round(pos)
-    if (key === 'arrows' || key === 'vertical') {
-      for (let j = 0; j < 4; j++) {
-        if (key === 'arrows') {
-          r(c, x + j, 274 - j, 1, j * 2 + 1, fog)
-          r(c, x + 11 - j, 274 - j, 1, j * 2 + 1, fog)
-        } else {
-          r(c, x + 6 - j, 269 + j, j * 2 + 1, 1, fog)
-          r(c, x + 6 - j, 279 - j, j * 2 + 1, 1, fog)
-        }
-      }
-      x += 14
-    } else {
-      const extra = entries.length === 1 ? 10 : Math.max(0, Math.min(10, Math.floor(gap / 2)))
-      bound(a, null, x - extra, 260, sizes[i] + 2 * extra, 28, key)
-      x += cap(c, a, key, x, 267, col || (key === 'Enter' ? sun : fog))
-    }
-    if (label) text(c, label, x + 5, 270, a.hoverKey === key ? sun : col || cream)
-    pos += sizes[i] + gap
-  }
 }
 // Enamel stamps give the six families a silhouette on the ticket and in the book.
 const emblems = {

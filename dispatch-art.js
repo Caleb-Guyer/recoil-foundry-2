@@ -1,5 +1,6 @@
 import { at, rect as r, line, disk, text, cream, mint } from './ink.js'
-import { ink, fog, panel, sun, blade, type, stopHeading, footer, bound } from './panels.js'
+import { ink, fog, panel, sun, blade, type, stopHeading, bound } from './panels.js'
+import { drawDeck } from './train.js'
 import { world } from './world.js'
 import { specialCalls } from './dispatches.js'
 import { contraband, contrabandIcon } from './contraband.js'
@@ -238,13 +239,14 @@ export function dispatchScreen(c, a) {
     s = g.signal,
     t = a.opts.calm ? 0 : a.t
   world(c, g.scene, 0, t * 0.3, a.opts.calm)
+  drawDeck(c, 0, 0, g.scene)
   r(c, 0, 0, 512, 288, '#10143080')
-  r(c, 148, 38, 364, 222, ink)
+  r(c, 148, 38, 364, 250, ink)
   const [title, prompt] = specialCalls[s.id]
-  stopHeading(c, g, title, prompt)
+  stopHeading(c, g, title, prompt, a)
   const mixed = s.choices[0].kind !== s.choices[1].kind
   for (const [i, b] of s.choices.entries()) {
-    const y = 48 + i * 86,
+    const y = 52 + i * 93,
       hot = a.cursor === i,
       col = colors[b.kind]
     display(c, b, y + 37, hot, hot ? t : 0)
@@ -262,12 +264,9 @@ export function dispatchScreen(c, a) {
     bound(a, i, 0, y - 3, 500, 84)
   }
   const pass = a.cursor === 2
-  if (pass) blade(c, 158, 222, 342, 26)
-  type(c, 'Pass', 171, 230, pass ? ink : fog)
-  if (pass) text(c, 'Keep things as they are', 232, 232, ink)
-  bound(a, 2, 158, 218, 342, 36)
-  footer(c, a, [
-    ['vertical', 'Compare'],
-    ['Enter', pass ? 'Pass' : s.choices[a.cursor].name],
-  ])
+  if (pass) blade(c, 158, 238, 342, 33)
+  else r(c, 158, 238, 342, 33, panel)
+  type(c, 'Pass', 171, 249, pass ? ink : cream)
+  text(c, 'Keep things as they are', 232, 251, pass ? ink : fog)
+  bound(a, 2, 158, 238, 342, 33)
 }

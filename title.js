@@ -6,9 +6,10 @@ import { logo } from './logo.js'
 import { outfit, resolveLook } from './looks.js'
 import { poster } from './poster.js'
 import { invitation } from './departure.js'
-import { ink, sun, fog, type, blade, keycap, rule } from './panels.js'
+import { ink, sun, fog, type, blade, backButton, rule } from './panels.js'
 
 const symbols = {
+  'Boss practice': '0180 07e0 1ff8 399c 318c 6186 ffff ffff 6186 318c 399c 1ff8 07e0 0180',
   'New ride': '0000 0180 0180 0180 0180 3ffc 3ffc 3ffc 0180 0180 0180 0180',
   Continue: '0000 6020 7030 7838 7c3c 7e3e 7f3f 7e3e 7c3c 7838 7030 6020',
   'Ride solo': '07e0 1ff8 3ffc 3ffe 7c02 79fa 79fa 7c02 3ffe 1ffc 07f8 0ff0 1838',
@@ -35,10 +36,6 @@ function option(c, item, y, hot) {
     )
   c.drawImage(labels.get(id), 36, y - 7)
 }
-function key(c, x, str, col) {
-  keycap(c, str, x, 260, col)
-}
-
 function checkpointNote(c, g) {
   const legs = total(g)
   const next = g.chest
@@ -67,24 +64,6 @@ function checkpointNote(c, g) {
   }
   text(c, g.loop ? 'Loop ' + g.loop : rulesFor(g).name, 83, 115, sun)
   text(c, next, 215, 115, cream, 1, 'right')
-}
-function prompts(c, a, bind) {
-  for (let j = 0; j < 4; j++) {
-    r(c, 29 - j, 261 + j, j * 2 + 1, 1, fog)
-    r(c, 29 - j, 271 - j, j * 2 + 1, 1, fog)
-  }
-  key(c, 40, a.padHints ? 'A' : 'ENTER', fog)
-  text(c, a.padHints ? 'Select' : 'Go', a.padHints ? 60 : 84, 263, fog)
-  if (a.screen === 'replace') {
-    const pad = a.padHints
-    key(c, 116, pad ? 'B' : 'ESC', fog)
-    text(c, 'Back', pad ? 137 : 149, 263, cream)
-    bind(a, null, 109, 253, 73, 27, 'Escape')
-    return
-  }
-  key(c, 107, 'X', sun)
-  text(c, 'Boss practice', 127, 263, a.hoverKey === 'KeyX' ? sun : cream)
-  bind(a, null, 102, 255, 107, 25, 'KeyX')
 }
 function status(c, a) {
   const job = jobs[a.opts.rematch]
@@ -145,7 +124,7 @@ function menu(c, a, bind, reveal = 1) {
       c.translate(-Math.round(20 * (1 - slide) ** 3), 0)
     }
     const hot = a.cursor === i
-    const util = i >= rows.length - 4
+    const util = i >= rows.length - 5
     const y = replace
       ? 180 + i * 30
       : a.check
@@ -169,7 +148,7 @@ function menu(c, a, bind, reveal = 1) {
     c.save()
     c.globalAlpha = Math.max(0, (reveal - 0.66) / 0.34)
   }
-  prompts(c, a, bind)
+  if (replace) backButton(c, a)
   status(c, a)
   if (reveal < 1) c.restore()
 }
@@ -190,7 +169,7 @@ export function title(c, a, bind) {
   const t = a.opts.calm || intro?.calm || a.reduceMotion ? 0 : a.t
   if (!intro) {
     poster(c, t, 0, look)
-    logo(c, 25, 23, 0, t)
+    logo(c, a.screen === 'replace' ? 29 : 25, 23, 0, t)
     menu(c, a, bind)
     return
   }

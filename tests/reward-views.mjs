@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import { act, model, tick, fusionList } from '../session.js'
 import { render } from '../ui.js'
 import { mods, coreKeys } from '../catalog.js'
-import { text, cream } from '../ink.js'
+import { text, cream, mint } from '../ink.js'
 import { type, measure, ink, sun, fog } from '../panels.js'
 import { mutationIds, mutations } from '../mutations.js'
 import { signal } from '../signals.js'
@@ -19,6 +19,10 @@ let frames = 0
 function frame(t) {
   a.t = t
   render(c, a)
+  if (['draft', 'signal', 'prize', 'splice', 'heirloom', 'vaultbook'].includes(a.screen)) {
+    const nav = a.bounds.find(b => b.key === 'Escape')
+    assert.ok(nav && nav.x < 20 && nav.y < 10, a.screen + ' missing top-left navigation')
+  }
   frames++
 }
 function pixels(x, y, w, h) {
@@ -30,13 +34,13 @@ function pixels(x, y, w, h) {
 }
 // Compare foreground and background. A stripe cutting through a letter's
 // counter can make it unreadable even when every stroke is still present.
-function intact(draw, word, x, y) {
+function intact(draw, word, x, y, bg = sun, fg = ink) {
   const w = draw === type ? measure(word) : 6 * word.length - 1
   const h = draw === type ? 11 : 7
   const ref = createCanvas(w, h).getContext('2d')
-  ref.fillStyle = sun
+  ref.fillStyle = bg
   ref.fillRect(0, 0, w, h)
-  draw(ref, word, 0, 0, ink)
+  draw(ref, word, 0, 0, fg)
   assert.deepEqual(
     c.getImageData(x, y, w, h).data,
     ref.getImageData(0, 0, w, h).data,
@@ -129,7 +133,7 @@ for (const [id, chest] of [
 a.screen = 'signal'
 g.signal = signal(g, 'duel')
 frame(0)
-assert.notEqual(pixels(20, 259, 1, 1)(0, 0), 0x121327, 'Landscape stopped above footer')
+assert.notEqual(pixels(20, 287, 1, 1)(0, 0), 0x121327, 'Landscape stopped above bottom edge')
 // P2's longest mutation name sits just inside the sloping selection
 // stripe. Check all three positions as the icon and the details change.
 a.screen = 'splice'
@@ -142,7 +146,7 @@ for (let slot = 0; slot < 3; slot++) {
   for (let n = 0; n < 12; n++) {
     a.mixPage = n >= 6
     frame(n / 6)
-    intact(text, 'P2', 23, 16)
+    intact(text, 'P2', 51, 16)
     intact(type, mutations.heart[0], 51, 62 + 71 * slot)
     intact(text, 'Rank 1 > 2', 93, 83 + 71 * slot)
   }
@@ -169,6 +173,27 @@ Object.assign(a, { cursor: 0, screen: 'draft' })
 frame(0)
 headerWord('Loop 12', 397, 8, sun)
 headerWord('Leg 2/24', 397, 22, cream)
+// A full-width secret route name and an affordable redraw share this
+// header with five-digit scrap and a two-digit loop and leg counter.
+g.level = 20
+for (const route of ['loom', 'bells', 'mint']) {
+  g.sidingPass = route
+  for (const chosen of [false, true]) for (const key of [null, 'ArrowUp', 'KeyQ']) {
+    g.boardSiding = chosen
+    g.freeRoll = chosen ? 0 : 1
+    a.hoverKey = key
+    frame(0)
+    const label = chosen ? 'Main route' : 'Secret / ' + sidingOffer(g).name
+    const cost = chosen ? 'Redraw  7' : 'Redraw free'
+    intact(text, label, 190 - 3 * label.length, 14, key === 'ArrowUp' ? sun : mint)
+    intact(text, cost, 301 - 3 * cost.length, 14, key === 'KeyQ' ? sun : '#222540', key === 'KeyQ' ? ink : cream)
+    headerWord('Loop 12', 397, 8, sun)
+    headerWord('Leg 21/24', 397, 22, cream)
+    headerWord('99999 scrap', 494, 15, sun)
+  }
+}
+a.hoverKey = null
+Object.assign(g, { level: 1, sidingPass: null, boardSiding: false })
 a.screen = 'signal'
 g.signal = signal(g)
 assert.equal(g.signal.id, 'outlaw')

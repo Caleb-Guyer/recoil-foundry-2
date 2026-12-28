@@ -1,5 +1,5 @@
 import { at, cream, mint, rect, text } from './ink.js'
-import { bound, footer, fog, ink, panel, rule, sun, type } from './panels.js'
+import { bound, action, pauseButton, fog, ink, panel, rule, sun, type } from './panels.js'
 import { fresh, guns } from './catalog.js'
 import { finishId } from './looks.js'
 import { drawHero, drawWeapon, drawFoe } from './actors.js'
@@ -116,31 +116,32 @@ function actions(description) {
   return out
 }
 function option(c, a, pilot, path, t) {
-  const y = 47 + path.slot * 70, lit = a.cursor === path.slot
+  const y = 47 + path.slot * 79, lit = a.cursor === path.slot
   const color = lit ? path.color : fog
   const twin = path.gun === 'twin', label = twin ? 96 : 87
-  rect(c, 18, y, 215, 64, lit ? '#30314e' : panel)
-  rect(c, 18, y, 3, 64, lit ? path.color : rule)
-  rect(c, 21, y, twin ? 70 : 58, 64, lit ? '#232540' : '#191b32')
-  at(c, twin ? 56 : 50, y + 31 + Math.sin(t * 4 + path.slot) * (lit ? 2 : 0), 2, () => {
+  rect(c, 18, y, 215, 72, lit ? '#30314e' : panel)
+  rect(c, 18, y, 3, 72, lit ? path.color : rule)
+  rect(c, 21, y, twin ? 70 : 58, 72, lit ? '#232540' : '#191b32')
+  at(c, twin ? 56 : 50, y + 35 + Math.sin(t * 4 + path.slot) * (lit ? 2 : 0), 2, () => {
     const offset = { twin: 0, maul: -11, saw: -11, rail: -10 }
     c.translate(offset[path.gun] ?? -9, 0)
     drawWeapon(c, path.gun, t, 0, false, finishId(pilot.look, 'weapon'), path)
   })
-  type(c, path.name, label, y + 10, color)
+  type(c, path.name, label, y + 14, color)
   const [first, second] = actions(path.desc)
-  text(c, first, label, y + 31, lit ? cream : fog)
-  text(c, second, label, y + 44, lit ? cream : fog)
-  bound(a, path.slot, 18, y, 215, 64)
+  text(c, first, label, y + 35, lit ? cream : fog)
+  text(c, second, label, y + 48, lit ? cream : fog)
+  bound(a, path.slot, 18, y, 215, 72)
 }
 
 export function evolutionScreen(c, a) {
   const g = a.g, p = nextSmith(g), paths = gunPaths[p.gun], path = paths[a.cursor]
   const color = p.id ? sun : mint
   rect(c, 0, 0, 512, 288, ink)
-  rect(c, 18, 10, 24, 17, color)
-  text(c, 'P' + (p.id + 1), 24, 15, ink)
-  type(c, 'Evolve ' + guns[p.gun][0], 50, 13)
+  pauseButton(c, a)
+  rect(c, 46, 10, 24, 17, color)
+  text(c, 'P' + (p.id + 1), 52, 15, ink)
+  type(c, 'Evolve ' + guns[p.gun][0], 78, 13)
   text(c, 'Choose one for this ride', 494, 15, fog, 1, 'right')
   rect(c, 0, 37, 512, 1, rule)
   const t = a.opts.calm || a.reduceMotion ? 0 : a.t
@@ -148,5 +149,5 @@ export function evolutionScreen(c, a) {
   preview(c, p, path, t, g.scene)
   rect(c, 244, 154, 250, 2, path.color)
   comboNotes(c, g, p, path, t)
-  footer(c, a, [['vertical', 'Choose'], ['Enter', 'Evolve', sun]])
+  action(c, a, 'Enter', 'Evolve  /  ' + path.name, 244, 252, 250, 25, 'primary')
 }

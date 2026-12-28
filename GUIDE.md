@@ -2,6 +2,10 @@
 
 Open **Recoil Foundry 2.html** in a desktop browser. Press any key, click the game or press a controller button to reveal the menu. Calm mode or your system's reduced motion setting replaces the camera move with a short fade. Choose **Ride solo** or **Local co-op**. On a new career, press Enter on **Easy** to ride with a ready-made kit. P1 has Service and bombs. P2 has Buckshot and a blade.
 
+Click a control to use it, or move with the arrows or D-pad and confirm with Enter or A. Use the top-left arrow, Esc or the controller's B button to go back. **Boss practice** is on the main menu. In **Career**, select a tab to jump straight to it.
+
+At a reward stop, the top-left pause icon opens the pause menu. Select either pilot to inspect their build, or open **Parts book**, **Freight** or **Journal**. **Resume** returns to the same choice. On tickets, **Extra** buys the part on that card and leaves your free pick available. **Take free** boards the train.
+
 You can navigate while the menus slide into place. Move, jump or fire to finish the launch animation immediately. Calm mode and reduced motion skip the slides.
 
 When a leg ends, the signal slides past as you leave for the next leg or pull in for a choice. Each boss gets one bar of music to make an entrance. The fight and danger clock wait until the reveal ends. Either pilot can move, jump or fire to skip it and act immediately. Press **Enter** to skip without taking an action. Calm mode and reduced motion go straight to the fight with the same music.
@@ -12,7 +16,7 @@ Watch the boss when its tactics change. The Baron fires up his propellers, the B
 
 ## Your first ride
 
-Take your time on the first platform. The fight and the danger clock start with the first action from either pilot. Move with A/D, jump with W and hold F to fire. P2 uses the arrows and K. Shoot the red locks and head right. Each pilot gets their own prompts. Press Esc for controls, gear, score and the optional job.
+Take your time on the first platform. The fight and the danger clock start with the first action from either pilot. Move with A/D, jump with W and hold F to fire. P2 uses the arrows and K. Shoot the red locks and head right. Each pilot gets their own prompts. Press Esc to see your gear, score and optional job. Open **Controls** there to check both pilots’ bindings.
 
 Shoot the first hound. When the brackets light up, tap E (P2 uses L) to send the wreck flying. Follow the coins up to the bag by jumping and firing down with S + F (P2 uses Down + K). You can also fire down while a kick carries you upward. The two moves are optional. During the first three legs of **Ride now**, each pilot earns three scrap per move the first time they pull it off. Double pay applies.
 

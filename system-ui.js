@@ -18,9 +18,9 @@ import {
   type,
   blade,
   heading,
-  footer,
-  cap,
-  keycap,
+  action,
+  turnButton,
+  backButton,
   badge,
   partText,
 } from './panels.js'
@@ -145,33 +145,23 @@ export function finals(c, a) {
     c.restore()
   }
   rival(c, id, level, t)
-  rail(c, 192, 260)
-  heading(c, 'Boss practice', difficulties[highestUnlocked(a.prof)].name + '   /   No XP')
+  rail(c, 192, 288)
+  heading(c, 'Boss practice', difficulties[highestUnlocked(a.prof)].name + '  /  No XP', '', a)
   if (level < 24) {
     const route = level === 4 || level === 7 ? 'Express' : 'Main Line'
-    const w = cap(c, a, 'KeyR', 192, 12, sun)
-    text(c, 'Leg ' + level + '  ' + route, 198 + w, 15, cream)
-    bound(a, null, 184, 0, 146, 38, 'KeyR')
-  } else text(c, 'Leg 24', 208, 15, fog)
-  menu(c, a, 10, 46, 178, 23)
-  r(c, 192, 171, 320, 89, panel)
+    action(c, a, 'KeyR', 'Leg ' + level + ' / ' + route + '  >', 199, 7, 144, 24)
+  } else text(c, 'Leg 24', 209, 15, fog)
+  menu(c, a, 10, 51, 174, 25)
+  r(c, 192, 171, 320, 117, panel)
   const tip = a.practiceDuo && level < 24 ? rallyNotes[level] : jobs[id][1]
-  text(c, tip, 352, 177, cream, 1, 'center')
-  r(c, 207, 189, 289, 1, rule)
-  cap(c, a, 'KeyX', 208, 198)
-  text(c, a.practiceDuo ? 'Local co-op' : 'Solo', 229, 201, mint)
-  bound(a, null, 192, 190, 112, 27, 'KeyX')
-  cap(c, a, 'KeyQ', 311, 198)
+  text(c, tip, 352, 178, cream, 1, 'center')
+
   const tag = a.drill === 3 ? (level >= 18 ? 'Max Rail' : 'Hot Rail') : ''
-  text(
-    c,
-    'Kit ' + (a.drill + 1) + '/' + drills.length + '  ' + kitSize(kit, level) + ' parts',
-    332,
-    201,
-    sun,
-  )
-  text(c, tag, 496, 201, sun, 1, 'right')
-  bound(a, null, 304, 190, 208, 27, 'KeyQ')
+  const name = 'Kit ' + (a.drill + 1) + '/' + drills.length + (tag ? '   ' + tag : '')
+  const details = name + '   /   ' + kitSize(kit, level) + ' parts'
+  turnButton(c, a, 'ArrowLeft', -1, 203, 192)
+  action(c, a, 'KeyQ', details, 229, 192, 246, 22, 'quiet')
+  turnButton(c, a, 'ArrowRight', 1, 478, 192)
   for (let i = 0; i < 2; i++) {
     const x = 226 + i * 145,
       active = i === 0 || a.practiceDuo,
@@ -185,14 +175,10 @@ export function finals(c, a) {
     text(c, cores[kit.cores[i]][0], x + 27, 238, i ? sun : mint)
     c.restore()
   }
-  bound(a, null, 192, 217, 320, 43, 'KeyQ')
-  footer(c, a, [
-    ['vertical', 'Boss'],
-    ['arrows', 'Kit'],
-    ['KeyB', a.practiceSlow ? 'Half speed' : 'Full speed'],
-    ['Enter', 'Fight'],
-    ['Escape', 'Back'],
-  ])
+  bound(a, null, 203, 214, 298, 39, 'KeyQ')
+  action(c, a, 'KeyX', a.practiceDuo ? 'Co-op' : 'Solo', 203, 253, 76, 26, a.practiceDuo ? 'active' : 'quiet')
+  action(c, a, 'KeyB', a.practiceSlow ? 'Half speed' : 'Full speed', 283, 253, 96, 26, a.practiceSlow ? 'active' : 'quiet')
+  action(c, a, 'Enter', 'Fight', 387, 253, 114, 26, 'primary')
 }
 
 // A little trackside radio on the options screen. Its meter follows the
@@ -261,55 +247,65 @@ export function options(c, a) {
   const t = titleTime(a),
     o = a.opts
   const level = a.cursor === 1 ? o.fx : o.music
-  const v = [
-    o.music * 10 + '%',
-    o.fx * 10 + '%',
-    o.calm ? 'Calm' : 'Full',
-    o.assist ? 'On' : 'Off',
-    o.contrast ? 'High' : 'Normal',
-    o.fullStops ? 'Full' : 'Quick',
+  const switches = [
+    ['Full', 'Calm', o.calm],
+    ['Off', 'On', o.assist],
+    ['Normal', 'High', o.contrast],
+    ['Quick', 'Full', o.fullStops],
   ]
   world(c, 0, 0, t * 0.24, o.calm)
-  if (o.contrast) r(c, 0, 0, 512, 260, '#0c0c28a1')
+  if (o.contrast) r(c, 0, 0, 512, 288, '#0c0c28a1')
   c.save()
   c.translate(0, -87)
   drawDeck(c, 0, t, 0)
   c.restore()
   at(c, 344, 88, 3, () => radio(c, t, level))
-  rail(c, 276, 260)
-  heading(c, 'Options', a.offline ? 'Saves unavailable' : 'Local settings')
+  rail(c, 276, 288)
+  heading(c, 'Options', a.offline ? 'Saves unavailable' : 'Local settings', '', a,
+    (c, a) => backButton(c, a, 'Escape', 6))
   const [title, one, two] = help[a.cursor]
-  r(c, 276, 169, 236, 91, panel)
-  type(c, title, 294, 185, sun)
-  text(c, one, 294, 209, cream)
-  text(c, two, 294, 224, cream)
-  for (const [i, item] of choices(a).entries()) {
-    const y = 47 + i * 27 + (i === 6 ? 12 : 0),
-      active = a.cursor === i
-    const col = active ? ink : cream
-    if (active) blade(c, 11, y, 255, 24)
-    type(c, item, 24, y + 6, col)
+  r(c, 276, 169, 236, 119, panel)
+  type(c, title, 294, 195, sun)
+  text(c, one, 294, 222, cream)
+  text(c, two, 294, 237, cream)
+  for (const [i, item] of choices(a).slice(0, 6).entries()) {
+    const y = 52 + i * 37 + (i >= 2 ? 6 : 0)
+    const active = a.cursor === i
+    if (active) {
+      r(c, 12, y, 254, 31, panel)
+      r(c, 12, y, 3, 31, sun)
+    }
+    type(c, item, 22, y + 10, active ? sun : cream)
+    bound(a, i, 12, y, 95, 31)
     if (i < 2) {
       const n = i ? o.fx : o.music
-      for (let j = 0; j < 10; j++)
-        r(c, 116 + 7 * j, y + 8, 5, 8, j < n ? (active ? ink : sun) : active ? '#d38d3b' : rule)
+      for (const [x, key, label] of [[107, 'quieter', '-'], [241, 'louder', '+']]) {
+        const lit = a.hoverKey === key && active
+        const edge = key === 'quieter' ? n === 0 : n === 10
+        r(c, x, y + 3, 24, 25, lit && !edge ? sun : rule)
+        text(c, label, x + 12, y + 12, edge ? fog : lit ? ink : cream, 1, 'center')
+        bound(a, i, x, y, 24, 31, key)
+      }
+      for (let j = 0; j < 10; j++) {
+        const x = 136 + 7 * j
+        const hot = active && a.hoverKey === 'set:' + (j + 1)
+        r(c, x, y + 9, 5, 13, hot ? cream : j < n ? mint : rule)
+        bound(a, i, x, y, 7, 31, 'set:' + (j + 1))
+      }
+      text(c, n * 10 + '%', 223, y + 12, cream, 1, 'center')
+      bound(a, i, 206, y, 35, 31)
+    } else {
+      const values = switches[i - 2]
+      for (let j = 0; j <= 1; j++) {
+        const x = 107 + 81 * j, selected = j === Number(values[2])
+        const key = 'set:' + j, hot = active && a.hoverKey === key
+        r(c, x, y + 3, 77, 25, hot ? sun : selected ? mint : '#282b46')
+        r(c, x, y + 26, 77, 2, '#0b102750')
+        text(c, values[j], x + 38, y + 11, hot || selected ? ink : fog, 1, 'center')
+        bound(a, i, x, y, 77, 31, key)
+      }
     }
-    if (i < 6) {
-      text(c, '<', 192, y + 8, active ? ink : fog)
-      text(c, v[i], 219, y + 8, active ? ink : sun, 1, 'center')
-      text(c, '>', 241, y + 8, active ? ink : fog)
-      bound(a, i, 11, y, 175, 25)
-      bound(a, i, 186, y, 22, 25, 'ArrowLeft')
-      bound(a, i, 208, y, 23, 25)
-      bound(a, i, 231, y, 35, 25, 'ArrowRight')
-    } else bound(a, i, 11, y, 255, 25)
   }
-  footer(c, a, [
-    ['vertical', 'Option'],
-    ['arrows', 'Change'],
-    ['Enter', a.cursor === 6 ? 'Return' : 'Cycle'],
-    ['Escape', 'Back'],
-  ])
 }
 
 function note(c, msg, x, y, maxChars, color) {
@@ -339,24 +335,7 @@ function trip(c, g, x, y, width = 120) {
   }
 }
 
-function pilotControls(c, a, p, y, solo) {
-  // Combat bindings belong to each pilot. The last menu input can be from either seat.
-  const pad = a.pilotPads?.[p.id] ?? (a.padHints && (solo || p.id === 1))
-  const keys = pad
-    ? ['Stick', 'A', 'RT', 'B', 'Y']
-    : p.id
-      ? ['< >', 'Up', 'K', 'L', 'J']
-      : ['A/D', 'W', 'F', 'E', 'Q']
-  if (solo) text(c, cores[p.core][1], 279, y + 30, cream)
-  const top = y + (solo ? 47 : p.second ? 28 : 25)
-  for (const [i, action] of ['Move', 'Jump', 'Fire', 'Kick', 'Core'].entries()) {
-    const x = 294 + i * 47
-    keycap(c, keys[i], x - 4 - keys[i].length * 3, top, fog)
-    text(c, action, x, top + 17, cream, 1, 'center')
-  }
-}
-
-function pilot(c, a, p, y, height, t, intro) {
+function pilot(c, a, p, y, height, t) {
   const set = carried(p),
     tint = p.id ? sun : mint,
     solo = a.g.players.length === 1
@@ -391,12 +370,8 @@ function pilot(c, a, p, y, height, t, intro) {
   else type(c, guns[p.gun][0], 306, y + 9)
   text(c, cores[p.core][0], 494, y + (p.second ? 6 : 11), tint, 1, 'right')
   if (p.second) text(c, '+ ' + cores[p.second][0], 494, y + 18, tint, 1, 'right')
+  text(c, '>', 502, y + 11, lit ? cream : tint)
   bound(a, null, 166, y, 346, height, key)
-  if (intro) {
-    // Keep the starting mutation visible while the controls occupy the loadout row.
-    if (set.includes(p.mutation)) at(c, 180, y + 13, 0.75, () => mutantArt(c, p.mutation, 0, 0))
-    return pilotControls(c, a, p, y, solo)
-  }
   if (solo || !set.length) text(c, cores[p.core][1], 273, y + 33, cream)
   const line = y + height - 17
   if (!set.length && solo) text(c, 'No mutations', 273, line - 3, fog)
@@ -424,7 +399,7 @@ function loadout(c, a, t, intro) {
   const g = a.g,
     duo = g.players.length > 1,
     height = duo ? 55 : 86
-  for (const p of g.players) pilot(c, a, p, 38 + (height + 3) * p.id, height, t, intro)
+  for (const p of g.players) pilot(c, a, p, 38 + (height + 3) * p.id, height, t)
   const parts = Object.keys(g.m)
   const pairs = fusionList(g)
   let top = duo ? 154 : 127
@@ -440,22 +415,25 @@ function loadout(c, a, t, intro) {
     if (g.total && !exit && !g.guardian)
       text(c, g.done + '/' + g.total, 494, top + 8, mint, 1, 'right')
     top += 22
+    text(c, 'Parts book >', 178, top + 5, sun)
+    top += 14
   }
-  const bottom = g.practice ? 228 : 201
+  const bottom = g.practice ? 248 : 217
   const inset = intro ? 4 : 15
   const limit = 3 * Math.floor((bottom - top - inset) / 14)
   const lit = a.hoverKey === 'KeyB'
   if (lit) r(c, 166, top, 346, bottom - top, panel)
   if (!intro) {
-    text(c, count(parts.length, 'part'), 178, top + 4, lit ? cream : sun)
-    text(c, count(pairs.length, 'fusion'), 260, top + 4, pairs.length ? mint : fog)
+    text(c, 'Parts book >', 178, top + 4, lit ? cream : sun)
+    text(c, count(parts.length, 'part'), 273, top + 4, cream)
+    text(c, count(pairs.length, 'fusion'), 355, top + 4, pairs.length ? mint : fog)
     if (parts.length > limit) text(c, 'Last ' + limit, 494, top + 4, fog, 1, 'right')
   }
   if (!parts.length) {
     const next = intro ? 'Finish this job to pick an upgrade.' : 'Fit your first part after this job.'
     text(c, next, 178, top + (intro && duo ? 8 : 24), fog)
   } else if (parts.length === 1 && !(intro && duo)) {
-    const y = top + (intro ? 25 : duo ? 30 : 43)
+    const y = top + (intro ? 25 : duo ? 38 : 50)
     at(c, 195, y, 1, () => badge(c, parts[0], 0, 0, t))
     text(c, mods[parts[0]][0], 217, y - 10, cream)
     text(c, partText(g, parts[0]), 217, y + 3, fog)
@@ -469,37 +447,37 @@ function loadout(c, a, t, intro) {
         pairs.some(([l, h]) => l === v || h === v)
       text(c, mods[v][0], x + 12, y - 3, linked ? mint : cream)
     })
-  bound(a, null, 166, top, 346, bottom - top, 'KeyB')
+  const bookTop = top - (intro ? 14 : 0)
+  bound(a, null, 166, bookTop, 346, bottom - bookTop, 'KeyB')
   if (g.practice) return
   const stacks = stackCount(g)
   const hot = a.hoverKey === 'freight'
-  r(c, 166, 201, 346, 27, hot ? '#272c49' : panel)
-  cap(c, a, 'KeyX', 178, 208, hot ? cream : sun)
-  text(c, 'Freight', 199, 211, cream)
+  r(c, 166, 220, 346, 28, hot ? rule : panel)
+  text(c, 'Freight >', 178, 230, hot ? cream : sun)
   if (intro) {
-    if (stacks) text(c, count(stacks, 'stack'), 254, 211, mint)
-    text(c, 'Score ' + g.score, 494, 211, cream, 1, 'right')
+    if (stacks) text(c, count(stacks, 'stack'), 254, 230, mint)
+    text(c, 'Score ' + g.score, 494, 230, cream, 1, 'right')
   } else {
     const linked = links(g)
     const upgrades = upgradeCount(g)
-    text(c, count(stacks, 'stack'), 264, 211, stacks ? cream : fog)
-    text(c, count(linked, 'link'), 352, 211, linked ? mint : fog)
-    text(c, upgrades + ' evolved', 494, 211, upgrades ? sun : fog, 1, 'right')
+    text(c, count(stacks, 'stack'), 264, 230, stacks ? cream : fog)
+    text(c, count(linked, 'link'), 352, 230, linked ? mint : fog)
+    text(c, upgrades + ' evolved', 494, 230, upgrades ? sun : fog, 1, 'right')
   }
-  bound(a, null, 166, 201, 346, 27, 'freight')
+  bound(a, null, 166, 220, 346, 28, 'freight')
 }
 
 export function pauseMenu(c, a) {
   const g = a.g,
-    intro = simpleRide(g),
+    intro = simpleRide(g) && !a.pausedStop,
     t = titleTime(a)
   r(c, 0, 0, 512, 288, ink)
   const title = g.practice ? (a.practiceSlow ? 'Practice / Half speed' : 'Practice') : 'Paused'
   const stop = g.guardian?.name || g.siding?.name || jobs[g.job][0]
   const difficulty = rulesFor(g).name
-  if (g.loop && !g.practice) heading(c, title, difficulty + '  /  Loop ' + g.loop, stop)
-  else heading(c, title, difficulty + '  /  ' + stop)
-  if (!g.practice) trip(c, g, 101, 15)
+  if (g.loop && !g.practice) heading(c, title, difficulty + '  /  Loop ' + g.loop, stop, a)
+  else heading(c, title, difficulty + '  /  ' + stop, '', a)
+  if (!g.practice) trip(c, g, 123, 15, 108)
   menu(c, a, 9, 43, 151, 25)
   r(c, 19, 174, 130, 1, rule)
   cog(c, 24, 191)
@@ -509,51 +487,38 @@ export function pauseMenu(c, a) {
   text(c, (seed.length > 7 ? '#' : 'Seed ') + seed, 19, 207, fog)
   if (!g.practice) text(c, 'Danger ' + pace(g), 148, 207, pace(g) >= 6 ? coral : mint, 1, 'right')
   else text(c, 'Leg ' + g.level, 148, 207, sun, 1, 'right')
-  bound(a, null, 9, 174, 151, 54, 'KeyR')
+  action(c, a, 'KeyR', 'Journal  >', 16, 224, 135, 23)
   loadout(c, a, t, intro)
-  r(c, 0, 228, 512, 32, panel)
-  r(c, 18, 228, 476, 1, rule)
+  r(c, 0, 252, 512, 36, panel)
+  r(c, 18, 252, 476, 1, rule)
   const cue = g.practice
     ? 'Practice does not affect XP or career progress.'
     : a.offline
       ? 'Saves unavailable'
-      : a.cursor === 3
-        ? 'Continue restarts this leg from the checkpoint.'
-        : g.guardian
-          ? g.guardian.name + ' / ' + g.guardian.hint
-          : sidingHint(g)
-            ? sidingHint(g)
-            : g.contract
-              ? (intro ? 'Optional / ' : 'Side job / ') + contracts[g.contract][0] + '  +9 scrap +10 XP'
-              : jobs[g.job][1]
+      : a.pausedStop
+        ? 'Continue returns to this choice.'
+        : a.cursor === 3
+          ? 'Continue restarts this leg from the checkpoint.'
+          : g.guardian
+            ? [g.guardian.name, g.guardian.hint].filter(Boolean).join(' / ')
+            : sidingHint(g)
+              ? sidingHint(g)
+              : g.contract
+                ? (intro ? 'Optional / ' : 'Side job / ') + contracts[g.contract][0] + '  +9 scrap +10 XP'
+                : jobs[g.job][1]
   const loot = g.heirlooms || []
-  const start = 500 - 28 * loot.length
-  const cueWidth = loot.length ? start - 94 - 18 - 6 : 476
+  const start = 500 - 28 * Math.min(3, loot.length)
+  const cueWidth = loot.length ? start - 86 - 18 - 6 : 476
   const color = a.offline && !g.practice ? coral : cream
-  if (cue.length * 6 > cueWidth) note(c, cue, 18, 234, Math.floor(cueWidth / 6), color)
-  else text(c, cue, 18, 240, color)
+  if (cue.length * 6 > cueWidth) note(c, cue, 18, 261, Math.floor(cueWidth / 6), color)
+  else text(c, cue, 18, 267, color)
   if (loot.length) {
-    text(
-      c,
-      (a.padHints ? 'Y' : 'Q') + '>X  Heirlooms',
-      start - 9,
-      240,
-      a.hoverKey === 'heirlooms' ? cream : sun,
-      1,
-      'right',
-    )
-    for (const [i, id] of loot.entries()) heirloomIcon(c, id, start + 14 + i * 28, 244, t)
-    bound(a, null, start - 94, 229, 594 - start, 31, 'heirlooms')
+    const title = 'Heirlooms' + (loot.length > 3 ? ' ' + loot.length : ' >')
+    r(c, start - 86, 256, 598 - start, 28, a.hoverKey === 'heirlooms' ? rule : ink)
+    text(c, title, start - 9, 267, sun, 1, 'right')
+    for (const [i, id] of loot.slice(-3).entries()) heirloomIcon(c, id, start + 14 + i * 28, 270, t)
+    bound(a, null, start - 86, 256, 598 - start, 28, 'heirlooms')
   }
-  footer(c, a, [
-    ['Enter', 'Select'],
-    ...(!intro || g.heirlooms?.length || g.players.some((p) => pathFor(p) || carried(p).length)
-      ? [['KeyQ', g.players.some(pathFor) ? 'Pilot build' : 'Mutations', mint]]
-      : []),
-    ['KeyB', 'Parts book'],
-    ['KeyR', 'Journal'],
-    ['Escape', 'Resume'],
-  ])
 }
 
 // Hold large barrels, the rear pistol and spinning blades clear of the track.
@@ -573,17 +538,12 @@ export function confirmQuit(c, a) {
   at(c, 396, 204, 4, () =>
     drawHero(c, { id, look, gun, evolution, vx: 0, ground: true, angle }, titleTime(a)),
   )
-  rail(c, 272, 260)
-  heading(c, 'Paused', scenes[g.scene] + '  /  ' + jobs[g.job][0])
+  rail(c, 272, 288)
+  heading(c, 'Paused', scenes[g.scene] + '  /  ' + jobs[g.job][0], '', a)
   text(c, 'End this ride?', 23, 69, sun, 2, 'left', 1)
   text(c, 'This deletes the checkpoint for', 23, 101, cream)
   text(c, 'leg ' + g.level + ' of ' + total(g) + '. Career progress stays.', 23, 115, cream)
   menu(c, a, 10, 149, 210, 31)
-  footer(c, a, [
-    ['vertical', 'Choose'],
-    ['Enter', 'Select'],
-    ['Escape', 'Keep riding'],
-  ])
 }
 
 function resultName(g, win) {
@@ -745,14 +705,14 @@ export function end(c, a) {
       ),
     )
   }
-  rail(c, 248, 260)
-  r(c, 248, 165, 264, 95, panel)
+  rail(c, 248, 288)
+  r(c, 248, 165, 264, 123, panel)
   const where = g.practice ? 'Practice  /  ' + (g.guardian?.name || jobs[g.job][0]) : rulesFor(g).name
   const seed = 'Seed ' + (g.origin?.seed ?? g.seed)
-  if (g.loop && !g.practice) heading(c, resultName(g, win), where + ' / Loop ' + g.loop, seed)
-  else heading(c, resultName(g, win), where + ' / ' + seed)
-  if (!g.practice) trip(c, g, 148, 15, 96)
-  bound(a, null, 280, 0, 232, 38, 'KeyR')
+  if (g.loop && !g.practice) heading(c, resultName(g, win), where + ' / Loop ' + g.loop, seed, a)
+  else heading(c, resultName(g, win), where + ' / ' + seed, '', a)
+  if (!g.practice) trip(c, g, 178, 15, 88)
+  action(c, a, 'KeyR', 'Journal >', 85, 46, 72, 22)
   score(c, g)
   progress(c, a, win)
   const retry = canRetryBoss(a)
@@ -775,30 +735,14 @@ export function end(c, a) {
     text(c, rulesFor(g).name + ' cleared', 397, 47, mint, 1, 'center')
     type(c, next ? next.name + ' unlocked' : 'All four cleared', 397, 61, sun, 'center')
   }
-  if (!g.practice && a.lastFinal)
-    footer(c, a, [
-      ['Enter', 'Select'],
-      ['KeyR', 'Journal'],
-      ['KeyX', 'Practice this build / No XP'],
-    ])
-  else {
-    r(c, 0, 260, 512, 28, ink)
-    const width = cap(c, a, 'Enter', 18, 267, sun)
-    text(c, 'Select', 24 + width, 270, cream)
-    bound(a, null, 9, 260, 94, 28, 'Enter')
-    const w = cap(c, a, 'KeyR', 124, 267)
-    text(c, 'Journal', 130 + w, 270, cream)
-    bound(a, null, 114, 260, 90, 28, 'KeyR')
+  if (!g.practice && a.lastFinal) {
+    action(c, a, 'KeyX', 'Practice this build / No XP', 276, 260, 197, 22)
+  } else {
     const note = g.practice
       ? 'Practice   /   No XP'
-      : ranks[rank(a.prof)][1] +
-        ' ' +
-        a.prof.xp +
-        ' XP  /  ' +
-        (win
-          ? rulesFor(g).name + ' cleared'
-          : 'Parts tried ' + a.prof.parts.length + '/' + Object.keys(mods).length)
+      : ranks[rank(a.prof)][1] + ' ' + a.prof.xp + ' XP  /  ' +
+        (win ? rulesFor(g).name + ' cleared' : 'Parts tried ' + a.prof.parts.length + '/' + Object.keys(mods).length)
     const cosmetic = receipt(a, true)
-    text(c, cosmetic ? 'Skins / ' + cosmetic : note, 495, 270, cosmetic ? mint : fog, 1, 'right')
+    text(c, cosmetic ? 'Skins / ' + cosmetic : note, 380, 268, cosmetic ? mint : fog, 1, 'center')
   }
 }

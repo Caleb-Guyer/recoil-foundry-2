@@ -2,7 +2,7 @@ import { at, rect as r, line, cream, mint, gold, dark, text, R } from './ink.js'
 import { pathFor } from './gun-paths.js'
 import { drawWeapon } from './actors.js'
 import { finishId } from './looks.js'
-import { blade, bound, footer, ink, panel, rule, sun, fog, type } from './panels.js'
+import { action, backButton, blade, bound, ink, panel, rule, sun, fog, type } from './panels.js'
 import {
   mutations,
   mutationKeys,
@@ -469,33 +469,31 @@ export function mutantMenu(c, a) {
   const p = inspect ? a.g.players[pilot] : null
   const path = pathFor(p)
   const hasSet = inspect && carried(p).length > 0
+  const relics = inspect && a.g.heirlooms?.length
   r(c, 0, 0, 512, 288, ink)
   r(c, 0, 37, 512, 1, rule)
-  r(c, 222, 38, 290, 222, panel)
+  r(c, 222, 38, 290, 250, panel)
+  backButton(c, a)
   if (a.two) {
-    r(c, 18, 12, 21, 14, pilot ? sun : mint)
-    text(c, 'P' + (pilot + 1), 23, 16, ink)
+    if (inspect) {
+      action(c, a, 'KeyQ', 'P' + (pilot + 1), 45, 7, 42, 23, pilot ? 'primary' : 'active')
+      // One tap flips the inspected seat without leaving the build.
+      for (let i = 0; i < 4; i++) r(c, 78 + i, 14 + i, 1, 7 - 2 * i, ink)
+    } else {
+      r(c, 46, 11, 21, 14, pilot ? sun : mint)
+      text(c, 'P' + (pilot + 1), 51, 15, ink)
+    }
   }
-  type(c, path ? 'Pilot build' : 'Mutations', a.two ? 48 : 18, 13)
-  if (inspect) {
-    text(c, 'Carried   ' + carried(p).length + ' / 6', 238, 15, cream)
-    text(
-      c,
-      a.mixPage && id !== 'plain' ? 'Ranks + mixes' : 'Field notes',
-      494,
-      15,
-      mint,
-      1,
-      'right',
-    )
-  } else {
-    text(c, 'Fitted', 242, 15, fog)
-    text(c, mutations[fitted][0], 494, 15, mint, 1, 'right')
-  }
+  type(c, path ? 'Pilot build' : 'Mutations', !a.two ? 46 : inspect ? 95 : 75, 13)
+  if (inspect) text(c, 'Carried   ' + carried(p).length + ' / 6', 238, 15, cream)
+  else text(c, 'Fitted  ' + mutations[fitted][0], 238, 15, mint)
+  if (id !== 'plain')
+    action(c, a, 'KeyB', a.mixPage ? 'Field notes' : 'Ranks + mixes', 390, 7, 110, 23)
+  const step = relics ? 30 : 34
   for (const [i, key] of ids.entries()) {
-    const y = 40 + i * 30,
+    const y = 42 + i * step,
       hot = i === a.cursor
-    if (hot) blade(c, 10, y, 216, 29)
+    if (hot) blade(c, 10, y, 216, step - 2)
     if (!i && path)
       at(c, p.gun === 'twin' ? 32 : 22, y + 14, 1, () =>
         drawWeapon(c, p.gun, t, 0, false, finishId(p.look, 'weapon'), path))
@@ -510,7 +508,7 @@ export function mutantMenu(c, a) {
         n || (!inspect && key === fitted) || (inspect && !i && !hasSet) ? mint : cream,
     )
     for (let j = 0; j < n; j++) r(c, 53 + 9 * j, y + 23, 7, 2, hot ? ink : mint)
-    bound(a, i, 10, y, 216, 30)
+    bound(a, i, 10, y, 216, step)
   }
   if (path && id === 'plain') weaponNotes(c, a.g, p, path, t)
   else if (a.mixPage && id !== 'plain') notebook(c, p, id)
@@ -533,18 +531,9 @@ export function mutantMenu(c, a) {
     text(c, follow, 238, 235)
     if (mastery[id]) text(c, mastery[id], 238, 248, sun)
   }
-  footer(c, a, [
-    ['vertical', path ? 'Browse' : 'Mutation'],
-    ...(inspect
-      ? [
-          ...(id === 'plain' ? [] : [['KeyB', a.mixPage ? 'Info' : 'Ranks + mixes']]),
-          ...(a.two ? [['KeyQ', 'Pilot', mint]] : []),
-          ...(a.g.heirlooms?.length ? [['KeyX', 'Heirlooms', sun]] : []),
-        ]
-      : [
-          ['Enter', id === fitted ? 'Keep' : id === 'plain' ? 'Remove' : 'Equip', sun],
-          ...(id === 'plain' ? [] : [['KeyB', a.mixPage ? 'Info' : 'Ranks + mixes']]),
-        ]),
-    ['Escape', 'Back'],
-  ])
+  if (relics) action(c, a, 'KeyX', 'Heirlooms', 12, 257, 198, 23)
+  if (!inspect) {
+    const label = id === fitted ? 'Keep' : id === 'plain' ? 'Remove mutation' : 'Equip ' + title
+    action(c, a, 'Enter', label, 238, 260, 256, 22, 'primary')
+  }
 }

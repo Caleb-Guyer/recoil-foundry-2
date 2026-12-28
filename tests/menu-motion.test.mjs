@@ -66,7 +66,7 @@ test('A moving page accepts clicks only where incoming controls have actually re
   assert.equal(draw(7), buffer)
   assert.ok(m.pointerX(30, 70) > 30)
   assert.ok(Number.isNaN(m.pointerX(194, 70)))
-  assert.equal(m.pointerX(150, 272), 150)
+  assert.equal(m.pointerX(150, 272), m.pointerX(150, 70))
   assert.ok(m.pointerX(460, 70) < 460)
   send('Escape')
   assert.equal(a.screen, 'difficulty')
@@ -107,7 +107,7 @@ test('Back-to-back co-op gear picks animate each seat without eating the first c
   assert.ok(a.g.players[1].y < y)
 })
 
-test('Rapid selection starts the next change from the visible composite, with one uncut footer', () => {
+test('Rapid selection starts the next change from the visible composite, with intact controls on both halves', () => {
   const { c, send, draw } = setup()
   send('Enter')
   const pending = draw(4)
@@ -116,8 +116,9 @@ test('Rapid selection starts the next change from the visible composite, with on
   assert.equal(outgoing.calls.at(-1)[0], c.canvas)
   c.calls.length = 0
   draw(7)
-  const footer = c.calls.filter(([src, , y, , h]) => src === pending.canvas && y + h > 260)
-  assert.deepEqual(footer, [[pending.canvas, 0, 260, 512, 28, 0, 260, 512, 28]])
+  const bottom = c.calls.filter(([src, , y, , h]) => src === pending.canvas && y + h > 260)
+  assert.equal(bottom.length, 2)
+  assert.deepEqual(bottom.map(([, x, y, w, h]) => [x, y, w, h]), [[0, 0, 194, 288], [194, 141, 318, 147]])
 })
 
 test('Pause and resume keep the streaks outside the HUD lettering', () => {

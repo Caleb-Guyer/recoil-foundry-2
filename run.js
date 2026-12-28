@@ -1073,8 +1073,7 @@ export function complete(g) {
   if (g.freeSale) {
     g.freeSale = false
     g.line.free = true
-    // The footer shows the current binding and whether the extra is
-    // still available. Awards can rotate back in after it has been used.
+    // The ticket shows when the free extra is still available.
     g.awards.push('Skyhook   /   Free extra earned')
   }
   if (g.rally && !g.practice) {

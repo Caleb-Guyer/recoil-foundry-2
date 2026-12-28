@@ -4,7 +4,6 @@ import { createRequire } from 'node:module'
 import { drawHero } from '../actors.js'
 import { guns } from '../catalog.js'
 import { act, cargoPages, model } from '../session.js'
-import { text, cream } from '../ink.js'
 import { render } from '../ui.js'
 import { start, addFoe } from '../run.js'
 import { practiceBosses } from '../practice.js'
@@ -84,7 +83,7 @@ assert.deepEqual(
   a.bounds.find((b) => b.key === 'heirlooms'),
   button,
 )
-assert.ok(a.bounds.some((b) => b.key === 'KeyR' && b.y === 174))
+assert.ok(a.bounds.some((b) => b.key === 'KeyR' && b.y > 174 && b.x < 166))
 a.g.guardian = null
 a.screen = 'finals'
 a.cursor = practiceBosses.indexOf('kraken')
@@ -242,22 +241,17 @@ assert.ok(!loopLabel.equals(region(340, 0, 154, 38)), 'Pause hides the loop numb
 
 // The journal returns to its source screen, even after the train stops.
 Object.assign(a.g, { cargo: {}, choices: [{ id: 'bounce' }] })
-for (const [source, label] of [['pause', 'To pause menu'], ['draft', 'To tickets'], ['over', 'To results']]) {
-  const width = label.length * 6 - 1
-  sprite.fillStyle = '#0c0e20'
-  sprite.fillRect(0, 0, width, 7)
-  text(sprite, label, 0, 0, cream)
-  const match = Buffer.from(sprite.getImageData(0, 0, width, 7).data)
+for (const source of ['pause', 'draft', 'over']) {
   for (const padHints of [false, true]) {
     for (const freightPreview of [false, true]) {
-      Object.assign(a, { screen: 'journal', cursor: 0, padHints, fromJournal: [source, 0], freightPreview })
-      render(c, a)
-      const b = a.bounds.find((q) => q.key === 'KeyR')
-      assert.ok(b, 'No journal return target')
-      const x = b.x + b.w - 10 - width
-      assert.ok(match.equals(region(x, 270, width, 7)), 'Wrong journal destination for ' + source)
-      act(a, 'KeyR')
-      assert.equal(a.screen, source)
+      for (const shortcut of [false, true]) {
+        Object.assign(a, { screen: 'journal', cursor: 0, padHints, fromJournal: [source, 0], freightPreview })
+        render(c, a)
+        const b = a.bounds.find((q) => q.key === 'Escape' && q.x === 12 && q.y === 7)
+        assert.ok(b, 'No top-left journal return target')
+        act(a, shortcut ? 'KeyR' : b.key, b.i)
+        assert.equal(a.screen, source)
+      }
     }
   }
 }

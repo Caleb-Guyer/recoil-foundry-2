@@ -87,7 +87,7 @@ function cross(c, old, next, p, motion) {
 }
 
 // Only the illustration travels the full distance. Bring the lettering in
-// as complete groups, including the footer that spans the two halves.
+// as complete groups, including the controls on each side.
 function workshop(c, old, next, p, motion) {
   const { color } = motion
   const right = R((width - split) * ramp(p, 0, 0.78))
@@ -113,10 +113,9 @@ function workshop(c, old, next, p, motion) {
   if (!enter) return
   c.save()
   c.globalAlpha = enter
-  c.drawImage(next, 0, 0, split, 260, -offset, 0, split, 260)
-  for (const [y, h] of [[0, 36], [141, 119]])
+  c.drawImage(next, 0, 0, split, height, -offset, 0, split, height)
+  for (const [y, h] of [[0, 36], [141, height - 141]])
     c.drawImage(next, split, y, width - split, h, split + offset, y, width - split, h)
-  c.drawImage(next, 0, 260, width, 28, 0, 260, width, 28)
   c.restore()
 }
 
@@ -340,7 +339,6 @@ export function menuMotion(c, a) {
       if (y >= 36 && y < 141 && x >= split)
         return x >= active.right ? x + split - active.right : NaN
       if (!active.open) return NaN
-      if (y >= 260) return x
       if (x < split - active.offset) return x + active.offset
       if (x >= split + active.offset) return x - active.offset
       return NaN

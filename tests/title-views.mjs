@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { blank, coreKeys, guns } from '../catalog.js'
+import { highestUnlocked } from '../difficulty.js'
 import { newcomer } from '../onboarding.js'
 import { act, choices, model, tick, save } from '../session.js'
 import { render } from '../ui.js'
@@ -15,15 +16,15 @@ Object.defineProperty(globalThis, 'localStorage', {
   value: { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) },
 })
 
-const rows = ['Ride solo', 'Local co-op', 'Career', 'Skins', 'Controls', 'Options']
+const rows = ['Ride solo', 'Local co-op', 'Career', 'Skins', 'Controls', 'Options', 'Boss practice']
 const saved = ['Continue', ...rows]
 const tiers = ['Easy', 'Normal', 'Hard', 'Overtime']
 function check(a, labels, screen = 'title') {
   assert.equal(a.screen, screen)
   assert.deepEqual(choices(a), labels)
   render(c, a)
-  const shortcuts =
-    screen === 'title' ? ['KeyX'] : screen === 'difficulty' ? ['Enter', 'Escape'] : ['Escape']
+  const shortcuts = screen === 'title' ? [] : ['Escape']
+  if (screen === 'difficulty' && a.cursor <= highestUnlocked(a.prof)) shortcuts.push('Enter')
   if (screen === 'difficulty' && a.cursor === 0) shortcuts.push(newcomer(a.prof) ? 'KeyX' : 'KeyQ')
   assert.equal(a.bounds.length, labels.length + shortcuts.length)
   checkBounds(a)
@@ -109,7 +110,7 @@ check(a, saved)
 const b = model()
 check(b, saved)
 act(b, 'ArrowUp')
-assert.equal(saved[b.cursor], 'Options')
+assert.equal(saved[b.cursor], 'Boss practice')
 act(b, 'ArrowDown')
 assert.equal(saved[b.cursor], 'Continue')
 click(b, 'Ride solo')

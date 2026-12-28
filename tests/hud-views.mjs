@@ -8,6 +8,7 @@ import { api, damage, step } from '../sim.js'
 import { guardianNames, startGuardian } from '../guardians.js'
 import { rivalCue } from '../show-view.js'
 import { startReplay } from './tour-kit.js'
+import { extraCost } from '../signals.js'
 import { control } from './campaign.mjs'
 import { motion } from '../areas.js'
 import { fieldOffset, seat } from '../combat-ui.js'
@@ -357,6 +358,12 @@ async function ride({ pads = [], ...route }, samples, stops = []) {
       if (stop && stop[0] === leg && stop[1] === a.screen && stop[2] === !!g.bonus) {
         const [, , , word, ...bounds] = stop
         render(c, a)
+        // An affordable extra adds a purchase row beneath the tickets.
+        // Keep the same narrow caption check in both layouts.
+        if (a.screen === 'draft' && !g.bonus && g.scrap >= extraCost(g)) {
+          bounds[1] += 24
+          bounds[2] += 24
+        }
         caption(word)(...bounds)
         m++
       }

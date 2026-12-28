@@ -12,7 +12,8 @@ import {
   type,
   blade,
   heading,
-  footer,
+  action,
+  turnButton,
   badge,
   partText,
 } from './panels.js'
@@ -66,10 +67,6 @@ import { drawDeck } from './train.js'
 
 const clock = (a) => (a.opts.calm ? 0 : a.t)
 const sections = ['Ranks', 'Mastery', 'Stats', 'Machines', 'Bounties']
-const back = ['Escape', 'Back']
-const parts = ['KeyB', 'Parts book']
-const page = ['arrows', 'Page']
-const browse = ['vertical', 'Browse']
 function compact(n) {
   if (n < 1e8) return String(n)
   for (const [unit, mark] of [
@@ -81,19 +78,29 @@ function compact(n) {
     if (n >= unit) return Math.floor(n / unit) + mark
 }
 
-// The left and right halves of the header also work as previous / next.
-function index(c, a, label = 'Career', name = sections[a.tab], count = sections.length) {
-  heading(c, label, a.tab + 1 + ' / ' + count)
-  for (let d of [-1, 1]) {
-    for (let j = 0; j < 6; j++) r(c, 256 + d * (94 + j), 13 + j, 1, 11 - j * 2, sun)
-    bound(a, null, d < 0 ? 0 : 256, 0, 256, 38, d < 0 ? 'ArrowLeft' : 'ArrowRight')
+function careerTabs(c, a) {
+  heading(c, 'Career', '', '', a)
+  let x = 116
+  for (const [i, label] of sections.entries()) {
+    const width = label.length * 6 + 16
+    action(c, a, 'tab:' + i, label, x, 7, width, 23, i === a.tab ? 'active' : 'normal')
+    x += width + 3
   }
-  type(c, name, 256, 13, sun, 'center')
+  action(c, a, 'KeyB', 'Parts book', 418, 7, 82, 23, 'quiet')
 }
 
 function split(c, left, top = 38) {
-  r(c, 0, 38, left, 222, ink)
-  r(c, left, top, 512 - left, 260 - top, panel)
+  r(c, 0, 38, left, 250, ink)
+  r(c, left, top, 512 - left, 288 - top, panel)
+}
+
+// Keep long lists browsable by click alone without making the scroll
+// controls part of the hovered list. A tap advances one visible row.
+function listTurns(c, a, count) {
+  if (count <= 10) return
+  turnButton(c, a, 'ArrowUp', -1, 12, 256, 34, 22)
+  text(c, (a.cursor + 1) + ' / ' + count, 89, 263, cream, 1, 'center')
+  turnButton(c, a, 'ArrowDown', 1, 132, 256, 34, 22)
 }
 
 function track(c, x, y, w, n) {
@@ -114,8 +121,9 @@ function fusionBoard(c, a) {
   const ready = ([u, v]) => equipped(u) !== equipped(v)
   const count = pairs.filter(complete).length
   split(c, 178)
-  heading(c, 'Parts book', g ? count + ' / ' + pairs.length + ' active' : 'All recipes')
-  type(c, 'Fusions', 256, 13, sun, 'center')
+  heading(c, 'Fusions', '', '', a)
+  text(c, g ? count + ' / ' + pairs.length + ' active' : 'All recipes', 196, 15, mint)
+  action(c, a, 'KeyB', 'Close book', 418, 7, 82, 23, 'quiet')
   const origin = Math.max(0, Math.min(pairs.length - 10, a.cursor - 4))
   for (const [row, pair] of pairs.slice(origin, origin + 10).entries()) {
     const i = origin + row
@@ -207,12 +215,8 @@ function fusionBoard(c, a) {
             ? 'Draw after leg ' + g.nextPin
             : 'Pin for the next draw')
   text(c, note2, 196, 227, can || complete(pair) ? mint : fog)
-  const actions = [
-    ['vertical', 'Fusion'],
-    ['arrows', 'Part'],
-  ]
-  if (can) actions.push(['Enter', pin ? 'Unpin' : 'Pin part', sun])
-  footer(c, a, [...actions, ['KeyX', 'All parts'], ['KeyB', 'Close']])
+  if (can) action(c, a, 'Enter', pin ? 'Unpin' : 'Pin part', 396, 219, 98, 24, 'primary')
+  listTurns(c, a, pairs.length)
 }
 export function book(c, a) {
   if (a.fusionPage) return fusionBoard(c, a)
@@ -225,7 +229,12 @@ export function book(c, a) {
     fitted = g?.m[id]
   const origin = Math.max(0, Math.min(keys.length - 10, a.cursor - 4))
   split(c, 178)
-  index(c, a, 'Parts book', name, pages.length)
+  heading(c, 'Parts book', '', '', a)
+  turnButton(c, a, 'ArrowLeft', -1, 163, 7, 25, 23)
+  type(c, name, 256, 13, sun, 'center')
+  turnButton(c, a, 'ArrowRight', 1, 324, 7, 25, 23)
+  text(c, (a.tab + 1) + '/' + pages.length, 380, 15, fog, 1, 'center')
+  action(c, a, 'KeyX', 'Fusions', 418, 7, 82, 23, 'quiet')
   for (const [j, key] of keys.slice(origin, origin + 10).entries()) {
     const i = origin + j,
       y = 46 + 19 * j,
@@ -243,8 +252,9 @@ export function book(c, a) {
     r(c, 172, 46, 2, 189, rule)
     r(c, 172, 46 + (189 * origin) / keys.length, 2, 1890 / keys.length, sun)
   }
-  text(c, a.cursor + 1 + ' / ' + keys.length, 18, 242, fog)
-  text(c, g ? '+ FIT   * PIN' : '. FOUND', 161, 242, fog, 1, 'right')
+  if (keys.length <= 10) text(c, a.cursor + 1 + ' / ' + keys.length, 18, 262, fog)
+  text(c, g ? '+ FIT   * PIN' : '. FOUND', 161, keys.length <= 10 ? 262 : 242, fog, 1, 'right')
+  listTurns(c, a, keys.length)
   const center = 236
   disk(c, center, 86, 36, fitted ? mint : rule)
   disk(c, center, 86, 34, ink)
@@ -304,7 +314,6 @@ export function book(c, a) {
       ? 'Boss trophy'
       : pinRestriction(a) || (fitted ? 'Already fitted' : '')
   const pinned = g?.pin === id
-  const action = pinned ? 'Unpin' : 'Pin part'
   const message =
     lock ||
     (pinned
@@ -314,13 +323,7 @@ export function book(c, a) {
         : 'Pin for the next draw')
   r(c, 198, 218, 296, 1, rule)
   text(c, message, 198, 234, lock ? fog : mint)
-  if (!lock) bound(a, null, 178, 219, 334, 41, 'Enter')
-  const items = [
-    ['arrows', 'Family'],
-    ['vertical', 'Part'],
-  ]
-  if (!lock) items.push(['Enter', action])
-  footer(c, a, [...items, ['KeyX', 'Fusions', mint], back])
+  if (!lock) action(c, a, 'Enter', pinned ? 'Unpin' : 'Pin part', 396, 226, 98, 24, 'primary')
 }
 
 function previewLook(a, id) {
@@ -340,9 +343,9 @@ function ranksPage(c, a) {
   at(c, 85, 91, 3, () =>
     drawHero(c, { id: 0, look, gun: 'rivet', ground: true, vx: 0, angle: -0.12 }, t),
   )
-  r(c, 0, 121, 178, 139, ink)
+  r(c, 0, 121, 178, 167, ink)
   r(c, 0, 121, 178, 2, sun)
-  r(c, 178, 38, 334, 222, panel)
+  r(c, 178, 38, 334, 250, panel)
   type(c, ranks[current][1], 18, 139, sun)
   const next = ranks[current + 1]?.[0]
   text(c, compact(p.xp) + (next ? ' / ' + next : '') + ' XP', 18, 161, cream)
@@ -364,11 +367,13 @@ function ranksPage(c, a) {
       text(c, a.notice.slice(cut + 1).trim(), 18, 242, cream)
     }
   } else text(c, '+9 scrap  +10 XP / job', 18, 235, sun)
+  action(c, a, 'KeyO', 'Export', 12, 256, 74)
+  action(c, a, 'KeyI', 'Import', 92, 256, 74)
   // The line follows rank progression. A gold station marks the current rank.
-  r(c, 198, 54, 1, 180, rule)
-  r(c, 198, 54, 1, current * 30, mint)
+  r(c, 198, 58, 1, (ranks.length - 1) * 33, rule)
+  r(c, 198, 58, 1, current * 33, mint)
   for (const [i, [need, label, benefit]] of ranks.entries()) {
-    const y = 48 + i * 30
+    const y = 53 + i * 33
     const col = i === current ? sun : i < current ? mint : fog
     disk(c, 198, y + 5, i === current ? 4 : 3, col)
     if (i > current) disk(c, 198, y + 5, 2, panel)
@@ -376,7 +381,6 @@ function ranksPage(c, a) {
     text(c, need + ' XP', 494, y + 2, col, 1, 'right')
     text(c, benefit, 211, y + 15, i <= current ? cream : fog)
   }
-  footer(c, a, [page, parts, ['KeyO', 'Export'], ['KeyI', 'Import'], back])
 }
 
 function mastery(c, a) {
@@ -385,13 +389,13 @@ function mastery(c, a) {
     count = p.mastery[id] || 0
   split(c, 178)
   for (const [i, key] of gunList.entries()) {
-    const y = 49 + i * 25,
+    const y = 51 + i * 28,
       hot = i === a.cursor
-    if (hot) blade(c, 9, y, 161, 24)
+    if (hot) blade(c, 9, y, 161, 27)
     const n = p.mastery[key] || 0
-    text(c, guns[key][0], 21, y + 8, hot ? ink : cream)
-    text(c, compact(n), 145, y + 8, hot ? ink : n ? mint : fog, 1, 'right')
-    bound(a, i, 9, y, 161, 25, 'hover')
+    text(c, guns[key][0], 21, y + 10, hot ? ink : cream)
+    text(c, compact(n), 145, y + 10, hot ? ink : n ? mint : fog, 1, 'right')
+    bound(a, i, 9, y, 161, 28, 'hover')
   }
   at(c, id === 'twin' ? 439 : 412, 70, 3, () =>
     drawWeapon(c, id, clock(a), 0, false, finishId(a.opts.looks?.[a.wardrobe?.cover ?? 0], 'weapon')))
@@ -405,25 +409,24 @@ function mastery(c, a) {
   )
   track(c, 198, 97, 294, count / training.at(-1))
   for (const [i, key] of specialties(id).entries()) {
-    const y = 113 + i * 48,
+    const y = 122 + i * 53,
       open = count >= training[i]
     type(c, mods[key][0], 198, y, open ? mint : cream)
     text(c, open ? 'Open' : training[i] + ' legs', 494, y + 2, open ? mint : sun, 1, 'right')
     text(c, mods[key][1], 198, y + 20, fog)
   }
-  footer(c, a, [page, ['vertical', 'Gun'], parts, back])
 }
 
 export function ledger(c, a) {
   if (a.tab === 0) ranksPage(c, a)
   else mastery(c, a)
-  index(c, a)
+  careerTabs(c, a)
 }
 
 export function records(c, a) {
   const p = a.prof
   split(c, 178)
-  index(c, a)
+  careerTabs(c, a)
   const data = [
     ['Best score', p.score],
     ['Rides', p.runs],
@@ -439,7 +442,7 @@ export function records(c, a) {
     ['Night wins', p.nightWins],
   ]
   for (const [i, [label, value]] of data.entries()) {
-    const y = 51 + i * 17
+    const y = 54 + i * 19
     text(c, label, 18, y, fog)
     text(c, typeof value === 'number' ? compact(value) : value, 160, y, cream, 1, 'right')
   }
@@ -447,7 +450,7 @@ export function records(c, a) {
   for (const [i, id] of gunList.entries()) {
     const [key, n, hint] = unlocks[id],
       open = unlocked(p, id),
-      y = 79 + i * 17
+      y = 79 + i * 19
     text(c, guns[id][0], 198, y, open ? cream : fog)
     text(
       c,
@@ -459,13 +462,13 @@ export function records(c, a) {
       'right',
     )
   }
-  r(c, 198, 214, 296, 1, rule)
+  r(c, 198, 231, 296, 1, rule)
   const n = clearCount(p)
   const next = n === difficulties.length ? 'All difficulties cleared'
     : n === difficulties.length - 1 ? 'Overtime unlocked'
       : 'Clear ' + difficulties[n].name + ' to unlock ' + difficulties[n + 1].name
-  text(c, next, 198, 225, sun)
-  text(c, n + '/' + difficulties.length, 494, 225, mint, 1, 'right')
+  text(c, next, 198, 245, sun)
+  text(c, n + '/' + difficulties.length, 494, 245, mint, 1, 'right')
   const tier = companions(p.mail)
   text(
     c,
@@ -473,12 +476,11 @@ export function records(c, a) {
       ? 'Saves unavailable'
       : tier < 3
         ? pups[tier + 1] + '   /   Find air mail   ' + p.mail + '/' + thresholds[tier + 1]
-        : 'All pups open. Press X at gun select.',
+        : 'All pups open at gun select',
     198,
-    240,
+    263,
     fog,
   )
-  footer(c, a, [page, parts, back])
 }
 
 export function posters(c, a) {
@@ -524,8 +526,8 @@ export function posters(c, a) {
     })
   }
   split(c, 178, 171)
-  index(c, a)
-  const step = boss ? 23 : 15
+  careerTabs(c, a)
+  const step = boss ? 26 : 17
   for (const [i, key] of ids.entries()) {
     const n = a.prof.defeated?.[key] || 0,
       known = n || canHunt(a.prof, key)
@@ -561,18 +563,13 @@ export function posters(c, a) {
         : selected
           ? 'First boss next ride'
           : 'Make first boss next ride'
-  text(c, prompt, 198, 239, selected ? mint : sun)
-  const actions = [page, browse, parts]
-  if (can) {
-    bound(a, null, 178, 226, 334, 34, 'Enter')
-    actions.push(['Enter', selected ? 'Cancel' : 'Rematch'])
-  }
-  footer(c, a, [...actions, back])
+  text(c, prompt, 198, 251, selected ? mint : sun)
+  if (can) action(c, a, 'Enter', selected ? 'Cancel' : 'Rematch', 395, 242, 99, 26, selected ? 'quiet' : 'primary')
 }
 
 export function directions(c, a) {
-  heading(c, 'Controls', a.opts.assist ? 'F / K   Auto aim on' : 'F / K   Auto aim off')
-  r(c, 0, 38, 512, 222, ink)
+  heading(c, 'Controls', a.opts.assist ? 'F / K   Auto aim on' : 'F / K   Auto aim off', '', a)
+  r(c, 0, 38, 512, 250, ink)
   const rows = [
     ['Move', 'A / D', 'Left / Right', 'L stick'],
     ['Jump', 'W / Space', 'Up', 'A'],
@@ -589,14 +586,14 @@ export function directions(c, a) {
     ['Pause', 'Esc / P', 'Esc / P', 'Start'],
   ]
   const columns = [18, 130, 269, 403]
-  r(c, 0, 38, 512, 151, panel)
+  r(c, 0, 38, 512, 161, panel)
   for (const [j, col] of ['Action', 'Pilot 1', 'Pilot 2', 'Pad'].entries()) {
     const tint = j === 1 ? mint : j === 2 ? sun : cream
     if (j === 1 || j === 2) {
       const id = j - 1
       const gun = id ? 'scatter' : 'rivet'
       const look = previewLook(a, id)
-      at(c, columns[j] + 10, 52, 1, () =>
+      at(c, columns[j] + 10, 53, 1, () =>
         drawHero(c, { gun, id, look, ground: true, vx: 0, angle: -0.17 }, 0),
       )
     }
@@ -604,8 +601,8 @@ export function directions(c, a) {
   }
   r(c, 18, 65, 476, 1, rule)
   for (const [i, row] of rows.entries()) {
-    const y = 72 + i * 15
-    if (i % 2 === 0) r(c, 10, y - 4, 492, 15, '#252943')
+    const y = 72 + i * 16
+    if (i % 2 === 0) r(c, 10, y - 4, 492, 16, '#252943')
     for (const [j, value] of row.entries()) {
       if (j === 0) text(c, value, columns[j], y, fog)
       else {
@@ -638,13 +635,10 @@ export function directions(c, a) {
     ['Co-op', 'One pad controls P2. Orange chevrons mark veterans.'],
   ]
   for (const [i, [label, line]] of tips.entries()) {
-    const y = 196 + i * 13
+    const y = 209 + i * 15
     text(c, label, 18, y, i === 0 ? mint : fog)
     text(c, line, 99, y, cream)
   }
-  footer(c, a, [back])
-  text(c, 'In pause   B / RB   Parts book', 18, 270, fog)
-  text(c, 'R / LB   Journal', 494, 270, fog, 1, 'right')
 }
 
 const habits = {
@@ -749,18 +743,14 @@ function manifest(c, a) {
   // Owned pairs first. Show the missing half beside each incomplete pair.
   const owned = ([l, r]) => Number(!!g.cargo?.[l]) + Number(!!g.cargo?.[r])
   const pairs = freightPairs.slice().sort((a, b) => owned(b) - owned(a))
-  for (const d of [-1, 1]) {
-    const key = d < 0 ? 'ArrowLeft' : 'ArrowRight'
-    for (let j = 0; j < 6; j++)
-      r(c, 239 + d * (60 + j), 13 + j, 1, 11 - j * 2, a.hoverKey === key ? cream : sun)
-    bound(a, null, d < 0 ? 162 : 239, 0, 77, 38, key)
-  }
-  text(c, 'Freight   ' + (page + 1) + ' / ' + cargoPages, 239, 15, cream, 1, 'center')
+  turnButton(c, a, 'ArrowLeft', -1, 182, 7, 25, 23)
+  text(c, 'Freight  ' + (page + 1) + '/' + cargoPages, 256, 15, cream, 1, 'center')
+  turnButton(c, a, 'ArrowRight', 1, 305, 7, 25, 23)
   const first = page * pairsPerPage
   for (const [i, pair] of pairs.slice(first, first + pairsPerPage).entries()) {
-    const top = 42 + i * 72,
+    const top = 52 + i * 79,
       active = owned(pair) === 2
-    if (i) r(c, 195, top - 5, 308, 1, rule)
+    if (i) r(c, 195, top - 10, 308, 1, rule)
     for (const [j, id] of pair.slice(0, 2).entries()) {
       const [name, effect] = freightItems[id]
       const n = g.cargo?.[id] || 0
@@ -798,8 +788,6 @@ export function journal(c, a) {
   const listed = hasFreightEntry(a)
   const cargo = listed && a.cursor === list.length
   const patrol = !sel && !cargo && g.scout
-  const source = a.fromJournal?.[0]
-  const exit = ['KeyR', source === 'over' ? 'To results' : source === 'draft' ? 'To tickets' : 'To pause menu']
   if (!patrol && !cargo) {
     const t = clock(a)
     c.save()
@@ -812,8 +800,7 @@ export function journal(c, a) {
   // pager and a ten-digit origin seed after looping.
   const leg = 'Leg ' + g.level + '/' + total(g)
   const seed = 'Seed ' + (g.origin?.seed ?? g.seed)
-  if (g.loop) heading(c, 'Ride journal', 'Loop ' + g.loop + '  /  ' + leg, seed)
-  else heading(c, 'Ride journal', leg + '    ' + seed)
+  heading(c, 'Ride journal', g.loop ? 'Loop ' + g.loop + '  /  ' + leg : leg, seed, a)
   if (!list.length && !patrol) text(c, 'No calls yet', 18, 61, fog)
   // Keep the two reports pinned. Focus changes page only at the
   // boundary, so a row stays put while the pointer moves across it.
@@ -821,11 +808,9 @@ export function journal(c, a) {
   const step = many || list.length > 6 ? 16 : 19
   const offset = many ? Math.floor(Math.min(list.length - 1, a.cursor) / 6) * 6 : 0
   if (many) {
-    text(c, '<', 20, 44, sun)
+    turnButton(c, a, 'older', -1, 9, 40, 37, 17)
     text(c, (1 + offset / 6) + ' / ' + Math.ceil(list.length / 6), 93, 44, fog, 1, 'center')
-    text(c, '>', 160, 44, sun)
-    bound(a, null, 9, 38, 64, 20, 'older')
-    bound(a, null, 118, 38, 61, 20, 'newer')
+    turnButton(c, a, 'newer', 1, 142, 40, 37, 17)
   }
   for (const [i, entry] of list.entries()) {
     if (many && (i < offset || i >= offset + 6)) continue
@@ -839,8 +824,9 @@ export function journal(c, a) {
     text(c, entry.name, 41, y + 5, hot ? ink : entry.key === 'pass' ? fog : cream)
     bound(a, i, 9, y, 170, step, 'hover')
   }
+  const freightY = g.scout ? 158 : 179
   if (listed) {
-    const y = g.scout ? 158 : 179
+    const y = freightY
     if (cargo) blade(c, 9, y, 170, 20)
     freightIcon(c, freight[0] || 'whistle', 27, y + 10)
     text(c, 'Hot freight', 44, y + 6, cargo ? ink : sun)
@@ -860,7 +846,7 @@ export function journal(c, a) {
       )
     }
     bound(a, list.length, 9, y, 170, 20, 'hover')
-  }
+  } else action(c, a, 'KeyX', 'Hot freight', 9, freightY, 170, 20)
   if (g.scout) {
     if (patrol) blade(c, 9, 179, 170, 20)
     watch(c, 27, 189)
@@ -871,24 +857,33 @@ export function journal(c, a) {
     manifest(c, a)
     r(c, 18, 207, 150, 1, rule)
     const n = freightPairs.filter((_, i) => evolved(g, i)).length
-    text(c, 'Evolutions   ' + n + ' / ' + freightPairs.length, 18, 215, sun)
-    text(c, 'Link a pair. Reach four', 18, 231, cream)
-    text(c, 'copies total to evolve.', 18, 243, cream)
-    footer(c, a, [['vertical', 'Entry'], page, exit, back])
+    text(c, 'Evolutions   ' + n + ' / ' + freightPairs.length, 18, 222, sun)
+    text(c, 'Link a pair. Reach four', 18, 242, cream)
+    text(c, 'copies total to evolve.', 18, 256, cream)
     return
   }
   if (patrol) patrolReport(c, g)
   else entries(c, g, sel, clock(a))
-  r(c, 0, 205, 512, 55, ink)
+  r(c, 0, 205, 512, 83, ink)
   const stops = total(g) === 10 ? [4, 7, 10] : [6, 12, 18, 24]
+  // Each station sits in the center of its own column. Fill the
+  // connection only as far as the last station the train reached.
   const stride = 476 / stops.length
-  r(c, 18, 211, 476, 1, rule)
+  const station = i => 18 + Math.round((i + 0.5) * stride)
+  r(c, 18, 226, 476, 2, rule)
+  let reached = 0
+  for (const [i, leg] of stops.entries()) {
+    if (leg <= g.level) reached = station(i) - 18
+  }
+  if (g.level >= total(g)) reached = 476
+  r(c, 18, 226, reached, 2, mint)
   for (const [i, leg] of stops.entries()) {
     const boss = scheduledBoss(g, leg)
-    const x = 18 + Math.round(i * stride)
-    r(c, x, 210, 5, 3, leg <= g.level ? mint : sun)
-    text(c, 'Leg ' + leg, x, 221, leg <= g.level ? mint : fog)
-    text(c, jobs[boss][0], x, 236, cream)
+    const x = station(i)
+    const color = leg <= g.level ? mint : sun
+    r(c, x - 4, 223, 8, 8, color)
+    if (leg > g.level) r(c, x - 2, 225, 4, 4, ink)
+    text(c, 'Leg ' + leg, x, 242, color, 1, 'center')
+    text(c, jobs[boss][0], x, 258, cream, 1, 'center')
   }
-  footer(c, a, [['vertical', 'Entry'], ['KeyX', 'Freight'], exit, back])
 }

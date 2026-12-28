@@ -4,7 +4,7 @@
 
 A solo and local co-op action roguelite aboard a runaway train. Fire down to launch yourself, kick wrecks through a crowd, and stack weapons, mutations and freight as you pick your route.
 
-**Desktop playtest v0.93.0** · Work in progress
+**Desktop playtest v0.94.0** · Work in progress
 
 **Main Line** · The first three rivals now build up to their combined attacks over several rounds. Normal gives you a chance to learn the follow-ups before trying Hard on a single attempt. [Read the rival patterns](GUIDE.md#reading-the-follow-ups).
 
@@ -16,7 +16,7 @@ A solo and local co-op action roguelite aboard a runaway train. Fire down to lau
 
 ## First ride
 
-Press any key, click the game or press a controller button to open the menu. Choose **Ride solo** or **Local co-op**, then press **Enter** on Easy. Use the arrow keys to navigate menus and **Esc** to pause.
+Press any key, click the game or press a controller button to open the menu. Choose **Ride solo** or **Local co-op**, then press **Enter** on Easy. Use the arrow keys or click the choices directly. The top-left arrow goes back. At a reward stop, click the pause icon or press **Esc** to take a break without spending your pick.
 
 On a fresh save, press **X** on Easy to choose your own weapon and core. You can move or fire as soon as you depart to skip the launch animation.
 
@@ -26,7 +26,7 @@ Start a loop or beat Overtime to earn an animated **Mythic** set. Equip it under
 
 Each of the 14 regions has its own music. Listen for the extra instruments as a fight heats up, or watch the forge hammer in the Kilns strike in time.
 
-Each boss has its own entrance, phase changes and final animation. The music builds as you wear the boss down. Press **X** on the main menu to try a practice fight. Either pilot can skip an entrance by moving, firing or pressing **Enter**.
+Each boss has its own entrance, phase changes and final animation. The music builds as you wear the boss down. Choose **Boss practice** on the main menu or press **X** to rehearse a fight. Either pilot can skip an entrance by moving, firing or pressing **Enter**.
 
 | Action | Player 1 | Player 2 |
 | --- | --- | --- |

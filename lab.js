@@ -1,5 +1,5 @@
 import { mint, cream, rect as r, disk, text } from './ink.js'
-import { ink, sun, fog, panel, rule, type, heading, blade, bound, footer } from './panels.js'
+import { ink, sun, fog, panel, rule, type, heading, blade, bound, pauseButton, backButton, action } from './panels.js'
 import { heirlooms, heirloomIcon } from './heirlooms.js'
 import { mutationRank, mutations, carried, mixes, ranks, starters } from './mutations.js'
 import { mutantArt, sites, notebook } from './mutant-art.js'
@@ -145,12 +145,12 @@ export function spliceScreen(c, a) {
   const yours = carried(p)
   const first = !yours.length && simpleRide(g)
   r(c, 0, 0, 512, 288, ink)
-  heading(c, '', first ? 'Lasts for this run' : '')
+  heading(c, '', first ? 'Lasts for this run' : '', '', a, a.mixPage ? backButton : pauseButton)
   if (a.two) {
-    r(c, 18, 12, 21, 14, pilot ? sun : mint)
-    text(c, 'P' + (pilot + 1), 23, 16, ink)
+    r(c, 46, 12, 21, 14, pilot ? sun : mint)
+    text(c, 'P' + (pilot + 1), 51, 16, ink)
   }
-  type(c, first ? 'Choose a mutation' : 'Mutation found', a.two ? 48 : 18, 13)
+  type(c, first ? 'Choose a mutation' : 'Mutation found', a.two ? 76 : 46, 13)
   if (!first) {
     text(c, 'Carried  ' + yours.length + '/6', 238, 15, fog)
     for (let i = 0; i < 6; i++) {
@@ -196,19 +196,12 @@ export function spliceScreen(c, a) {
   if (a.mixPage) notebook(c, p, id, true)
   else if (first) firstMutation(c, g, id, t)
   else benefits(c, g, p, id, t)
-  if (first)
-    return footer(c, a, [
-      ['vertical', 'Browse'],
-      ['Enter', 'Take mutation', sun],
-      ['KeyB', a.mixPage ? 'Back' : 'Details'],
-      ['KeyX', 'Skip +6 scrap'],
-    ])
-  footer(c, a, [
-    ['vertical', 'Mutation'],
-    ['Enter', lv ? 'Rank up' : 'Add mutation', sun],
-    ['KeyB', a.mixPage ? 'Info' : 'Ranks + mixes'],
-    ['KeyX', 'Recycle +6 scrap'],
-  ])
+  // Keep the recycle choice under the specimens. The detail switch
+  // and accept button belong to the panel for the selected mutation.
+  action(c, a, 'KeyX', first ? 'Skip  +6 scrap' : 'Recycle  +6 scrap', 10, 258, 202, 23)
+  r(c, 222, 260, 290, 28, panel)
+  action(c, a, 'KeyB', a.mixPage ? 'Overview' : first ? 'Details' : 'Ranks + mixes', 236, 258, 120, 23, 'quiet')
+  action(c, a, 'Enter', lv ? 'Rank up' : 'Take mutation', 363, 258, 132, 23, 'primary')
 }
 
 const matches = {
@@ -268,14 +261,13 @@ function relicCase(c, g, id, x, hot, t) {
   const cx = x + 120
   const [name, first, last] = heirlooms[id]
   const { key, note, who } = matchesFor(g, id)
-  r(c, x, 121, 240, 130, hot ? '#292d4a' : panel)
+  r(c, x, 121, 240, 155, hot ? '#292d4a' : panel)
   if (!hot) r(c, x, 38, 240, 83, '#12132759')
   seal(c, cx, 79, hot, t)
   medalArt(c, heirloomIcon, id, cx, 79 + (hot ? Math.round(1.6 * Math.sin(t * 3)) : 0), t, 2.2)
   if (hot) {
     blade(c, x, 121, 240, 26)
-    for (const u of [x, x + 238]) r(c, u, 147, 2, 104, sun)
-    r(c, x, 249, 240, 2, sun)
+    for (const u of [x, x + 238]) r(c, u, 147, 2, 129, sun)
   }
   type(c, name, cx, 129, hot ? ink : cream, 'center')
   const spare = g.heirlooms?.includes(id)
@@ -287,6 +279,8 @@ function relicCase(c, g, id, x, hot, t) {
   text(c, mutations[key][0], x + 37, 199, col)
   text(c, matchLabel(g, who), x + 227, 199, col, 1, 'right')
   text(c, note, cx, 224, who.length ? cream : fog, 1, 'center')
+  r(c, x, 248, 240, 28, hot ? sun : rule)
+  text(c, spare ? 'Sell spare' : 'Keep heirloom', cx, 258, hot ? ink : cream, 1, 'center')
 }
 
 export function heirloomScreen(c, a) {
@@ -296,15 +290,16 @@ export function heirloomScreen(c, a) {
   if (a.screen === 'vaultbook') {
     const ids = g.heirlooms
     const offset = Math.floor(a.cursor / 3) * 3
-    heading(c, 'Crew heirlooms', ids.length > 3 ? 'Page ' + (offset / 3 + 1) + '/2   /   ' + ids.length + ' kept' : ids.length + ' / 3   Kept for this ride')
+    heading(c, 'Crew heirlooms', ids.length + ' kept', '', a)
+    if (ids.length > 3) action(c, a, 'KeyQ', 'Page ' + (offset / 3 + 1) + '/2  >', 347, 7, 90, 23)
     for (const [i, id] of ids.entries()) {
       if (i < offset || i >= offset + 3) continue
       const [name, first, last] = heirlooms[id],
-        y = 44 + (i - offset) * 71,
+        y = 48 + (i - offset) * 78,
         hot = i === a.cursor
       const { key, note, who } = matchesFor(g, id)
-      r(c, 12, y, 488, 65, hot ? '#292d4a' : panel)
-      r(c, 12, y, 3, 65, hot ? sun : rule)
+      r(c, 12, y, 488, 69, hot ? '#292d4a' : panel)
+      r(c, 12, y, 3, 69, hot ? sun : rule)
       disk(c, 57, y + 32, 27, ink)
       icon(c, heirloomIcon, id, 57, y + 32, t, 2)
       type(c, name, 101, y + 8, hot ? sun : cream)
@@ -312,28 +307,23 @@ export function heirloomScreen(c, a) {
       text(c, last, 101, y + 35, cream)
       text(c, mutations[key][0] + ' / ' + note, 101, y + 50, who.length ? mint : fog)
       text(c, matchLabel(g, who), 487, y + 10, who.length ? mint : fog, 1, 'right')
-      bound(a, i, 12, y, 488, 65, 'hover')
+      bound(a, i, 12, y, 488, 69, 'hover')
     }
-    footer(c, a, ids.length > 3 ? [['KeyQ', 'Next page'], ['Escape', 'Back']] : [['Escape', 'Back']])
     return
   }
-  heading(c, '', 'Keep one for the crew')
+  heading(c, '', 'Keep one for the crew', '', a, pauseButton)
   c.save()
-  c.translate(40, 19)
+  c.translate(69, 19)
   c.scale(0.5, 0.5)
   drawGuardian(c, { guardian: {} }, { guardian: g.siding.id, hp: 1, face: 1, x: 0, y: 0 }, t)
   c.restore()
-  type(c, g.guardian.name, 74, 13)
-  text(c, g.siding.name + ' / Clear', 268, 15, mint, 1, 'center')
+  type(c, g.guardian.name, 102, 13)
+  text(c, g.siding.name + ' / Clear', 296, 15, mint, 1, 'center')
   crop(c, 12, 38, 488, 83, g.scene)
   r(c, 252, 38, 8, 83, ink)
   for (const [i, id] of g.chest.entries()) {
     const x = 12 + 248 * i
     relicCase(c, g, id, x, a.cursor === i, t)
-    bound(a, i, x, 38, 240, 213)
+    bound(a, i, x, 38, 240, 238)
   }
-  footer(c, a, [
-    ['arrows', 'Heirloom'],
-    ['Enter', g.heirlooms?.includes(g.chest[a.cursor]) ? 'Sell spare' : 'Keep ' + heirlooms[g.chest[a.cursor]][0], sun],
-  ])
 }

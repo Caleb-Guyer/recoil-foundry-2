@@ -1,4 +1,4 @@
-RECOIL FOUNDRY 2    /    WINDOWS    /    0.93.0
+RECOIL FOUNDRY 2    /    WINDOWS    /    0.94.0
 
 Press any key, click the game or press a controller button to open the menu.
 In Skins, pick P1 or P2 and choose an outfit slot above the grid.
@@ -13,7 +13,7 @@ Press Q to switch pilots and B to preview the title. Click Save or press
 Space in the shop to keep your changes.
 Pick Ride solo or Local co-op, then press Enter on Easy.
 Use A/D to move, W to jump and hold F to fire. P2 uses the arrows and K.
-The goal is at the top. Esc shows controls, gear and the optional job.
+Press Esc to check your gear. Pick Controls for both pilots' bindings.
 Kick a marked wreck with E or L. Jump and hold S+F or Down+K to fly.
 Quick stops look for partners for your shop picks and weapon evolutions.
 Ordinary parts and freight can build combos even if you skip every specimen.
@@ -73,7 +73,9 @@ display can still cause pauses.
 
 If you already play with the separate Windows profile, double-click
 "Play Recoil Foundry 2.cmd". It needs Google Chrome for Windows.
-Press Enter to select and Esc to go back or pause.
+Click a choice or press Enter to select it. The top-left arrow goes back.
+At a reward stop, the pause icon opens your build and journal. Resume
+returns to the same choice. Esc also goes back or pauses the game.
 
 Use "Test Co-op.cmd" to watch the two maxed-out pilots play the full
 48 levels, including the return loop. It uses in-memory controls. Keep

@@ -1,5 +1,5 @@
 import { canvas, rect as r, text, cream, mint, gold } from './ink.js'
-import { ink, panel, rule, fog, sun, type, bound } from './panels.js'
+import { ink, panel, rule, fog, sun, type, bound, backButton, backArrow } from './panels.js'
 import { poster } from './poster.js'
 import { coverLook } from './title.js'
 import { logo } from './logo.js'
@@ -45,14 +45,6 @@ function tool(c, a, key, x, y, w, h, label, glyph) {
   }
 }
 
-function backArrow(c, x, y, col) {
-  r(c, x - 6, y - 1, 14, 3, col)
-  for (let i = 0; i < 6; i++) {
-    r(c, x - 8 + i, y - i - 1, 3, 2, col)
-    r(c, x - 8 + i, y + i, 3, 2, col)
-  }
-}
-
 function dice(c, x, y, col, bg) {
   r(c, x - 7, y - 6, 14, 13, col)
   r(c, x - 6, y - 7, 12, 15, col)
@@ -81,7 +73,7 @@ function expand(c, x, y, col) {
 }
 
 function header(c, a, pilot) {
-  tool(c, a, 'Escape', 12, 7, 25, 23, '', backArrow)
+  backButton(c, a)
   type(c, a.screen === 'skinGrid' ? a.fitting.category : 'Paint shop', 43, 13, cream)
   for (let i = 0; i < 2; i++) {
     const x = 174 + i * 37, key = 'pilot' + (i + 1)
