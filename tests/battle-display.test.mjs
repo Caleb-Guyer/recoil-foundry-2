@@ -3,8 +3,10 @@ import assert from 'node:assert/strict'
 import { drawSnapshot, unpackShots } from '../draw-snapshot.js'
 import { stepsDue } from '../display.js'
 import { battleDisplay } from '../battle-display.js'
+import { markerState } from '../pilot-hud.js'
+import { storeScene } from '../world.js'
 
-function harness(onPaint) {
+function harness(onPaint, repaint) {
   const sent = [],
     drawn = [],
     closed = [],
@@ -24,10 +26,10 @@ function harness(onPaint) {
     ready() {
       this.onmessage({ data: { ready: true } })
     }
-    send(index) {
+    send(index, markers) {
       const { epoch } = sent[index]
       const bitmap = { index, close: () => closed.push(index) }
-      this.onmessage({ data: { epoch, bitmap } })
+      this.onmessage({ data: { epoch, bitmap, markers } })
     }
   }
   const host = {
@@ -71,7 +73,7 @@ function harness(onPaint) {
     pilotPads: [false, true],
     bounds: [{ x: 1 }],
   }
-  const display = battleDisplay(c, a, host, onPaint)
+  const display = battleDisplay(c, a, host, onPaint, repaint)
   return { display, a, g, worker, sent, drawn, closed, created, stopped: () => terminated, c, host }
 }
 test('Combat rendering stays synchronous before readiness and on unsupported platforms', () => {
@@ -274,6 +276,124 @@ test('No deferred combat pose crosses a menu or a change of level', () => {
     assert.equal(sent.length, 2)
   }
 })
+test('a delayed worker cannot keep the last picture up for three ticks or rewind a rescue', () => {
+  for (const delay of [36.4, 49.1, 51.6]) {
+    const shown = [], painted = [], layers = [{ id: delay }]
+    const { display, worker, a, g, drawn, closed, sent } = harness(
+      () => painted.push(a.t),
+      (ctx, state, sky) => {
+        assert.equal(state, a)
+        assert.equal(sky, layers)
+        const history = markerState(g.players)
+        assert.equal(history.left, 1)
+        assert.equal(history.layout.seq, a.t - 1)
+        history.layout.seq++
+      },
+    )
+    g.scene = 'rescue-' + delay
+    storeScene(g.scene, layers)
+    worker.ready()
+    a.t = 0
+    const warm = 8
+    for (let i = 0; i < warm; i++) {
+      display.refresh(i * 16)
+      display.draw()
+      worker.send(i, { left: 1, layout: { seq: 0 } })
+    }
+    painted.length = drawn.length = closed.length = 0
+    a.mouse.active = false
+    const beat = 1000 / 240
+    let next = warm
+    for (let i = 1; i <= 18; i++) {
+      display.refresh((warm - 1) * 16 + i * beat)
+      if (i % 4 === 0) {
+        const tick = ++a.t
+        display.draw((misses, rescued) => shown.push([tick, !!rescued]))
+      }
+      if (i === 5) assert.deepEqual(shown, [])
+      if (i === 6) assert.deepEqual(shown, [[1, true]])
+      if ((i - 4) * beat < delay) continue
+      if (next === warm) {
+        worker.send(next++)
+        worker.send(next++)
+        assert.deepEqual(drawn, [])
+        assert.equal(sent[next].markers.layout.seq, delay > 40 ? 3 : 2)
+      }
+      if (next < sent.length) worker.send(next++)
+    }
+    assert.deepEqual(painted, [1, 2, 3, 4])
+    assert.deepEqual(shown.map(([t]) => t), [1, 2, 3, 4])
+    assert.deepEqual(closed, sent.slice(warm).map((_, i) => warm + i))
+  }
+})
+
+test('a new fight allows a cold worker draw to finish, while a full missed tick still recovers', () => {
+  let count = 0
+  const { display, worker, g, drawn, closed } = harness(null, () => count++)
+  g.scene = 'cold-start'
+  storeScene(g.scene, [{}])
+  worker.ready()
+  display.refresh(100)
+  display.draw()
+  display.refresh(108.3)
+  display.refresh(112.5)
+  assert.equal(count, 0)
+  worker.send(0)
+  display.refresh(116.7)
+  display.draw()
+  display.refresh(133.3)
+  assert.equal(count, 1)
+  worker.send(1)
+  assert.deepEqual(drawn, [[0, 0, 0]])
+  assert.deepEqual(closed, [0, 1])
+})
+
+test('a deadline never repaints stale poses, missing scenery or a finished worker frame', () => {
+  storeScene('warm', [{}])
+  for (const change of ['level', 'screen', 'restart', 'pose', 'clock', 'arrival', 'cold', 'ready', 'reset']) {
+    const { display, worker, a, g, drawn, closed } = harness(null, () => assert.fail(change))
+    worker.ready()
+    a.mouse.active = false
+    g.scene = change === 'cold' ? 'uncached' : 'warm'
+    for (let i = 0; i <= 8; i++) display.refresh(4 * i)
+    display.draw()
+    if (change === 'level') g.level++
+    if (change === 'screen') a.screen = 'pause'
+    if (change === 'restart') a.g = structuredClone(g)
+    if (change === 'pose') a.t = 22
+    if (change === 'clock') g.clock++
+    if (change === 'arrival') a.arrival = {}
+    if (change === 'ready') worker.send(0)
+    if (change === 'reset') display.reset()
+    display.refresh(48)
+    assert.equal(drawn.length, change === 'ready' ? 1 : 0)
+    if (change !== 'ready') worker.send(0)
+    assert.deepEqual(closed, [0])
+  }
+})
+
+test('late game tasks and fresh aim never trigger a premature rescue', () => {
+  storeScene('late', [{}])
+  let now = 116
+  const { display, worker, g, drawn, host } = harness(null, () => assert.fail('premature rescue'))
+  host.performance = { now: () => now }
+  worker.ready()
+  g.scene = 'late'
+  display.refresh(100)
+  display.draw()
+  now = 117
+  display.refresh(116.7)
+  worker.send(0)
+  display.draw()
+  now = 130
+  display.draw()
+  now = 133
+  display.refresh(133)
+  worker.send(1)
+  worker.send(2)
+  assert.deepEqual(drawn, [[0, 0, 0], [1, 0, 0], [2, 0, 0]])
+})
+
 test('Slow rendering is bounded to two pending frames. Old frames cannot overwrite the fallback.', () => {
   const { display, worker, sent, drawn, closed, host } = harness()
   let time = 0
@@ -428,7 +548,6 @@ test('Keep bounded residuals and wall-clock speed across 59.94, 60, 75, 120 and 
 
 test('A worker missing a region already cached on the page receives a fresh copy', async () => {
   const { display, worker, sent, created } = harness()
-  const { storeScene } = await import('../world.js')
   worker.ready()
   storeScene(0, [{ id: 5 }, null, { id: 8 }])
   await display.share(0)

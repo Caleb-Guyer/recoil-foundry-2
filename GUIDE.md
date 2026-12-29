@@ -390,6 +390,12 @@ The game keeps one pending frame request and updates its timestamp if a newer re
 
 The drawing worker primes the shared sprite canvas for the Twins, Baron and locomotive on its disposable startup frame. In a cold Chrome replay the first pixel upload took 17.84 ms. Warming that surface keeps the first upload out of the fight.
 
+In one Star Reader replay, page callbacks continued while a worker picture took 36.4 ms to return. Chrome went 50.05 ms between display events. A second worker also missed its heartbeat. The trace cannot identify what delayed the workers. The game now checks on a real refresh after 15 ms on the display clock. After eight quick replies, it checks after 7.5 ms. A request that just left the page still gets at least 6.25 ms. If the worker is still behind, the page can paint the current pose with the same artwork and an already cached panorama. A late bitmap cannot replace a newer pose. The worker and the page share the prior positions of the player tags and moving coil markers to keep them steady during the handoff.
+
+The tour counts each frame finished this way in `rescued` and records the longest foreground redraw in `maxRescueMs`. The usual `presented` count includes each completed picture once. A rescue cannot run if Chrome has stopped delivering rendering updates.
+
+Star Reader's gameplay keeps the entire recording. Its worker messages carry only the poses used by the visible footprints, glints, ring and tagged echo, preserving the original trail indices and lengths.
+
 After a brief stall at high refresh, the game uses spare refreshes to draw pending combat poses individually. At 240 Hz it can show one every three refreshes until the simulation catches up. Repeated stalls, a slower clock, speed changes and menus return to ordinary fixed steps. A pause above four ticks still counts as one simulation step on return so the fight stays playable. The benchmark records the entire pause.
 
 In that high-refresh path, a pending game task can hand off to the next real refresh. The page also prepares a one-shot canvas observation between updates. If the usual animation callback arrives, the game cancels the observation. If that callback goes missing while Chrome still renders the page, the observation supplies the rendering timestamp. Duplicate timestamps are ignored. Other refresh rates keep the existing 24 ms recovery threshold. Timers alone never move the game forward.

@@ -29,7 +29,7 @@ import { cargoField, lockerMark, lockerStrip, drawCutter } from './freight-view.
 import { drawRush } from './rush-art.js'
 import { showField, showBar, rivalCue, drawStrike } from './show-view.js'
 import { springboard } from './showdown-trio.js'
-import { drawTags, pilotTags, rescueCall, pilotBadge, leftSeat, shotPadding } from './pilot-hud.js'
+import { drawTags, pilotTags, rescueCall, pilotBadge, leftSeat, shotPadding, markerState } from './pilot-hud.js'
 import {
   fieldOffset,
   seat,
@@ -573,10 +573,8 @@ function inWarning(f, players, x, y, half) {
 
 // Keep each coil's status and meter together. Follow the last open space
 // in its lane when a pilot passes, then settle back at the original anchor.
-const coilOffsets = new WeakMap()
 function coilPosition(g, sign, x, y, blocked) {
-  let pair = coilOffsets.get(g.players)
-  if (!pair) coilOffsets.set(g.players, (pair = []))
+  const pair = (markerState(g.players).coils ??= [])
   const last = pair[sign.coil]
   const age = last ? g.clock - last.time : 0
   const shift = last && age >= 0 && age < 0.1 ? last.shift : 0

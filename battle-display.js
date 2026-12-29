@@ -1,11 +1,12 @@
 import { drawSnapshot } from './draw-snapshot.js'
-import { density } from './battle.js'
+import { battle, density } from './battle.js'
+import { markerState } from './pilot-hud.js'
 import { discard, touchScene } from './world.js'
 
 // Keep input, gameplay, audio and all menus on the page. Only the last
 // drawing pass leaves the main thread. Present into the existing canvas
 // so focus, pointer mapping and the synchronous fallback stay identical.
-export function battleDisplay(c, a, host = globalThis, onPaint) {
+export function battleDisplay(c, a, host = globalThis, onPaint, repaint = battle) {
   if (
     !host.Worker ||
     !host.OffscreenCanvas?.prototype.transferToImageBitmap ||
@@ -21,7 +22,12 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
     level
   const snapshot = drawSnapshot()
   const pending = []
-  let waiting, blockedAt
+  let waiting,
+    blockedAt,
+    latest,
+    resume,
+    quick = 0,
+    misses = 0
   // At 240 Hz a 3–5 ms draw straddles the first refresh after submission.
   // Present on a consistent beat near the middle of the simulation tick.
   // Use only existing animation callbacks. Never hold back a late reply,
@@ -39,7 +45,43 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
     else fast = fast === 7 && span < 10.2 ? 6 : 0
     lastRefresh = now
     if (held && now >= due) flush()
+    rescue(now)
     return fast >= 6 && ready && a.screen === 'play'
+  }
+  // Chrome can stop scheduling worker threads while the page and display
+  // keep refreshing. Use a real refresh near mid-tick to finish the same
+  // picture here. Never build a panorama synchronously to meet a deadline.
+  function rescue(now) {
+    if (!latest || held || !pending.length) return
+    // Allow almost one tick while the renderer is cold or consistently
+    // busy. Race an isolated delay only after eight quick replies.
+    const deadline = quick < 8 ? 15 : 7.5
+    if (now - latest.at < deadline) return
+    if (
+      !ready ||
+      a.screen !== 'play' ||
+      current !== a.g ||
+      arrival !== a.arrival ||
+      level !== current.level ||
+      latest.clock !== current.clock ||
+      latest.tick !== a.t
+    )
+      return
+    // A late simulation task can submit just before the refresh, even
+    // when its animation timestamp is old. Give the real request a turn.
+    const start = host.performance?.now() ?? now
+    if (start - latest.sent < 6.25) return
+    const layers = touchScene(current.scene)
+    if (!layers) return
+    const { onPresent } = latest
+    latest = waiting = undefined
+    // Keep FIFO slots until the bitmaps arrive, but retire every older
+    // picture so a delayed worker can never rewind the visible game.
+    epoch++
+    repaint(c, a, layers)
+    resume = current.players
+    onPaint?.()
+    onPresent?.(misses, true, (host.performance?.now() ?? now) - start)
   }
   function flush(discard = false) {
     const frame = held
@@ -59,6 +101,7 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
     worker = null
     ready = false
     current = crew = undefined
+    latest = resume = undefined
     pending.length = 0
     waiting = blockedAt = undefined
     refill?.()
@@ -99,6 +142,12 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
       return
     }
     const presented = pending.shift()
+    if (data.misses != null) misses = data.misses
+    if (data.epoch === epoch && !pending.length && latest) {
+      const elapsed = (host.performance?.now() ?? lastRefresh) - latest.sent
+      quick = elapsed < 5 ? Math.min(8, quick + 1) : 0
+      latest = undefined
+    }
     blockedAt = undefined
     if (lastRefresh < due && !waiting && !pending.length && data.epoch === epoch) {
       held = { data, callback: presented }
@@ -122,6 +171,7 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
         current === a.g &&
         level === a.g.level
       ) {
+        if (data.markers) markerState(crew, data.markers)
         c.drawImage(data.bitmap, 0, 0)
         onPaint?.()
         presented?.(data.misses)
@@ -135,6 +185,7 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
   }
   function reset() {
     if (held) flush(true)
+    latest = resume = undefined
     waiting = blockedAt = undefined
     epoch++
     current = level = undefined
@@ -157,11 +208,19 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
     if (held) flush()
     if (!ready) return false
     if (current !== a.g || level !== a.g.level || arrival !== a.arrival) {
-      waiting = undefined
+      latest = waiting = resume = undefined
       epoch++
+      quick = 0
       current = a.g
       arrival = a.arrival
       level = current.level
+    }
+    latest = {
+      at: lastRefresh,
+      sent: host.performance?.now() ?? lastRefresh,
+      tick: a.t,
+      clock: current.clock,
+      onPresent,
     }
     // A worker finishing a frame can itself be waiting for the page.
     // Give its reply a turn instead of immediately drawing the battle
@@ -196,7 +255,9 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
         epoch,
         team,
         load: density(a.g, a.opts.contrast),
+        markers: resume === crew ? markerState(crew) : undefined,
       })
+      resume = undefined
       due = fast >= 6 && !a.mouse?.active && !pending.length ? lastRefresh + 6.25 : -Infinity
       pending.push(onPresent)
       a.bounds = []

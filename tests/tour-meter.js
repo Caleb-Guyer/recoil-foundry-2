@@ -150,6 +150,8 @@ export function tourMeter(a, band, recording, tick, act, scenery) {
         delivered: [],
         queued: 0,
         presented: 0,
+        rescued: 0,
+        maxRescueMs: 0,
         latency: [],
         callbackLag: [],
         firstCanvas: null,
@@ -351,8 +353,12 @@ export function tourMeter(a, band, recording, tick, act, scenery) {
   function completion() {
     const r = get(),
       begun = start
-    return (misses) => {
+    return (misses, rescued, duration) => {
       r.workerColdStarts = misses
+      if (rescued) {
+        r.rescued++
+        r.maxRescueMs = Math.max(r.maxRescueMs, round(duration))
+      }
       r.presented++
       delivered(r, performance.now(), begun)
     }

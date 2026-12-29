@@ -105,8 +105,14 @@ function tag(g, p, dx, dy, compact) {
 // A pair hovering in one opening can straddle a pixel boundary for
 // several frames. Remember their visual order until they actually pass.
 // This belongs to the renderer only. A new crew starts in screen order.
-const lastLeft = new WeakMap()
-const layouts = new WeakMap()
+const markers = new WeakMap()
+// Marker placement is the only per-crew history needed by a replacement
+// draw. Keep it separate from both the save and the simulation snapshot.
+export function markerState(crew, previous) {
+  if (previous) markers.set(crew, previous)
+  if (!markers.has(crew)) markers.set(crew, {})
+  return markers.get(crew)
+}
 export const shotPadding = (b) => R(b.r) + (b.piercing ? 10 : b.reply ? 5 : 3)
 
 // Hostile rounds always draw in front. Slide the plate along its current
@@ -243,10 +249,11 @@ function clearShots(t, tags, g, dx, dy, offsets) {
 export function leftSeat({ players }) {
   const [a, b] = players
   const dx = R(b.x) - R(a.x)
-  const previous = lastLeft.get(players)
+  const state = markerState(players)
+  const previous = state.left
   if (previous != null && a.hp && b.hp && abs(dx) < 3 && abs(a.y - b.y) < 20) return previous
   const left = dx < 0 ? 1 : 0
-  lastLeft.set(players, left)
+  state.left = left
   return left
 }
 
@@ -339,15 +346,16 @@ function placePair(g, tags, visible, top, last) {
 export function pilotTags(g, dx, dy, compact = false) {
   const crew = g.players
   const [p, q] = crew
+  const state = markerState(crew)
   if (!p?.hp && !q?.hp) {
-    layouts.delete(crew)
+    state.layout = undefined
     return []
   }
-  let last = layouts.get(crew)
+  let last = state.layout
   if (!last || last.level !== g.level || last.loop !== g.loop || last.time > g.clock) {
-    lastLeft.delete(crew)
+    state.left = undefined
     last = { level: g.level, loop: g.loop, shots: [] }
-    layouts.set(crew, last)
+    state.layout = last
   }
   last.time = g.clock
   const extra = last.crossing ? 6 : 0

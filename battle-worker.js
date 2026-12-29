@@ -1,5 +1,6 @@
 import { unpackShots } from './draw-snapshot.js'
 import { battle } from './battle.js'
+import { markerState } from './pilot-hud.js'
 import { drawTwins } from './boss.js'
 import { drawDeck } from './train.js'
 import { primeRounds } from './shot-art.js'
@@ -58,9 +59,10 @@ self.onmessage = ({ data }) => {
     lastRegion = data.g.scene
     if (!touchScene(lastRegion)) misses++
   }
+  if (data.markers) markerState(players, data.markers)
   battle(ctx, data)
   const bitmap = surface.transferToImageBitmap()
-  self.postMessage({ bitmap, epoch: data.epoch, misses }, [bitmap])
+  self.postMessage({ bitmap, epoch: data.epoch, misses, markers: markerState(players) }, [bitmap])
 }
 // Compile each livery and wheel phase before a region change can put
 // the cost on the first playable frame. The preview is never presented.

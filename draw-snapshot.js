@@ -12,8 +12,36 @@ function visibleCore(state) {
 
 const hasHistory = (e) => e?.read?.tracks?.length
 
+// The Star Reader records every pose for damage and future replays. Mirror
+// the sampled footsteps in foundry-art.js, preserving both visible shades.
+// Keep the original indices for color, spacing and the rewind animation.
+function visibleChart(show) {
+  const sky = show.sky
+  const first = Math.max(0, (sky.frame || 0) - sky.delay)
+  const tracks = sky.tracks.map((track) => {
+    if (sky.rewind || track.caught || track.out) return { ...track, frames: [] }
+    const frames = new Array(track.frames.length)
+    const last = track.tag ?? frames.length - 1
+    for (let j = first; j <= last; j += 5) frames[j] = track.frames[j]
+    // The first ring and the tagged visor may fall between footsteps.
+    if (track.tag != null) frames[track.tag] = track.frames[track.tag]
+    if (!track.shade && frames.length) frames[0] = track.frames[0]
+    return { ...track, frames }
+  })
+  const view = { ...sky, tracks }
+  if (sky.rewind)
+    view.rewind = sky.rewind.map((echo) => {
+      const trail = new Array(echo.trail.length)
+      const start = echo.safe ? 0 : Math.max(0, echo.at)
+      for (let j = start; j < trail.length; j += echo.safe ? 8 : 7) trail[j] = echo.trail[j]
+      return { ...echo, trail }
+    })
+  return { ...show, sky: view }
+}
+
 function field(g, shots) {
   const frame = { ...g, delays: [], journal: [], sounds: [], shots }
+  if (g.show?.kind === 'oracle' && g.show.sky?.tracks) frame.show = visibleChart(g.show)
   // Playfield warnings use the scout's current alert and its expiration
   // clock. The route log and patrol history stay on the simulation side.
   if (g.path?.length) frame.path = []
