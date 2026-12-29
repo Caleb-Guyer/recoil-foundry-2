@@ -1,5 +1,5 @@
 import { preparePresentation, combatDisplay } from './presentation.js'
-import { runFrames, refreshClock, stepsDue } from './display.js'
+import { runFrames, refreshClock, stepClock } from './display.js'
 import { model, act, tick, pause, playSpeed } from './session.js'
 import { highestUnlocked } from './difficulty.js'
 import { render } from './ui.js'
@@ -37,6 +37,7 @@ const warmScenery = sceneryPlanner(globalThis, display?.share)
 warmScenery(a)
 const warmOpening = primeCombat(a, globalThis, display?.preview)
 const elapsedSeconds = refreshClock()
+const stepsDue = stepClock()
 let focused = true
 // Replays replace the input bindings below. They never poll physical pads.
 let capturePad,
@@ -318,8 +319,8 @@ function frame(now, alternate) {
   const speed = playSpeed(a)
   const elapsed = elapsedSeconds(last, now)
   lag += speed * elapsed
+  let steps = stepsDue(lag, elapsed, speed, (now - lastTick) / 1000, last !== 0 && a.screen === 'play')
   last = now
-  let steps = stepsDue(lag, elapsed, speed, (now - lastTick) / 1000)
   if (steps) lastTick = now
   while (steps-- > 0) {
     if (!focused) {

@@ -1,4 +1,4 @@
-RECOIL FOUNDRY 2    /    WINDOWS    /    0.94.3
+RECOIL FOUNDRY 2    /    WINDOWS    /    0.94.4
 
 Press any key, click the game or press a controller button to open the menu.
 In Skins, pick P1 or P2 and choose an outfit slot above the grid.

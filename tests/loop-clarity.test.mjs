@@ -4,7 +4,7 @@ import { conductorCue, conductorField, drawConductor } from '../conductor.js'
 import { cream, gold, mint, red } from '../ink.js'
 import { kickReady, loopCue } from '../loop-boss.js'
 import { drawLoopBoss, loopField } from '../loop-boss-art.js'
-import { checkTrace } from './frame-trace.mjs'
+import { checkGpuTrace, checkTrace } from './frame-trace.mjs'
 import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -255,6 +255,42 @@ test('A missed presentation across the loop boundary stays in the full-campaign 
         [25, 3, 214, 1, 1],
       ],
     )
+  } finally {
+    unlinkSync(path)
+    rmdirSync(dir)
+  }
+})
+
+test('detailed traces match only overlapping calls and never add nested GPU times', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'rf2-gpu-'))
+  const path = join(dir, 'gpu.json')
+  try {
+    const events = [
+      { name: 'campaign-start', ts: 1000 },
+      { name: 'rf-stop-10', ts: 1001 },
+      { name: 'Display::FrameDisplayed', ts: 20000 },
+      { name: 'gc', ts: 10000, dur: 10000, cat: 'disabled-by-default-v8.gc' },
+      { name: 'V8.GC_SCAVENGER', ts: 12000, dur: 12000, cat: 'v8' },
+      { name: 'rf-gap-101200', ts: 133200 },
+      { name: 'outer', ts: 26000, dur: 18000, tdur: 1200, cat: 'gpu' },
+      { name: 'inner', ts: 27000, dur: 15000, tdur: 1000, cat: 'gpu' },
+      { name: 'Display::FrameDisplayed', ts: 136664 },
+      { name: 'rf-stop-11', ts: 149000 },
+      { name: 'Display::FrameDisplayed', ts: 175000 },
+      { name: 'campaign-end', ts: 200000 },
+    ]
+    writeFileSync(path, '{"traceEvents":[\n' + events.map((e) => JSON.stringify(e)).join(',\n') + '\n]}')
+    const { campaign } = await checkGpuTrace(path)
+    assert.equal(campaign.twoTicksOrMore, 2)
+    const [long, other] = campaign.worstIntervals
+    assert.equal(long.stop, 10)
+    assert.equal(long.gapMs, 116.66)
+    assert.equal(long.overlapping.page.overlapUs, 101200)
+    assert.equal(long.overlapping.gpu.overlapUs, 18000)
+    assert.equal(long.overlapping.gpu.threadCpuUs, 1200)
+    assert.equal(long.overlapping.gc.overlapUs, 4000)
+    assert.equal(other.stop, 11)
+    assert.deepEqual(other.overlapping, {})
   } finally {
     unlinkSync(path)
     rmdirSync(dir)

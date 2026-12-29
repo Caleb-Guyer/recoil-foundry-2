@@ -232,7 +232,8 @@ try {
       '--headless=new',
       ...(process.env.TRACE_OUT
         ? [
-            '--trace-startup=disabled-by-default-display.framedisplayed,blink.user_timing',
+            '--trace-startup=disabled-by-default-display.framedisplayed,blink.user_timing' +
+              (process.env.TRACE_GPU === '1' ? ',gpu,v8,disabled-by-default-v8.gc' : ''),
             '--trace-startup-format=json',
             '--trace-startup-duration=1200',
             '--trace-startup-file=' + resolve(process.env.TRACE_OUT),
@@ -291,6 +292,25 @@ try {
     throw Error('Incomplete tour')
 } finally {
   clearTimeout(timeout)
+  // Chrome may take longer than Playwright's shutdown grace period to
+  // serialize a full GPU trace. Let Chrome close itself before cleanup.
+  if (process.env.TRACE_GPU === '1' && process.env.TRACE_OUT && browser?.isConnected()) {
+    let deadline
+    async function finishTrace() {
+      const finished = new Promise((done) => browser.once('disconnected', done))
+      const cdp = await browser.newBrowserCDPSession()
+      await cdp.send('Browser.close')
+      await finished
+    }
+    try {
+      const limit = new Promise((done) => (deadline = setTimeout(done, 180000)))
+      await Promise.race([finishTrace(), limit])
+    } catch {
+      // Browser.close can disconnect the session before acknowledging.
+    } finally {
+      clearTimeout(deadline)
+    }
+  }
   await browser?.close()
   server.close()
   server.closeAllConnections()

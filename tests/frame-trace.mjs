@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { traceEvents as streamTrace } from './watch-trace.mjs'
 
 const ms = (t) => Math.round(t / 10) / 100
 // Keep near-25 ms refreshes on both sides of the old cutoff visible.
@@ -13,6 +14,40 @@ const late = tick + 500
 const twoTicks = 2 * tick - 500
 export function checkTrace(path) {
   const { traceEvents } = JSON.parse(readFileSync(path, 'utf8'))
+  return summarize(traceEvents)
+}
+
+// A full GPU trace can be several GB. Keep only the campaign timeline
+// and long calls, without recording URLs or Chrome's process metadata.
+export async function checkGpuTrace(path) {
+  const timeline = [],
+    calls = []
+  for await (const { name, ts, dur, tdur, cat } of streamTrace(path)) {
+    if (name === 'Display::FrameDisplayed' || /^(campaign-|control-|rf-stop-)/.test(name))
+      timeline.push({ name, ts })
+    else if (/^rf-gap-\d+$/.test(name)) {
+      const gap = Number(name.slice(7))
+      calls.push({ name: 'Page callback gap', ts: ts - gap, dur: gap, track: 'page' })
+    } else if (dur >= 10000 && (/gpu|v8\.gc/.test(cat) || (/v8/.test(cat) && /GC/.test(name))))
+      calls.push({ name, ts, dur, tdur, track: cat.includes('gpu') ? 'gpu' : 'gc' })
+  }
+  return summarize(timeline, calls)
+}
+
+function overlap(calls, start, end) {
+  const tracks = {}
+  for (const { name, track, ts, dur, tdur } of calls) {
+    const span = Math.min(end, ts + dur) - Math.max(start, ts)
+    // Nested GPU scopes describe the same work. Report a single scope
+    // per track, preferring the more specific call on an equal overlap.
+    if (span <= 0 || span < (tracks[track]?.overlapUs ?? 0)) continue
+    if (span === tracks[track]?.overlapUs && dur >= tracks[track].durationUs) continue
+    tracks[track] = { name, overlapUs: span, durationUs: dur, threadCpuUs: tdur }
+  }
+  return tracks
+}
+
+function summarize(traceEvents, calls) {
   const marker = (name) => traceEvents.find((e) => e.name === name)?.ts
   const frames = traceEvents
     .filter((e) => e.name === 'Display::FrameDisplayed')
@@ -46,6 +81,7 @@ export function checkTrace(path) {
         : []
     let index = 0
     const pauses = []
+    const stalls = []
     for (const [i, d] of gaps.entries()) {
       if (stops.length) {
         while (stops[index + 1]?.atMs <= ms(moments[i + 1] - t0)) index++
@@ -59,6 +95,8 @@ export function checkTrace(path) {
       }
       if (d >= 100000 && pauses.length < 100)
         pauses.push({ atMs: ms(moments[i + 1] - t0), gapMs: ms(d) })
+      if (calls && key === 'campaign' && d >= twoTicks)
+        stalls.push({ index: i, stop: stops[index]?.stop, d })
     }
     return {
       durationMs: ms(end - t0),
@@ -76,6 +114,17 @@ export function checkTrace(path) {
       over50: gaps.filter((v) => v > 50000).length,
       over100: gaps.filter((v) => v >= 100000).length,
       pauses,
+      ...(calls && key === 'campaign' && {
+        worstIntervals: stalls
+          .sort((a, b) => b.d - a.d)
+          .slice(0, 20)
+          .map(({ index: i, stop, d }) => ({
+            stop,
+            atMs: ms(moments[i + 1] - t0),
+            gapMs: ms(d),
+            overlapping: overlap(calls, moments[i], moments[i + 1]),
+          })),
+      }),
       ...(stops.length && { stops }),
     }
   }
@@ -89,4 +138,10 @@ export function checkTrace(path) {
   }
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
-  console.log(JSON.stringify(checkTrace(process.argv[2]), null, 2))
+  console.log(
+    JSON.stringify(
+      process.argv.includes('--gpu') ? await checkGpuTrace(process.argv[2]) : checkTrace(process.argv[2]),
+      null,
+      2,
+    ),
+  )

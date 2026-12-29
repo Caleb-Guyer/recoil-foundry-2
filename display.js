@@ -54,6 +54,33 @@ export function stepsDue(lag, elapsed, speed, sinceTick = 0) {
   return Math.max(0, Math.floor((lag + 1e-8) * 60))
 }
 
+// On a fast panel there are spare refreshes after an isolated interruption.
+// Show each owed pose at least three 240 Hz refreshes apart, instead of
+// folding several attacks into the first picture or rushing the next one.
+// Leave the debt in lag. A second interruption or slower clock uses the
+// ordinary accumulator so a change of refresh rate cannot build a queue.
+export function stepClock() {
+  let fast = 0,
+    recovering = false
+  return (lag, elapsed, speed, sinceTick, playing) => {
+    const due = stepsDue(lag, elapsed, speed, sinceTick)
+    if (!playing || speed !== 1 || lag >= 5 / 60) {
+      fast = 0
+      recovering = false
+      return due
+    }
+    if (elapsed > 0 && elapsed < 0.0051) fast = Math.min(6, fast + 1)
+    else {
+      recovering = fast === 6 && sinceTick > 0.021
+      fast = 0
+    }
+    if (!recovering || !due) return due
+    if (sinceTick < 0.012) return 0
+    recovering = lag > 1 / 60 + 0.0045
+    return 1
+  }
+}
+
 // A fresh observation of the visible canvas is delivered during the
 // browser's rendering update, even if our animation callback went missing.
 // Timers can buffer gamepad taps and refill music, but never advance play.

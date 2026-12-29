@@ -237,6 +237,8 @@ export function tourMeter(a, band, recording, tick, act, scenery) {
       const gap = start - wall
       r.wall.push(gap)
       if (gap > 25 && !repeating) {
+        // Use the same monotonic time as Chrome's display and GPU tracks.
+        performance.mark('rf-gap-' + Math.round(gap * 1000), { startTime: start })
         const list = report.worstGaps
         if (list.length < 20 || gap > list[list.length - 1].ms) {
           list.push({

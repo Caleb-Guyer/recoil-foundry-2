@@ -1,5 +1,6 @@
 import { unpackShots } from './draw-snapshot.js'
 import { battle } from './battle.js'
+import { drawTwins } from './boss.js'
 import { drawDeck } from './train.js'
 import { primeRounds } from './shot-art.js'
 import { discard, storeScene, touchScene } from './world.js'
@@ -65,5 +66,11 @@ self.onmessage = ({ data }) => {
 // the cost on the first playable frame. The preview is never presented.
 primeRounds(ctx)
 for (let i = 0; i < 16; i++) drawDeck(ctx, 0, i / 45.84, i)
+// The Twins, Baron and locomotive share an indexed sprite canvas. Exercise
+// its first pixel upload inside the disposable frame, clear of the edge.
+ctx.save()
+ctx.translate(128, 160)
+drawTwins(ctx, { id: 0, wind: 0, open: 0, health: 1, flash: 0 }, 0)
+ctx.restore()
 surface.transferToImageBitmap().close()
 self.postMessage({ ready: true })

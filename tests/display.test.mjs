@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { frameSeconds, refreshClock, runFrames, stepsDue } from '../display.js'
+import { frameSeconds, refreshClock, runFrames, stepClock, stepsDue } from '../display.js'
 import { Soundtrack } from '../audio.js'
 
 test('A long nominal 60 Hz ride never skips a tick on rounded Chromium clocks', () => {
@@ -37,6 +37,50 @@ test('rounded 240 Hz clock edges stay four refreshes apart on either side of a t
       assert.ok(lag >= -0.0005 && lag <= 1 / 60 + 0.0005)
     }
   }
+})
+
+test('fast combat draws each owed tick separately and catches up after an isolated gap', () => {
+  for (const gap of [16.67, 20.83, 25, 33.34, 45.7, 50.03, 66.6, 100, 116.66, 725, 1187.5]) {
+    for (let phase = 0; phase < 4; phase++) {
+      const due = stepClock()
+      let now = 100,
+        tick = now,
+        lag = 0.001,
+        elapsed = lag,
+        count = 0
+      function frame(ms) {
+        const dt = frameSeconds(now, now + ms)
+        now += ms
+        elapsed += dt
+        lag += dt
+        const n = due(lag, dt, 1, (now - tick) / 1000, true)
+        if (n) {
+          assert.equal(n, 1, 'combined ticks after ' + gap)
+          assert.ok(now - tick >= 12, 'rushed pose after ' + gap)
+          tick = now
+          lag -= n / 60
+          count += n
+        }
+      }
+      for (let i = 0; i < 32 + phase; i++) frame(1000 / 240)
+      frame(gap)
+      for (let i = 0; i < 72; i++) frame(1000 / 240)
+      assert.equal(count, Math.floor((elapsed + 1e-8) * 60))
+    }
+  }
+})
+
+test('recovery cannot accumulate a backlog on a slower clock or leak into menus', () => {
+  for (const [playing, speed, dt] of [[true, 1, 1 / 60], [false, 1, 1 / 240], [true, 0.7, 1 / 240]]) {
+    const due = stepClock()
+    for (let i = 0; i < 8; i++) due(0, 1 / 240, 1, 0, true)
+    assert.equal(due(0.051, 0.05, 1, 0.05, true), 1)
+    const lag = 0.051 - 1 / 60 + dt * speed
+    assert.equal(due(lag, dt, speed, dt, playing), stepsDue(lag, dt, speed, dt))
+  }
+  const normal = stepClock()
+  for (let i = 0; i < 120; i++) normal(1 / 60, 1 / 60, 1, 1 / 60, true)
+  assert.equal(normal(0.051, 0.05, 1, 0.05, true), 3)
 })
 
 test('drift, missed callbacks and speed changes still follow elapsed time', () => {

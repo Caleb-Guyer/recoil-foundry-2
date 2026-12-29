@@ -374,6 +374,8 @@ Version 0.94.1 draws Queen Vesper and Star Reader once per defeat frame on a reu
 
 For a full check, set `OUT` and `TRACE_OUT` to different JSON file paths and run `npm run bench:loop`. After Chrome exits, run `node tests/frame-trace.mjs path/to/trace.json` on the trace. Compare the display intervals for stops 12 and 36 with the corresponding game callback and canvas timings in `OUT`. Short callback times alone can miss stalls in the rest of the rendering pipeline.
 
+For a deeper capture, also set `TRACE_GPU=1` before the run. Allow several GB of free space. Read this larger Chrome trace with `node tests/frame-trace.mjs path/to/trace.json --gpu`. The streaming reader lists up to 20 of the longest intervals spanning at least two ticks. For each interval it reports the greatest overlap with a page callback gap over 25 ms and with GPU or garbage collection calls lasting at least 10 ms. Times ending in `Us` are microseconds. Nested scopes count once. Overlap alone cannot identify a blocking call. Empty entries mean no matching recorded activity met the thresholds. Keep raw traces local because they may include system metadata.
+
 The simulation uses fixed 1/60-second steps. A browser that rounds the refresh period to 16,666 or 16,667 microseconds can otherwise accumulate enough error to skip one update on a steady display. After 600 consecutive callbacks within half a millisecond of 60 Hz, the clock absorbs up to 0.6 ms of accumulated error. Outside that range it keeps the full elapsed time. Pauses and missed callbacks interrupt calibration.
 
 The portable test computes each level's timing percentiles with numeric typed arrays. This avoids running a JavaScript comparison callback thousands of times during the next level's opening frame. The recorded samples, percentile indices and intervals are unchanged. The regular game does not collect those statistics.
@@ -385,6 +387,10 @@ The game warms up both combat renderers and all train liveries before the first 
 The page keeps six full panoramas and the small preview crops. The combat worker can hold all 14 landscapes. When the page needs a panorama again, it asks the worker for copies of the finished layers. Only missing or uncopyable art needs the scenery generator. Closing an unused copy leaves the battle artwork intact.
 
 The game keeps one pending frame request and updates its timestamp if a newer refresh arrives. During combat on very fast displays such as 240 Hz, the drawing worker can present an early picture near the middle of the tick. A finished picture can reach the canvas before the next simulation task. Late frames and mouse aiming bypass this wait.
+
+The drawing worker primes the shared sprite canvas for the Twins, Baron and locomotive on its disposable startup frame. In a cold Chrome replay the first pixel upload took 17.84 ms. Warming that surface keeps the first upload out of the fight.
+
+After a brief stall at high refresh, the game uses spare refreshes to draw pending combat poses individually. At 240 Hz it can show one every three refreshes until the simulation catches up. Repeated stalls, a slower clock, speed changes and menus return to ordinary fixed steps. A pause above four ticks still counts as one simulation step on return so the fight stays playable. The benchmark records the entire pause.
 
 In that high-refresh path, a pending game task can hand off to the next real refresh. The page also prepares a one-shot canvas observation between updates. If the usual animation callback arrives, the game cancels the observation. If that callback goes missing while Chrome still renders the page, the observation supplies the rendering timestamp. Duplicate timestamps are ignored. Other refresh rates keep the existing 24 ms recovery threshold. Timers alone never move the game forward.
 

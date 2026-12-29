@@ -14,7 +14,7 @@ const names = {
 const us = (t) => Math.round(t / 10) / 100
 const round = (n) => Math.round(n * 100) / 100
 const select =
-  /FrameDisplayed|DCompSurfaceImageBacking::EndDraw|DCompPresenter::Present|GetVSyncIntervalIfAvailable|WaitForVSync Sleep|DXGISwapChainImageBacking::Present|D3DImageBacking::PresentSwapChain|campaign-(?:start|end)|control-(?:start|end)|raw-|rf-gap|thread_name/
+  /FrameDisplayed|DCompSurfaceImageBacking::EndDraw|DCompPresenter::Present|GetVSyncIntervalIfAvailable|WaitForVSync Sleep|DXGISwapChainImageBacking::Present|D3DImageBacking::PresentSwapChain|campaign-(?:start|end|loop)|control-(?:start|end)|raw-|rf-gap|rf-stop-|thread_name/
 const longDuration = /"dur"\s*:\s*[1-9]\d{4,}/
 export async function* traceEvents(path) {
   const lines = createInterface({ input: createReadStream(path), crlfDelay: Infinity })
