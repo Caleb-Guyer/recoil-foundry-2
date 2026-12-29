@@ -39,6 +39,7 @@ export function battleDisplay(c, a, host = globalThis, onPaint) {
     else fast = fast === 7 && span < 10.2 ? 6 : 0
     lastRefresh = now
     if (held && now >= due) flush()
+    return fast >= 6 && ready && a.screen === 'play'
   }
   function flush(discard = false) {
     const frame = held

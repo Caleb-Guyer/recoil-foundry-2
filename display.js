@@ -69,6 +69,7 @@ export function runFrames(surface, frame, host = globalThis, onGap, display) {
     timer,
     observer,
     observing = false,
+    fast = false,
     stopped = false,
     recovery = false
   let last = -Infinity,
@@ -96,20 +97,21 @@ export function runFrames(surface, frame, host = globalThis, onGap, display) {
     if (!watch || timer != null || doc.hidden || stopped) return
     timer = host.setTimeout(check, Math.max(1, ms))
   }
+  function observe() {
+    if (observing || !host.ResizeObserver) return
+    observer ??= new host.ResizeObserver(onRender)
+    observing = true
+    observer.observe(surface)
+  }
   function check() {
     timer = null
     if (doc.hidden || stopped) return
     const age = host.performance.now() - delivered
-    // No layout reads or observers on the normal path.
     if (!recovery && age < 24) {
       arm(25 - age)
       return
     }
-    if (!observing && host.ResizeObserver) {
-      observer ??= new host.ResizeObserver(onRender)
-      observing = true
-      observer.observe(surface)
-    }
+    observe()
     // Both browser rendering signals can stop while Web Audio continues.
     // Use the same timer for the 123 ms music lookahead and gamepad edges.
     if (onGap) {
@@ -117,9 +119,12 @@ export function runFrames(surface, frame, host = globalThis, onGap, display) {
       arm(50)
     }
   }
-  function disarm() {
+  function unobserve() {
     if (observing) observer.disconnect()
     observing = false
+  }
+  function disarm() {
+    unobserve()
     if (timer != null) host.clearTimeout(timer)
     timer = null
   }
@@ -134,6 +139,12 @@ export function runFrames(surface, frame, host = globalThis, onGap, display) {
       channel?.port2.close()
       if (pending != null) host.cancelAnimationFrame?.(pending)
       doc.removeEventListener?.('visibilitychange', visibility)
+    } else if (fast && channel && watch && !alternate) {
+      // The normal watchdog waits longer than a tick. During high-rate
+      // combat the channel runs between rendering updates, so we can arm
+      // the next one here. A healthy rAF cancels the observation before
+      // delivery. If rAF drops out, the real canvas update takes its place.
+      observe()
     }
   }
   function onRender() {
@@ -145,27 +156,27 @@ export function runFrames(surface, frame, host = globalThis, onGap, display) {
     present(now, true)
     // Re-observe in a future task. Never resize the canvas or loop within
     // one rendering update. At most one animation callback stays queued.
-    arm(now + 5 - host.performance.now())
+    arm(fast ? 1 : now + 5 - host.performance.now())
   }
   function animation(now) {
     pending = null
     if (stopped || doc.hidden) return
-    if (observing || recovery) disarm()
+    if (recovery) disarm()
+    else unobserve()
     recovery = false
     // A finished bitmap can make this rendering update. Waiting for the
     // message task costs a whole extra refresh on fast displays. Keep new
     // simulation, sound and menu work on the same turn as before.
-    display?.refresh(now)
+    fast = display?.refresh(now) === true
     if (channel) {
       latest = queued === undefined ? now : Math.max(latest, now)
       if (queued === undefined) {
         queuedAt = now
         queued = ++token
         channel.port2.postMessage(queued)
-      } else if (now - queuedAt >= 24) {
-        // The browser can keep rendering while its message queue is
-        // stalled. Use those real refreshes until the task gets a turn.
-        // Its eventual timestamp is deduplicated by present().
+      } else if (now - queuedAt >= 24 || (fast && now > queuedAt)) {
+        // Waiting 24 ms for the task at 240 Hz would skip six refreshes.
+        // Use the next real refresh and deduplicate the eventual task.
         present(now, true)
       }
     } else present(now, false)
@@ -178,6 +189,7 @@ export function runFrames(surface, frame, host = globalThis, onGap, display) {
   }
   function visibility() {
     if (doc.hidden) {
+      fast = false
       queued = undefined
       disarm()
       if (pending != null && host.cancelAnimationFrame) {

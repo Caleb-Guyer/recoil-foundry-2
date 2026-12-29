@@ -415,6 +415,83 @@ test('finished frames get the native refresh before simulation runs on the chann
   assert.equal(releases.length, 4)
 })
 
+test('high-refresh combat keeps the update due immediately after a missed animation callback', () => {
+  const channel = []
+  const d = display({ channel, refresh: () => true })
+  // The original gap started on the third idle refresh after a tick.
+  // Also cover a missed callback starting at every other phase.
+  for (let offset = 0; offset < 4; offset++) {
+    for (let n = 0; n < 4 + offset; n++) {
+      d.advance(1000 / 240)
+      d.native()
+      assert.equal(d.observation, undefined)
+      channel.shift()()
+      assert.ok(d.observation)
+    }
+    const delivered = d.calls.length
+    for (let n = 0; n < 8; n++) {
+      d.advance(1000 / 240)
+      d.render()
+    }
+    assert.equal(d.calls.length, delivered + 8)
+    for (let i = delivered; i < d.calls.length; i++) {
+      assert.equal(d.calls[i][1], true)
+      assert.ok(d.calls[i][0] - d.calls[i - 1][0] < 4.2)
+    }
+    // The original callback is still pending. Resuming on the same
+    // timestamp must never advance gameplay twice.
+    d.native()
+    channel.shift()()
+    assert.equal(d.calls.length, delivered + 8)
+  }
+})
+
+test('high-refresh fallback only uses real render signals and respects hide and speed changes', () => {
+  let fast = true
+  const channel = []
+  const d = display({ channel, refresh: () => fast })
+  d.advance(4)
+  d.native()
+  channel.shift()()
+  const stale = d.observation
+  assert.ok(stale)
+  d.advance(36)
+  assert.deepEqual(d.calls, [[4, false]])
+  d.hidden(true)
+  d.render()
+  stale()
+  assert.equal(d.timer, undefined)
+  assert.equal(d.calls.length, 1)
+  fast = false
+  d.hidden(false)
+  d.advance(16)
+  d.native()
+  channel.shift()()
+  assert.equal(d.observation, undefined)
+  assert.equal(d.calls.length, 2)
+})
+
+test('a delayed task at 240 Hz falls back on the next refresh and is deduplicated', () => {
+  const channel = []
+  const d = display({ channel, refresh: () => true })
+  d.advance(4)
+  d.native()
+  channel.shift()()
+  for (let i = 0; i < 8; i++) {
+    d.advance(4)
+    d.native()
+  }
+  assert.equal(channel.length, 1)
+  assert.equal(d.calls.length, 8)
+  assert.deepEqual(d.calls[1], [12, true])
+  channel.shift()()
+  assert.equal(d.calls.length, 8)
+  d.advance(4)
+  d.native()
+  channel.shift()()
+  assert.deepEqual(d.calls.at(-1), [40, false])
+})
+
 test('a backlogged worker clock keeps only the newest timestamp', () => {
   const channel = []
   const d = display({ channel })

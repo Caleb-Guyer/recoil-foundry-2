@@ -4,7 +4,7 @@
 
 A solo and local co-op action roguelite aboard a runaway train. Fire down to launch yourself, kick wrecks through a crowd, and stack weapons, mutations and freight as you pick your route.
 
-**Desktop playtest v0.94.2** · Work in progress
+**Desktop playtest v0.94.3** · Work in progress
 
 **Main Line** · The first three rivals now build up to their combined attacks over several rounds. Normal gives you a chance to learn the follow-ups before trying Hard on a single attempt. [Read the rival patterns](GUIDE.md#reading-the-follow-ups).
 

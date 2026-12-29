@@ -158,6 +158,21 @@ test('one missed 240 Hz callback keeps the beat, switching refresh rates release
   assert.equal(drawn.length, 3)
 })
 
+test('only a ready combat worker on a fast clock requests proactive recovery', () => {
+  const { display, a, worker } = harness()
+  for (let i = 0; i <= 8; i++) assert.equal(display.refresh(i * 4), false)
+  worker.ready()
+  assert.equal(display.refresh(36), true)
+  a.screen = 'pause'
+  assert.equal(display.refresh(40), false)
+  a.screen = 'play'
+  assert.equal(display.refresh(44), true)
+  assert.equal(display.refresh(60.7), false)
+  for (let i = 0; i <= 8; i++) display.refresh(65 + i * 4)
+  worker.onerror()
+  assert.equal(display.refresh(101), false)
+})
+
 test('a paced bitmap never crosses a reset, worker error or pause', () => {
   for (const event of ['reset', 'error', 'pause']) {
     const { display, a, worker, drawn, closed } = harness()
