@@ -1,5 +1,5 @@
-// Button edges belong to the physical controller, even if it changes
-// player slots when a second pad joins.
+// Button edges belong to a physical controller. Browser indices can have
+// holes and can be reused after a controller disconnects.
 function idlePad() {
   return {
     move: 0,
@@ -103,15 +103,25 @@ function consumeEdges(state, q) {
   }
 }
 
+const muted = { add() {} }
+
+function neutral(held) {
+  return !(held.left || held.right || held.up || held.down || held.aim ||
+    held.a || held.b || held.x || held.y || held.rb || held.lb || held.rt || held.start)
+}
+
 export class Pads {
   constructor() {
     this.previous = new Map()
+    this.seats = []
+    this.two = false
+    this.lost = 0
     // In gameplay Start pauses and B kicks. Both give Escape in menus.
     this.start = false
   }
 
-  capture() {
-    this.poll(false, true)
+  capture(two = this.two) {
+    this.poll(two, true)
   }
 
   clearPending() {
@@ -119,11 +129,84 @@ export class Pads {
     for (const held of this.previous.values()) held.pending = undefined
   }
 
-  sample(two, opening = false, shop = false) {
-    return this.poll(two, false, opening, shop)
+  sample(two, opening = false, shop = false, riding = true) {
+    return this.poll(two, false, opening, shop, riding)
   }
 
-  poll(two, capture, opening = false, shop = false) {
+  // Also called by the browser event. A fast unplug/replug can reuse the
+  // same index and model between two polls, including during a stalled frame.
+  disconnect({ index, id }) {
+    const i = this.seats.findIndex(s => s?.online && s.index === index && s.id === id)
+    if (i < 0) return
+    this.seats[i].online = false
+    this.previous.delete(index)
+    if (i === 0 || this.two) {
+      this.lost |= 1 << i
+      this.clearPending()
+    }
+  }
+
+  // Decide seats when boarding. From then on, reserve a missing seat even
+  // if the survivor is now the only pad or a replacement has a lower index.
+  bind(devices, two, riding, next) {
+    if (!riding || this.two !== two) {
+      this.seats = []
+      this.lost = 0
+    }
+    this.two = two
+    const seats = this.seats
+    for (const s of seats) {
+      if (!s?.online) continue
+      const pad = devices.get(s.index)
+      if (!pad || pad.id !== s.id) this.disconnect(s)
+    }
+    let available
+    for (const entry of devices) {
+      const [index, pad] = entry
+      if (seats[0]?.online && seats[0].index === index) continue
+      if (seats[1]?.online && seats[1].index === index) continue
+      const old = this.previous.get(index)
+      // Do not silently enlist an already-connected third controller.
+      if (riding && old?.ignored && old.id === pad.id) {
+        next.set(index, old)
+        continue
+      }
+      available ??= []
+      available.push(entry)
+    }
+    if (available) this.join(available, two && devices.size === 1, next)
+  }
+
+  // Resolve reservations together. A new device on the old P1 index
+  // must not steal P1 from a returning pad on a new index.
+  join(available, singleCoop, next) {
+    const seats = this.seats
+    const assign = (i, j) => {
+      const [index, pad] = available.splice(j, 1)[0]
+      seats[i] = { index, id: pad.id, online: true, blocked: !!seats[i] }
+    }
+    for (const exact of [true, false]) {
+      for (const [i, seat] of seats.entries()) {
+        if (!seat || seat.online) continue
+        const j = available.findIndex(([index, pad]) => pad.id === seat.id && (!exact || index === seat.index))
+        if (j >= 0) assign(i, j)
+      }
+    }
+    while (available.length) {
+      const [index, pad] = available[0]
+      let i = seats.findIndex(s => s && !s.online && s.index === index)
+      if (i < 0) i = seats.findIndex(s => s && !s.online)
+      if (i < 0 && seats[0] && seats[1]) {
+        next.set(index, { ignored: true, id: pad.id })
+        available.shift()
+        continue
+      }
+      if (i < 0) i = seats[0] || singleCoop ? 1 : 0
+      assign(i, 0)
+    }
+  }
+
+  poll(two, capture, opening = false, shop = false, riding = true) {
     this.start = false
     const players = [idlePad(), idlePad()]
     const press = new Set(),
@@ -133,17 +216,29 @@ export class Pads {
       pads = globalThis.navigator?.getGamepads?.()
     } catch {
       // An embedded page can be denied Gamepad API access.
-      this.clearPending()
-      return { players, press: [] }
+      pads = []
     }
-    let count = 0
-    for (let i = 0; i < (pads?.length || 0) && count < 2; i++) {
+    const devices = new Map()
+    for (let i = 0; i < (pads?.length || 0); i++) {
       const pad = pads[i]
       if (!pad || pad.connected === false || pad.mapping !== 'standard') continue
-      const key = pad.index ?? i
+      devices.set(pad.index ?? i, pad)
+    }
+    this.bind(devices, two, riding, next)
+    for (let i = 0; i < this.seats.length; i++) {
+      const seat = this.seats[i]
+      if (!seat?.online) continue
+      const key = seat.index, pad = devices.get(key)
       const old = this.previous.get(key)
       const previous = old && old.id === pad.id ? old : {}
-      const state = readPad(pad, previous, press, shop)
+      const state = readPad(pad, previous, seat.blocked ? muted : press, shop)
+      next.set(key, state.held)
+      if (seat.blocked) {
+        // Waking a pad often requires pressing A or Start. Require a
+        // release before it can resume, accept a reward or fire a shot.
+        seat.blocked = !neutral(state.held)
+        continue
+      }
       // The title accepts every physical button, including triggers.
       // Never start from analog stick drift. Retain the ordinary edges
       // so a held button cannot immediately confirm a menu option.
@@ -156,14 +251,18 @@ export class Pads {
         if (buttons & ~previous.buttons) press.add('Enter')
         state.held.buttons = buttons
       }
-      if (capture) captureEdges(state, previous)
+      if (capture && !this.lost) captureEdges(state, previous)
       else if (previous.pending) consumeEdges(state, previous.pending)
-      next.set(key, state.held)
-      players[count++] = state.input
+      players[i] = state.input
       if (!capture) this.start ||= state.start
     }
     this.previous = next
-    if (two && count === 1) players.reverse()
-    return { players, press: opening ? (press.has('Enter') ? ['Enter'] : []) : [...press] }
+    const disconnected = this.lost
+    if (disconnected) {
+      if (!capture) this.lost = 0
+      this.start = false
+      press.clear()
+    }
+    return { players, disconnected, press: opening ? (press.has('Enter') ? ['Enter'] : []) : [...press] }
   }
 }

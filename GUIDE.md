@@ -59,7 +59,7 @@ For every ticket, mutation, event and cargo offer, set **Options → Stops → F
 
 On Easy, press X for **Choose gear** if you want to pick your own loadout, try Express or find all the optional pickups from the beginning. Once you clear three legs, reach 90 XP or win a run, Enter goes straight to gear selection. Use **Q** on Easy for **Ride now** on an established career, including when introducing a friend. On a controller, use A to confirm, X for Choose gear and Y for the returning player's Ride now shortcut.
 
-This 69th desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 24 weapon evolutions, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
+The desktop playtest has 14 regions, 18 regular jobs, three secret routes, 14 kinds of machines, four Night Shift variants and 15 bosses. The 24-leg Main Line and 10-leg Express share six stackable mutations, six active cores, seven career ranks, eight weapon mastery tracks, 24 weapon evolutions, 199 regular upgrades, six exclusive heirlooms and 30 kinds of stackable freight.
 
 ## Weapon evolutions
 
@@ -889,7 +889,9 @@ Jump, hold Down and fire to climb. Releasing the trigger lets you fall. The star
 | Buy extra part, switch companion | X | Shared | X |
 | Redraw or change route length in the armory | Q | Shared | Y |
 
-One connected controller in co-op controls P2. Two standard pads control one player each. A shared keyboard can miss simultaneous keys on some hardware. Stay next to a downed partner for 1.05 seconds to bring them back. See rescue costs below. A teammate can set up a mark for your kick. Both pilots share parts, the starting part and scrap. P1 chooses that starter. Each pilot picks their own gun and core. Signature parts work for matching gear. Kick meters recharge independently.
+Start co-op with one standard controller for P2 and a keyboard for P1, or use two pads. A second pad joining a one-pad ride takes P1. If a pad disconnects, combat or the pending reward pauses. The other pilot keeps their pad. Reconnect the missing pad, let go of the buttons, center the sticks and press Start to resume. You can also resume with the keyboard. When using two identical pads, reconnect one at a time in the same ports so the browser can distinguish them.
+
+A shared keyboard can miss simultaneous keys on some hardware. Stay next to a downed partner for 1.05 seconds to bring them back. See rescue costs below. A teammate can set up a mark for your kick. Both pilots share parts, the starting part and scrap. P1 chooses that starter. Each pilot picks their own gun and core. Signature parts work for matching gear. Kick meters recharge independently.
 
 ## Surviving the late train
 
@@ -987,6 +989,10 @@ After the first leg, each outdoor crossing has a one-in-three chance of a surpri
 At regular stops, ride bubbles at Midnight Reef, land on mushrooms to fire homing spores in Glowcap Grove and fire into paired gates in Sunless Court. Split shots through gems in Prism Quarry, ride the wind and lifts of Squall Ridge and catch a falling leaf to send blades across Maple Pass.
 
 ## Progress and saves
+
+**Save + quit** returns you to the title after both the career and the current checkpoint are saved. If the game stays paused with a storage warning, keep this tab open, allow site storage or free space elsewhere, then try Save + quit again. Clearing this site's data deletes your saves. End ride discards the current ride.
+
+**Use one game tab per save.** If progress changes in another tab, the older tab stops writing. Reload the older tab to see the newer save. Unsaved actions in the older tab will be lost. A damaged checkpoint is left out of Continue so you can still open Career. The game keeps a copy of unreadable data before replacing it when storage permits.
 
 Open Career and press Left for Bounties. Pick a defeated midboss with Enter to call it out as the first scheduled fight on your next new ride. Select it again to cancel. The choice lasts for one ride and Same Seed preserves it. Old trophies unlock rematches, even if the original victory predates the separate knockout counters. Another press of Left opens Machines with regional portraits, counts and counters. Right from Career leads to mastery and statistics. Clear a leg for 10 XP, a boss for 30 XP. Overtime adds 5 XP. A side job gives 9 scrap and 10 XP on clear. Finish three side jobs to unlock Rewind, scrap 90 machines to open Salvager and beat three bosses for Gravity Well.
 

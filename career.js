@@ -13,9 +13,9 @@ export function mergeCareer(prof, data) {
   const input = JSON.parse(data)
   if (
     input?.format !== format ||
-    !input.profile ||
-    !Array.isArray(input.profile.parts) ||
+    !Array.isArray(input.profile?.parts) ||
     typeof input.profile.mastery !== 'object' ||
+    Array.isArray(input.profile.mastery) ||
     !input.profile.mastery
   )
     throw Error('Invalid file')
@@ -73,8 +73,11 @@ export function backup(a, key, save) {
         if (!f) return
         try {
           if (f.size > 262144) throw Error()
-          a.prof = mergeCareer(a.prof, await f.text())
-          if (a.g) a.g.profile = a.prof
+          const text = await f.text()
+          // The player can leave Career, start practice or finish another
+          // import before this read resolves. Never replace a ride's profile.
+          if (a.screen !== 'records' || a.g) return
+          a.prof = mergeCareer(a.prof, text)
           save(a)
           notice(a.offline ? 'CAREER LOADED FOR THIS SESSION' : 'CAREER MERGED   BEST RECORDS KEPT')
         } catch {

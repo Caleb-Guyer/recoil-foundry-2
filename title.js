@@ -68,8 +68,8 @@ function checkpointNote(c, g) {
 function status(c, a) {
   const job = jobs[a.opts.rematch]
   if (a.offline || job || a.prof.xp) {
-    const label = a.offline ? 'SAVES' : job ? 'Rematch' : ranks[rank(a.prof)][1]
-    const value = a.offline ? 'UNAVAILABLE' : job ? job[0] : a.prof.xp + ' XP'
+    const label = a.staleSave ? 'NEW SAVE' : a.offline ? 'SAVES' : job ? 'Rematch' : ranks[rank(a.prof)][1]
+    const value = a.staleSave ? 'RELOAD TAB' : a.offline ? 'UNAVAILABLE' : job ? job[0] : a.prof.xp + ' XP'
     if (!a.offline && !job) {
       const [xp] = ranks[rank(a.prof)],
         next = ranks[rank(a.prof) + 1]?.[0]

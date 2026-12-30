@@ -149,6 +149,11 @@ for (const command of tape.actions) {
       const summary = [g.level, g.job, g.scene, frames, g.players.map(p => p.hp)]
       assert.deepEqual(summary, tape.legs[legs.length])
       legs.push(summary)
+      // This detached surface has no browser presentation step. Release
+      // the previous leg's native draw list and let Node run finalizers
+      // between legs, without advancing the simulation or skipping checks.
+      c.canvas.width = 512
+      await new Promise(resolve => setImmediate(resolve))
       frames = 0
     }
   } else {

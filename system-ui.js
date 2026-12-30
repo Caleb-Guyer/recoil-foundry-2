@@ -261,7 +261,7 @@ export function options(c, a) {
   c.restore()
   at(c, 344, 88, 3, () => radio(c, t, level))
   rail(c, 276, 288)
-  heading(c, 'Options', a.offline ? 'Saves unavailable' : 'Local settings', '', a,
+  heading(c, 'Options', a.staleSave ? 'Save changed / Reload tab' : a.offline ? 'Saves unavailable' : 'Local settings', '', a,
     (c, a) => backButton(c, a, 'Escape', 6))
   const [title, one, two] = help[a.cursor]
   r(c, 276, 169, 236, 119, panel)
@@ -472,12 +472,14 @@ export function pauseMenu(c, a) {
     intro = simpleRide(g) && !a.pausedStop,
     t = titleTime(a)
   r(c, 0, 0, 512, 288, ink)
-  const title = g.practice ? (a.practiceSlow ? 'Practice / Half speed' : 'Practice') : 'Paused'
+  const title = a.padLost
+    ? (a.padLost === 3 ? 'Pads disconnected' : 'P' + a.padLost + ' disconnected')
+    : g.practice ? (a.practiceSlow ? 'Practice / Half speed' : 'Practice') : 'Paused'
   const stop = g.guardian?.name || g.siding?.name || jobs[g.job][0]
   const difficulty = rulesFor(g).name
   if (g.loop && !g.practice) heading(c, title, difficulty + '  /  Loop ' + g.loop, stop, a)
   else heading(c, title, difficulty + '  /  ' + stop, '', a)
-  if (!g.practice) trip(c, g, 123, 15, 108)
+  if (!g.practice && !a.padLost) trip(c, g, 123, 15, 108)
   menu(c, a, 9, 43, 151, 25)
   r(c, 19, 174, 130, 1, rule)
   cog(c, 24, 191)
@@ -494,7 +496,8 @@ export function pauseMenu(c, a) {
   const cue = g.practice
     ? 'Practice does not affect XP or career progress.'
     : a.offline
-      ? 'Saves unavailable'
+      ? (a.staleSave ? 'Save changed in another tab. Reload for the latest ride.'
+        : 'Not saved. Check browser storage and retry Save + quit.')
       : a.pausedStop
         ? 'Continue returns to this choice.'
         : a.cursor === 3
@@ -541,8 +544,16 @@ export function confirmQuit(c, a) {
   rail(c, 272, 288)
   heading(c, 'Paused', scenes[g.scene] + '  /  ' + jobs[g.job][0], '', a)
   text(c, 'End this ride?', 23, 69, sun, 2, 'left', 1)
-  text(c, 'This deletes the checkpoint for', 23, 101, cream)
-  text(c, 'leg ' + g.level + ' of ' + total(g) + '. Career progress stays.', 23, 115, cream)
+  if (a.staleSave) {
+    text(c, 'Only this tab will end its ride.', 23, 101, cream)
+    text(c, 'The newer save stays intact.', 23, 115, cream)
+  } else if (a.offline) {
+    text(c, 'Saves unavailable.', 23, 101, coral)
+    text(c, 'Unsaved progress will be lost.', 23, 115, cream)
+  } else {
+    text(c, 'This deletes the checkpoint for', 23, 101, cream)
+    text(c, 'leg ' + g.level + ' of ' + total(g) + '. Career progress stays.', 23, 115, cream)
+  }
   menu(c, a, 10, 149, 210, 31)
 }
 

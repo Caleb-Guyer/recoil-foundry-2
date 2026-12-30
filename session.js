@@ -10,8 +10,8 @@ import { heirlooms } from './heirlooms.js'
 import { mutationKeys, mutations, carried } from './mutations.js'
 import { sidingOffer, visitedSidings } from './sidings.js'
 import { drills, practiceFight, practiceBosses, practiceLegs } from './practice.js'
-import { validDispatch } from './dispatches.js'
-import { decide, itinerary, stories } from './signals.js'
+import { decide, itinerary } from './signals.js'
+import { loadSaves, saveCareer, saveRun, discardRun, checkSaves } from './saves.js'
 import { backup } from './career.js'
 import { freightItems, freightPairs } from './freight.js'
 import {
@@ -33,7 +33,7 @@ import {
 } from './catalog.js'
 import { cores } from './cores.js'
 import { start, choose, extra, reroll, claim, claimHeirloom, canLoop, loopRide } from './run.js'
-import { fresh, guns, mods, allJobs as jobs, loopBosses, companions, unlocked, blank, pick } from './catalog.js'
+import { fresh, guns, mods, allJobs as jobs, companions, unlocked, blank, pick } from './catalog.js'
 import { step } from './sim.js'
 import { wardrobe, equipped, dress } from './looks.js'
 import { skinRows, skinItems, editSkin, equipSkin, fittedIndex, moveShop, moveTile, testGun } from './fitting.js'
@@ -56,27 +56,11 @@ export function playSpeed(a) {
   return a.screen === 'play' && a.g?.practice && a.practiceSlow ? 0.5 : 1
 }
 const nextSeed = () => Math.floor(Math.random() * 900000) + 100000
-const saveKey = 'rf2.express.1'
-const get = (k) => {
-  try {
-    return JSON.parse(localStorage.getItem(saveKey + k))
-  } catch {
-    return null
-  }
-}
-function store(a, k, data, { encoded = false } = {}) {
-  try {
-    localStorage.setItem(saveKey + k, encoded ? data : JSON.stringify(data))
-    a.offline = false
-  } catch {
-    a.offline = true
-  }
-}
 export function save(a) {
   const { looks, ...opts } = a.opts
   updateRewards(a)
   const seenRewards = [...a.owned].filter(k => !a.newRewards?.includes(k))
-  store(a, '', { prof: a.prof, opts, wardrobe: a.wardrobe, seenRewards })
+  saveCareer(a, { prof: a.prof, opts, wardrobe: a.wardrobe, seenRewards })
   if (a.g) a.g.dirty = false
 }
 // Most departures are replaced by the next ticket before anyone uses the
@@ -140,7 +124,7 @@ function checkpoint(a) {
   // Keep the in-memory retry even when the browser refuses the storage write.
   const json = JSON.stringify(copy)
   rememberCheckpoint(a, json)
-  store(a, '.run', json, { encoded: true })
+  saveRun(a, json)
 }
 // Resuming a ticket can land between two pilots' picks. Each accepted
 // choice checkpoints the remaining queue before the next screen opens.
@@ -194,7 +178,7 @@ function restore(a) {
     // counters, so restoring cannot roll back an existing career.
     if (!g.bossBase || !['kills', 'air', 'kicks', 'bosses'].every((k) => Number.isFinite(g.bossBase[k]))) {
       g.bossBase = a.check.bossBase = fightTotals(a.prof)
-      store(a, '.run', a.check)
+      saveRun(a, JSON.stringify(a.check))
     }
     g.profile = { ...a.prof, ...fightTotals(g.bossBase) }
     delete g.bossBase
@@ -230,12 +214,13 @@ function restore(a) {
   open(a, nextStop(g))
 }
 export function model() {
-  const prefs = get('')
-  let a = {
+  const a = { offline: false }
+  const { prefs, check } = loadSaves(a)
+  Object.assign(a, {
     g: null,
     prof: { ...fresh(), ...prefs?.prof, difficultyClears: clearCount(prefs?.prof) },
     opts: { ...config, ...prefs?.opts },
-    check: get('.run'),
+    check,
     screen: 'title',
     cursor: 0,
     t: 0,
@@ -244,7 +229,6 @@ export function model() {
     bounds: [],
     two: false,
     difficulty: 0,
-    offline: false,
     mouse: null,
     seed: 0,
     totalLegs: 24,
@@ -255,63 +239,12 @@ export function model() {
     practiceSlow: false,
     practiceLeg: practiceLegs[0],
     drill: 0,
-  }
+  })
   if (!prefs?.prof?.mastery) {
     a.prof.expressTime = a.prof.bestTime || 0
     a.prof.bestTime = 0
   }
   const g = a.check
-  if (
-    !g ||
-    !['draft', 'play'].includes(g.mode) ||
-    (g.mode === 'draft' &&
-      !(g.choices?.length === 3 && g.choices.every((c) => ticketStock[c.id] && jobs[c.job]))) ||
-    !jobs[g.job] ||
-    (!g.loop && (loopBosses.includes(g.job) || g.choices?.some?.((c) => loopBosses.includes(c?.job)) ||
-      g.contraband?.length || g.signal?.id === 'outlaw')) ||
-    (g.signal && !(stories[g.signal.id] && g.signal.choices?.length === 2) &&
-      !validDispatch(g, g.signal)) ||
-    (g.loop && (!Number.isSafeInteger(g.loop) || g.loop < 0 || !g.origin || !Array.isArray(g.pursuers))) ||
-    !g.m ||
-    !Object.keys(g.m).every((k) => mods[k]) ||
-    (g.prize &&
-      !(
-        Array.isArray(g.prize) &&
-        g.prize.length === 2 &&
-        g.prize.every((k) => mods[k]?.[2] === 'trophy')
-      )) ||
-    ![10, 24].includes(total(g)) ||
-    !(g.level >= 1 && g.level <= total(g)) ||
-    ![
-      'gates',
-      'foes',
-      'tiles',
-      'players',
-      'shots',
-      'wrecks',
-      'enemy',
-      'delays',
-      'fx',
-      'blasts',
-      'path',
-      'gaps',
-      'drops',
-      'traps',
-      'track',
-      'sounds',
-      'unlock',
-    ].every((k) => Array.isArray(g[k])) ||
-    ![1, 2].includes(g.players.length) ||
-    !g.players.every((p) => p && gunList.includes(p.gun) && Number.isFinite(p.x + p.y + p.hp)) ||
-    !g.gates.every(
-      (d) =>
-        d?.target &&
-        (d.target.kind === 'key'
-          ? g.drops.some((v) => v.kind === 'key' && v.x === d.target.x)
-          : g.foes.some((e) => e.uid === d.target.uid)),
-    )
-  )
-    a.check = null
   // Old saves predate the ladder. Preserve an in-progress Overtime ride,
   // but never turn it into an unlock for a tier the crew has not cleared.
   if (a.check) {
@@ -895,7 +828,7 @@ export function act(a, key, index) {
       g.pin = g.pin === row ? null : row
       if (a.check) {
         a.check.pin = g.pin
-        store(a, '.run', a.check)
+        saveRun(a, JSON.stringify(a.check))
       }
     }
     click(a)
@@ -1097,10 +1030,12 @@ export function act(a, key, index) {
     else if (g.practice && k === 4) exitPractice(a)
     else if (k === 3) {
       save(a)
-      if (!a.offline) {
+      // Verify the persisted pair after retrying any pending checkpoint.
+      // Do not replace a departure with a half-completed combat frame.
+      if (!a.offline && checkSaves(a)) {
         a.g = null
         open(a, 'title')
-      } else click(a, 'warning')
+      } else return click(a, 'warning')
     } else if (k === 4) open(a, 'confirm')
     else {
       a.ret = ['pause', k]
@@ -1112,11 +1047,14 @@ export function act(a, key, index) {
   if (s === 'confirm' && (ok || back)) {
     if (back) open(a, 'pause', 4)
     else if (k === 0) resume(a)
-    else {
+    else if (discardRun(a)) {
       a.g = null
       a.check = null
-      store(a, '.run', null)
       open(a, 'title')
+    } else {
+      open(a, 'pause', 4)
+      click(a, 'warning')
+      return
     }
     click(a)
     return
@@ -1204,7 +1142,7 @@ export function tick(a, commands = [], boarding = false) {
   }
   if (g.letterCredited && !a.check?.letterCredited && a.check) {
     a.check.letterCredited = true
-    store(a, '.run', a.check)
+    saveRun(a, JSON.stringify(a.check))
   }
   if (g.mode === 'draft') {
     if (!a.opts.fullStops) planStop(g)
@@ -1223,11 +1161,11 @@ export function tick(a, commands = [], boarding = false) {
     if (a.lastFinal && g.mode === 'dead' && (g.bossRetries || 0) < retries) {
       if (Number.isFinite(retries)) {
         a.check.bossRetries = (g.bossRetries || 0) + 1
-        store(a, '.run', a.check)
+        saveRun(a, JSON.stringify(a.check))
       }
     } else {
       a.check = null
-      store(a, '.run', null)
+      saveRun(a, 'null')
     }
     open(a, 'over')
   }

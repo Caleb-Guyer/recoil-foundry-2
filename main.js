@@ -1,6 +1,7 @@
 import { preparePresentation, combatDisplay } from './presentation.js'
 import { runFrames, refreshClock, stepClock } from './display.js'
 import { model, act, tick, pause, playSpeed } from './session.js'
+import { checkSaves } from './saves.js'
 import { highestUnlocked } from './difficulty.js'
 import { render } from './ui.js'
 import { Soundtrack, bossMood, bossIntroFrames } from './audio.js'
@@ -62,7 +63,7 @@ surface.setAttribute?.(
 )
 let mouse = (a.mouse = { x: 0, y: 0, active: false }),
   fire = false
-capturePad = () => pads.capture()
+capturePad = () => pads.capture(a.two)
 function clearInputs() {
   inputRevision++
   pads.clearPending()
@@ -85,11 +86,25 @@ function send(key, index) {
   const from = a.screen
   motion.interact()
   act(a, key, index)
+  if (!a.g || a.screen === 'play' || (from === 'pause' && a.g.mode === 'draft' && !a.pausedStop))
+    a.padLost = 0
   entrances.observe()
   motion.sync(key)
   if (from !== a.screen) clearInputs()
   keepDisplay(focused && a.screen, true)
 }
+function samplePads() {
+  const pad = pads.sample(a.two, !!a.intro, a.screen === 'skins', !!a.g)
+  if (pad.disconnected) {
+    clearInputs()
+    // KeyP pauses both combat and pending choices, including the back
+    // page of a splice. It cannot confirm an item or resume a paused game.
+    if (a.screen !== 'pause') send('KeyP')
+    if (a.screen === 'pause') a.padLost |= pad.disconnected
+  }
+  return pad
+}
+window.addEventListener('gamepaddisconnected', e => pads.disconnect(e.gamepad))
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft', 'Backspace'].includes(e.code))
@@ -200,17 +215,23 @@ function onBlur() {
   band.update('pause')
 }
 window.addEventListener('blur', onBlur)
+window.addEventListener('storage', (e) => {
+  if (!checkSaves(a, e.key) && a.screen === 'play' && !a.g.practice) {
+    clearInputs()
+    pause(a)
+  }
+})
 window.addEventListener('focus', () => {
   focused = true
   // Buttons already held on return aren't a fresh Start or confirmation.
-  pads.sample(a.two, !!a.intro)
+  samplePads()
   last = 0
 })
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) onBlur()
   else {
     focused = document.hasFocus?.() ?? true
-    pads.sample(a.two, !!a.intro)
+    samplePads()
     last = 0
   }
 })
@@ -328,7 +349,7 @@ function frame(now, alternate) {
       continue
     }
     const startingScreen = a.screen,
-      pad = pads.sample(a.two, !!a.intro, startingScreen === 'skins')
+      pad = samplePads()
     if (pad.press.length) band.unlock()
     if (a.screen !== 'play') {
       if (pad.press.length) {

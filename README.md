@@ -4,7 +4,9 @@
 
 A solo and local co-op action roguelite aboard a runaway train. Fire down to launch yourself, kick wrecks through a crowd, and stack weapons, mutations and freight as you pick your route.
 
-**Desktop playtest v0.94.5** · Work in progress
+**Desktop playtest v0.95.0** · Work in progress
+
+**Save and controller update** · Save + quit retries an unsaved checkpoint before leaving the ride. If it stays paused, check browser storage and try again. If another tab has changed your save, reload the older tab to see the latest progress. A disconnected controller pauses combat or the pending reward and keeps the other pilot on their own pad. Reconnect, release the buttons and center the sticks before resuming. [More about saves](GUIDE.md#progress-and-saves)
 
 **Main Line** · The first three rivals now build up to their combined attacks over several rounds. Normal gives you a chance to learn the follow-ups before trying Hard on a single attempt. [Read the rival patterns](GUIDE.md#reading-the-follow-ups).
 
@@ -43,6 +45,8 @@ Progress saves in the browser on this site. Local files and other devices use se
 Use Node.js 24.4 or newer. Run `npm install`, then `npm run build` to create the standalone **Recoil Foundry 2.html**. Run `npm test` for the automated tests. The [guide](GUIDE.md) includes controls, progression, balancing tools and performance checks.
 
 Run `npm run test:hud` to compare the battle renderer's small text against the pixel font in headless Chrome. Set `CHROME` to use another Chromium executable.
+
+Run `npm run test:storage` for a passive headless Chrome check with an isolated origin. It fills the temporary profile's storage, retries a co-op save, reloads, simulates a controller disconnect and opens a second tab to test conflicting saves. The page uses in-memory controls.
 
 ## Publish an update
 

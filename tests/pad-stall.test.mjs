@@ -150,7 +150,7 @@ test('Start reaches the next gameplay tick once without creating a menu command'
   assert.equal(pads.start, false)
 })
 
-test('edges follow physical pads as co-op seats change, including identical models', (t) => {
+test('captured taps stay with identical pads and never transfer across a disconnect', (t) => {
   const p = controller(0)
   const { pads, connected } = setup(t, p)
   p.buttons[5] = 1
@@ -169,8 +169,157 @@ test('edges follow physical pads as co-op seats change, including identical mode
   pads.capture()
   p.buttons[0] = 0
   q.connected = false
-  const soloPad = pads.sample(true).players
-  assert.ok(!soloPad[0].jump && soloPad[1].jump)
+  const loss = pads.sample(true)
+  assert.equal(loss.disconnected, 2)
+  assert.ok(loss.players.every(u => !u.jump))
+  p.buttons[0] = 1
+  const fresh = pads.sample(true)
+  assert.equal(fresh.disconnected, 0)
+  assert.ok(fresh.players[0].jump && !fresh.players[1].jump)
+})
+
+for (const missing of [0, 1]) {
+  test('losing P' + (missing + 1) + ' never moves the surviving co-op pilot', (t) => {
+    const { pads, connected } = setup(t, controller(1), controller(4))
+    connected[0].axes[0] = -1
+    connected[1].axes[0] = 1
+    const moves = () => pads.sample(true).players.map(u => u.move)
+    assert.deepEqual(moves(), [-1, 1])
+
+    const survivor = connected[1 - missing]
+    connected[missing] = null
+    survivor.buttons = { 0: 1, 9: 1 }
+    const loss = pads.sample(true)
+    assert.equal(loss.disconnected, missing + 1)
+    assert.deepEqual(loss.press, [])
+    assert.equal(pads.start, false)
+    assert.equal(loss.players[missing].move, 0)
+    assert.equal(loss.players[1 - missing].move, survivor.axes[0])
+    assert.equal(pads.sample(true).disconnected, 0)
+    survivor.buttons = []
+
+    // Reconnect in a different browser slot, ahead of the surviving pad.
+    const replacement = controller(0, 'Replacement')
+    connected.splice(0, 2, replacement, null, survivor)
+    replacement.buttons = { 0: 1, 9: 1, 5: 1, 7: 1 }
+    replacement.axes[2] = 1
+    for (let i = 0; i < 3; i++) {
+      const state = pads.sample(true)
+      assert.equal(state.disconnected, 0)
+      assert.deepEqual(state.press, [])
+      assert.equal(pads.start, false)
+      assert.ok(!state.players[missing].jump && !state.players[missing].fire)
+    }
+    replacement.buttons = []
+    replacement.axes[2] = 0
+    pads.sample(true)
+    replacement.axes[0] = missing ? 1 : -1
+    replacement.buttons[9] = 1
+    assert.deepEqual(moves(), [-1, 1])
+    assert.equal(pads.start, true)
+    assert.deepEqual(moves(), [-1, 1])
+    assert.equal(pads.start, false)
+  })
+}
+
+test('a single co-op controller keeps P2 on late join, a new ride resets the layout', (t) => {
+  const p = controller(2)
+  const { pads, connected } = setup(t, null, p)
+  p.axes[0] = 1
+  const moves = (riding = true) => pads.sample(true, false, false, riding).players.map(u => u.move)
+  assert.deepEqual(moves(), [0, 1])
+  const q = controller(3)
+  q.axes[0] = -1
+  connected.push(q)
+  assert.deepEqual(moves(), [-1, 1])
+  p.connected = false
+  assert.equal(pads.sample(true).disconnected, 2)
+  assert.deepEqual(moves(), [-1, 0])
+  assert.deepEqual(moves(false), [0, -1])
+  assert.deepEqual(moves(), [0, -1])
+  assert.deepEqual(pads.sample(false).players.map(u => u.move), [-1, 0])
+})
+
+test('two lost pads pause once, reversing reconnect order preserves model reservations', (t) => {
+  const p = controller(1, 'Blue'), q = controller(3, 'Green')
+  const { pads, connected } = setup(t, p, q)
+  pads.sample(true)
+  p.buttons[9] = 1
+  pads.capture()
+  connected.length = 0
+  pads.capture()
+  pads.capture()
+  q.index = 1
+  connected.push(q)
+  pads.capture()
+  const state = pads.sample(true)
+  assert.equal(state.disconnected, 3)
+  assert.deepEqual(state.press, [])
+  assert.equal(pads.start, false)
+  p.index = 3
+  p.buttons = []
+  connected.push(p)
+  pads.sample(true)
+  p.buttons[5] = 1
+  q.buttons[3] = 1
+  const pair = pads.sample(true)
+  assert.equal(pair.disconnected, 0)
+  assert.ok(pair.players[0].kick && !pair.players[0].special)
+  assert.ok(pair.players[1].special && !pair.players[1].kick)
+})
+
+test('a fast same-model reconnect between polls cannot confirm a menu with Start or A', (t) => {
+  const p = controller(0)
+  const { pads } = setup(t, p)
+  p.buttons = { 0: 1, 9: 1 }
+  pads.disconnect(p)
+  assert.equal(pads.sample(false).disconnected, 1)
+  assert.deepEqual(pads.sample(false).press, [])
+  p.buttons[9] = 0
+  assert.deepEqual(pads.sample(false).press, [])
+  p.buttons = []
+  pads.sample(false)
+  p.buttons[0] = 1
+  assert.deepEqual(pads.sample(false).press, ['Enter'])
+})
+
+test('a replacement cannot steal a known pilot when two pads change indices at once', (t) => {
+  const p = controller(0, 'Blue')
+  const { pads, connected } = setup(t, p, controller(1, 'Green'))
+  pads.sample(true)
+  p.index = 1
+  connected.splice(0, 2, controller(0, 'Orange'), p)
+  assert.equal(pads.sample(true).disconnected, 3)
+  p.axes[0] = 1
+  connected[0].axes[0] = -1
+  assert.deepEqual(pads.sample(true).players.map(u => u.move), [1, -1])
+})
+
+test('unused pads never pause solo or take over a missing co-op seat', (t) => {
+  const p = controller(0), q = controller(1), extra = controller(2)
+  const { pads } = setup(t, p, q, extra)
+  q.connected = false
+  assert.equal(pads.sample(false).disconnected, 0)
+  q.connected = true
+  pads.sample(true)
+  extra.axes[0] = 1
+  extra.buttons[0] = 1
+  q.connected = false
+  assert.equal(pads.sample(true).disconnected, 2)
+  const state = pads.sample(true)
+  assert.deepEqual(state.press, [])
+  assert.equal(state.players[1].move, 0)
+})
+
+test('loss of API access pauses active pilots once but never traps keyboard-only play', (t) => {
+  const { pads, api } = setup(t, controller(0))
+  const getGamepads = api.getGamepads
+  api.getGamepads = () => { throw Error('Gamepad policy') }
+  assert.equal(pads.sample(false).disconnected, 1)
+  assert.equal(pads.sample(false).disconnected, 0)
+  assert.equal(new Pads().sample(true).disconnected, 0)
+  api.getGamepads = getGamepads
+  assert.equal(pads.sample(false).disconnected, 0)
 })
 
 test('clearing pending input drops old taps without treating held buttons as new presses', (t) => {

@@ -1,4 +1,11 @@
-RECOIL FOUNDRY 2    /    WINDOWS    /    0.94.5
+RECOIL FOUNDRY 2    /    WINDOWS    /    0.95.0
+
+Use one game tab per save. If Save + quit stays paused, check browser
+storage and try again before closing the game. A newer save in another
+tab is protected. Reload the old tab to pick up the newer progress.
+
+If a controller disconnects, reconnect it, release the buttons and
+center both sticks. Press Start to resume. The other pilot keeps their pad.
 
 Press any key, click the game or press a controller button to open the menu.
 In Skins, pick P1 or P2 and choose an outfit slot above the grid.
