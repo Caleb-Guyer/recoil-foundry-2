@@ -1,4 +1,10 @@
-RECOIL FOUNDRY 2    /    WINDOWS    /    0.95.0
+RECOIL FOUNDRY 2    /    WINDOWS    /    PUBLIC BETA 0.96.0
+
+After a ride, open Feedback from the title, pause or results screen.
+You can also use https://forms.gle/e1kuRxt36xFg5Hwd7 on your phone.
+In co-op, please answer separately. Your partner can submit another
+response on the same device. The optional pair code links your answers.
+The game works offline. Feedback opens Google Forms and needs internet.
 
 Use one game tab per save. If Save + quit stays paused, check browser
 storage and try again before closing the game. A newer save in another

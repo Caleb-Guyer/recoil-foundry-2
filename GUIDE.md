@@ -1,5 +1,11 @@
 # Recoil Foundry 2
 
+**Public beta v0.96** · [Play in a desktop browser](https://caleb-guyer.github.io/recoil-foundry-2/) · [Share feedback](https://forms.gle/e1kuRxt36xFg5Hwd7)
+
+After your ride, choose **Feedback** on the title, pause or results screen. On a keyboard, use Tab to focus the link and Enter to open it, or Esc to go back. You can also open the form on a phone. Only the survey needs a connection when playing the downloaded game.
+
+If this was your first ride, tell us where you hesitated. In co-op, answer for yourself and let your partner give their own take. To match both sides of one ride, make up the same optional six-character code. Leave out names and contact details. If something broke, the seed and leg on the pause or result screen help us reproduce it.
+
 Open **Recoil Foundry 2.html** in a desktop browser. Press any key, click the game or press a controller button to reveal the menu. Calm mode or your system's reduced motion setting replaces the camera move with a short fade. Choose **Ride solo** or **Local co-op**. On a new career, press Enter on **Easy** to ride with a ready-made kit. P1 has Service and bombs. P2 has Buckshot and a blade.
 
 Click a control to use it, or move with the arrows or D-pad and confirm with Enter or A. Use the top-left arrow, Esc or the controller's B button to go back. **Boss practice** is on the main menu. In **Career**, select a tab to jump straight to it.

@@ -5,6 +5,7 @@ import { evolutions, evolved } from './evolutions.js'
 import { sidingHint } from './sidings.js'
 import { receipt } from './cosmetics.js'
 import { simpleRide } from './onboarding.js'
+import { feedbackURL } from './beta.js'
 import { rect as r, cream, mint, text, disk, line } from './ink.js'
 import { canLoop } from './run.js'
 import { pace } from './pursuit.js'
@@ -19,6 +20,7 @@ import {
   blade,
   heading,
   action,
+  feedbackButton,
   turnButton,
   backButton,
   badge,
@@ -489,7 +491,10 @@ export function pauseMenu(c, a) {
   text(c, (seed.length > 7 ? '#' : 'Seed ') + seed, 19, 207, fog)
   if (!g.practice) text(c, 'Danger ' + pace(g), 148, 207, pace(g) >= 6 ? coral : mint, 1, 'right')
   else text(c, 'Leg ' + g.level, 148, 207, sun, 1, 'right')
-  action(c, a, 'KeyR', 'Journal  >', 16, 224, 135, 23)
+  if (feedbackURL) {
+    action(c, a, 'KeyR', 'Journal >', 16, 224, 62, 23)
+    feedbackButton(c, a, 82, 224, 69)
+  } else action(c, a, 'KeyR', 'Journal  >', 16, 224, 135, 23)
   loadout(c, a, t, intro)
   r(c, 0, 252, 512, 36, panel)
   r(c, 18, 252, 476, 1, rule)
@@ -726,6 +731,10 @@ export function end(c, a) {
   action(c, a, 'KeyR', 'Journal >', 85, 46, 72, 22)
   score(c, g)
   progress(c, a, win)
+  if (feedbackURL) {
+    feedbackButton(c, a, 20, 257, 86)
+    text(c, 'Beta 0.96', 229, 264, fog, 1, 'right')
+  }
   const retry = canRetryBoss(a)
   const looping = canLoop(g), tight = retry || looping
   menu(c, a, 276, tight ? 169 : 174, 197, tight ? 22 : 26)

@@ -6,7 +6,8 @@ import { logo } from './logo.js'
 import { outfit, resolveLook } from './looks.js'
 import { poster } from './poster.js'
 import { invitation } from './departure.js'
-import { ink, sun, fog, type, blade, backButton, rule } from './panels.js'
+import { ink, sun, fog, type, blade, backButton, rule, feedbackButton } from './panels.js'
+import { feedbackURL } from './beta.js'
 
 const symbols = {
   'Boss practice': '0180 07e0 1ff8 399c 318c 6186 ffff ffff 6186 318c 399c 1ff8 07e0 0180',
@@ -150,6 +151,12 @@ function menu(c, a, bind, reveal = 1) {
   }
   if (replace) backButton(c, a)
   status(c, a)
+  if (!replace) {
+    const x = feedbackURL ? 358 : 431
+    r(c, x, 10, 500 - x, 23, ink)
+    text(c, 'Beta 0.96', x + 8, 17, fog)
+    if (feedbackURL) feedbackButton(c, a, 426, 10, 74)
+  }
   if (reveal < 1) c.restore()
 }
 

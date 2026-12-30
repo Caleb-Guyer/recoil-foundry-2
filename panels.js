@@ -116,13 +116,24 @@ function face(c, a, key, i, x, y, w, h, style) {
   r(c, x, y, w, h, color)
   r(c, x, y, w, 1, contact ? cream : hot ? '#ffdf80' : style === 'active' ? '#a1fff0' : '#414665')
   r(c, x, y + h - 2, w, 2, hot ? '#c97330' : style === 'active' ? '#228879' : '#0b0d1e')
-  bound(a, i, x, y, w, h, key)
+  if (!a.intro) bound(a, i, x, y, w, h, key)
   return hot || style === 'active' ? ink : cream
 }
 
 export function action(c, a, key, label, x, y, w, h = 22, style = 'normal', i = null) {
   const col = face(c, a, key, i, x, y, w, h, style)
   text(c, label, x + Math.floor(w / 2), y + Math.floor((h - 8) / 2), col, 1, 'center')
+}
+
+export function feedbackButton(c, a, x, y, w) {
+  const col = face(c, a, 'feedback', null, x, y, w, 23, 'quiet')
+  const left = x + Math.floor((w - 60) / 2)
+  text(c, 'Feedback', left, y + 7, col)
+  // Arrow leaving the panel marks a link to another tab, not another stop.
+  const arrow = col === ink ? ink : mint
+  r(c, left + 53, y + 7, 7, 2, arrow)
+  r(c, left + 58, y + 7, 2, 7, arrow)
+  for (let i = 0; i < 6; i++) r(c, left + 52 + i, y + 13 - i, 2, 2, arrow)
 }
 
 export function turnButton(c, a, key, dir, x, y, w = 23, h = 22) {

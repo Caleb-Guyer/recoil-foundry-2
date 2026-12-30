@@ -1,11 +1,18 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
-<meta name="version" content="0.95.0">
+<meta name="version" content="0.96.0">
+<meta name="theme-color" content="#121327">
+<meta name="description" content="Stop a runaway train in Recoil Foundry 2. Play the public beta solo or in local co-op in your desktop browser.">
+<meta property="og:image" content="https://caleb-guyer.github.io/recoil-foundry-2/beta/ride.png">
+<meta property="og:title" content="Recoil Foundry 2 · Public beta">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Recoil Foundry 2</title>
+<title>Recoil Foundry 2 · Public beta</title>
 <style>
 *{margin:0}html,body{height:100%;overflow:hidden}body{display:grid;place-items:center;background:#0d0918}canvas{display:block;width:min(100vw,177.777778vh);height:auto;image-rendering:pixelated;touch-action:none}
+#beta-feedback{position:fixed;top:1rem;right:1rem;padding:.75rem 1rem;background:#121327;color:#fff4cf;font:bold 1rem monospace;outline:3px solid #49f4cd}
+#beta-feedback:not(:focus){clip-path:inset(100%);pointer-events:none}
 </style></head>
 <body><canvas id="rail" width="512" height="288" aria-label="Recoil Foundry 2. Arrow keys select. Enter confirms. Escape pauses. A and D move, W jumps, F fires, E kicks. Q activates your core.">This game needs a browser with canvas support.</canvas>
+<a hidden id="beta-feedback" target="_blank" rel="noopener noreferrer">Beta feedback · Opens Google Forms in a new tab</a>
 <script type="module" src="main.js"></script></body></html>

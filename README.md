@@ -4,7 +4,11 @@
 
 A solo and local co-op action roguelite aboard a runaway train. Fire down to launch yourself, kick wrecks through a crowd, and stack weapons, mutations and freight as you pick your route.
 
-**Desktop playtest v0.95.0** · Work in progress
+**Public beta v0.96.0** · [Playtest page and controls](https://caleb-guyer.github.io/recoil-foundry-2/beta/) · [Give feedback](https://forms.gle/e1kuRxt36xFg5Hwd7)
+
+Your first few minutes matter, even if you stopped at the menu. What made you hesitate? What did you try next? If you shared a ride, please answer separately so we hear both pilots. You can choose the same six letters or digits as an optional pair code. Leave out names and contact details.
+
+Choose **Feedback** on the title, pause or results screen, or use Tab and Enter. The survey opens in a new tab. The game sends no save data or gameplay statistics. The form does not collect email addresses and individual responses stay private.
 
 **Save and controller update** · Save + quit retries an unsaved checkpoint before leaving the ride. If it stays paused, check browser storage and try again. If another tab has changed your save, reload the older tab to see the latest progress. A disconnected controller pauses combat or the pending reward and keeps the other pilot on their own pad. Reconnect, release the buttons and center the sticks before resuming. [More about saves](GUIDE.md#progress-and-saves)
 

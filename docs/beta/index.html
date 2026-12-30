@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#121327">
+  <title>Recoil Foundry 2 · Public beta</title>
+  <meta name="description" content="Stop a runaway train in a pixel action roguelite. Play solo or in local co-op in a desktop browser, then tell us how your ride went.">
+  <meta property="og:title" content="Recoil Foundry 2 · Public beta">
+  <meta property="og:description" content="One runaway train. Play solo or team up on the same screen.">
+  <meta property="og:image" content="https://caleb-guyer.github.io/recoil-foundry-2/beta/ride.png">
+  <meta property="og:image:alt" content="Recoil Foundry 2. A steam engine races over a trestle at sunset.">
+  <meta property="og:url" content="https://caleb-guyer.github.io/recoil-foundry-2/beta/">
+  <meta property="og:type" content="website">
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #121327;
+      --paper: #fff4d2;
+      --fog: #c4c6df;
+      --mint: #49f4cd;
+      --sun: #ffbd3e;
+      --rule: #393b59;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #0d0e1e; color: var(--paper); font: 1rem/1.5 system-ui, sans-serif; }
+    main { width: min(100%, 1024px, max(736px, 112vh)); margin: auto; background: var(--ink); min-height: 100vh; }
+    h1, p { margin: 0; }
+    header, nav, summary, th {
+      font: bold .875rem/1.3 Consolas, "Liberation Mono", monospace;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+    header {
+      padding: 1.1rem 5%;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: .5rem;
+      color: var(--fog);
+    }
+    header strong { color: var(--sun); display: flex; align-items: center; gap: .7rem; }
+    header strong::before {
+      content: "";
+      height: 1em;
+      width: 1.6em;
+      transform: skewX(-16deg);
+      background: repeating-linear-gradient(to right, var(--sun) 0 .36em, transparent .36em .62em);
+    }
+    img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+    .boarding { position: relative; width: min(90%, 40rem); margin: -4% auto 0; padding-bottom: 2rem; }
+    nav { display: flex; gap: 1rem; }
+    a {
+      display: flex;
+      flex: 1;
+      align-items: center;
+      justify-content: center;
+      gap: .75em;
+      min-height: 3.5rem;
+      padding: .75rem;
+      font-size: 1.125rem;
+      text-align: center;
+      text-decoration: none;
+      background: var(--sun);
+      color: var(--ink);
+      box-shadow: 0 5px 0 #b64a36;
+    }
+    a + a { background: var(--mint); box-shadow: 0 5px 0 #217d77; }
+    svg { width: 1em; height: 1em; flex: none; fill: currentColor; }
+    a:hover { background: var(--paper); }
+    a:active { transform: translateY(3px); }
+    :focus-visible { outline: 3px solid white; outline-offset: 6px; }
+    .invite { margin: 1.8rem auto 1.4rem; text-align: center; color: var(--fog); text-wrap: balance; }
+    .invite strong { display: block; color: var(--paper); margin-bottom: .25rem; }
+    details { border-block: 2px solid var(--rule); color: var(--fog); }
+    summary { padding: 1rem .25rem; cursor: pointer; color: var(--paper); }
+    summary:hover { color: var(--mint); }
+    details p { margin-bottom: 1rem; }
+    b { color: var(--paper); }
+    table { margin-bottom: 1rem; width: 100%; border-collapse: collapse; text-align: left; }
+    th, td { border-bottom: 1px solid var(--rule); padding: .4rem .2rem; }
+    thead { color: var(--mint); }
+    th[scope=row] { font: inherit; color: var(--paper); text-transform: none; }
+    @media (max-width: 36rem) {
+      header { font-size: .75rem; padding-block: .85rem; }
+      nav { flex-direction: column; gap: .875rem; }
+      a { font-size: 1rem; min-height: 3rem; }
+      .boarding { margin-top: .2rem; }
+      table { font-size: .875rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <strong>Public beta · v0.96</strong>
+      <span>Solo or local co-op</span>
+    </header>
+    <h1><img src="ride.png" width="512" height="288" alt="Recoil Foundry 2"></h1>
+    <div class="boarding">
+      <nav aria-label="Public beta">
+        <a href="../">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 0h2v1h2v1h2v1h2v1h2v4H9v1H7v1H5v1H3v1H1z"/></svg>
+          Play on desktop
+        </a>
+        <a href="https://docs.google.com/forms/d/e/1FAIpQLSfBDlEvO8QEe7vD_O8wkYJQJ0mzJfjv2tBb9QYvGVENglAEcg/viewform" target="_blank" rel="noopener noreferrer" aria-label="Give feedback in Google Forms, opens in a new tab">
+          Give feedback
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 0h8v8h-2V4H9v1H8v1H7v1H6v1H5v1H4v1H3v1H2v1H0v-2h1V9h1V8h1V7h1V6h1V5h1V4h1V3h1V2H4z"/></svg>
+        </a>
+      </nav>
+      <p class="invite">
+        <strong>Stop the runaway train alone or with a friend on the same screen.</strong>
+        After your ride, tell us where you got stuck, even if you never left the menu.
+        Played together? We'd love to hear from both of you separately.
+      </p>
+      <details>
+        <summary>Controls, co-op setup &amp; saves</summary>
+        <p>Open the game in a desktop browser. Press any key, click or press a controller button. Choose <b>Ride solo</b> or <b>Local co-op</b>. Use the arrows and Enter, or the D-pad and A, to pick an option.</p>
+        <p>Share a keyboard or connect two standard controllers. With one controller in co-op, P1 uses the keyboard and P2 gets the controller.</p>
+        <table aria-label="Basic controls">
+          <thead><tr><th scope="col">Action</th><th scope="col">P1</th><th scope="col">P2</th><th scope="col">Pad</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Move</th><td>A / D</td><td>← / →</td><td>Left stick</td></tr>
+            <tr><th scope="row">Jump</th><td>W</td><td>↑</td><td>A</td></tr>
+            <tr><th scope="row">Fire</th><td>F</td><td>K</td><td>RT / X</td></tr>
+            <tr><th scope="row">Kick</th><td>E</td><td>L</td><td>RB / B</td></tr>
+            <tr><th scope="row">Core</th><td>Q</td><td>J</td><td>Y</td></tr>
+            <tr><th scope="row">Pause</th><td>Esc</td><td>Esc</td><td>Start</td></tr>
+          </tbody>
+        </table>
+        <p>Pause and choose <b>Save + quit</b>. <b>Continue</b> restarts the current leg or returns to a pending choice. Use one game tab and the same browser profile. Clearing site data removes your saves.</p>
+      </details>
+    </div>
+  </main>
+</body>
+</html>

@@ -2,6 +2,7 @@ import { preparePresentation, combatDisplay } from './presentation.js'
 import { runFrames, refreshClock, stepClock } from './display.js'
 import { model, act, tick, pause, playSpeed } from './session.js'
 import { checkSaves } from './saves.js'
+import { feedbackURL } from './beta.js'
 import { highestUnlocked } from './difficulty.js'
 import { render } from './ui.js'
 import { Soundtrack, bossMood, bossIntroFrames } from './audio.js'
@@ -39,6 +40,9 @@ warmScenery(a)
 const warmOpening = primeCombat(a, globalThis, display?.preview)
 const elapsedSeconds = refreshClock()
 const stepsDue = stepClock()
+// Give the canvas link a native Tab/Enter equivalent on the same menus.
+const feedbackLink = feedbackURL && document.querySelector?.('#beta-feedback')
+if (feedbackLink) feedbackLink.href = feedbackURL
 let focused = true
 // Replays replace the input bindings below. They never poll physical pads.
 let capturePad,
@@ -106,6 +110,10 @@ function samplePads() {
 }
 window.addEventListener('gamepaddisconnected', e => pads.disconnect(e.gamepad))
 window.addEventListener('keydown', (e) => {
+  if (feedbackLink && e.target === feedbackLink) {
+    if (e.code === 'Escape') feedbackLink.blur()
+    return
+  }
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft', 'Backspace'].includes(e.code))
     e.preventDefault()
@@ -185,6 +193,13 @@ surface.addEventListener('pointerdown', (e) => {
     return
   }
   let hit = point(e)
+  // Match the results menu's input delay, including with reduced motion.
+  // A shot as a pilot falls must not open an external page.
+  if (hit?.key === 'feedback' && e.button === 0) {
+    if (feedbackURL && !motion.changing && (a.screen !== 'over' || a.age > 0.3))
+      window.open(feedbackURL, '_blank', 'noopener,noreferrer')
+    return
+  }
   motion.interact()
   if (a.screen !== 'play') {
     if (e.button === 2) send('Escape')
@@ -325,6 +340,11 @@ function paint() {
   if (!queued) {
     render(motion.target(), a)
     motion.present()
+  }
+  if (feedbackLink && (!game || drawnScreen !== 'play')) {
+    const ready = !a.intro && !motion.changing && (a.screen !== 'over' || a.age > 0.3)
+    const hide = !!game || !ready || !a.bounds.some(b => b.key === 'feedback')
+    if (feedbackLink.hidden !== hide) feedbackLink.hidden = hide
   }
   drawnScreen = a.screen
   drawnRevision = inputRevision

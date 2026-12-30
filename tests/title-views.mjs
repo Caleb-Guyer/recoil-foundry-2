@@ -6,6 +6,7 @@ import { highestUnlocked } from '../difficulty.js'
 import { newcomer } from '../onboarding.js'
 import { act, choices, model, tick, save } from '../session.js'
 import { render } from '../ui.js'
+import { feedbackURL } from '../beta.js'
 
 const { createCanvas } = createRequire(import.meta.url)('@napi-rs/canvas')
 const c = createCanvas(512, 288).getContext('2d')
@@ -24,6 +25,7 @@ function check(a, labels, screen = 'title') {
   assert.deepEqual(choices(a), labels)
   render(c, a)
   const shortcuts = screen === 'title' ? [] : ['Escape']
+  if (screen === 'title' && feedbackURL) shortcuts.push('feedback')
   if (screen === 'difficulty' && a.cursor <= highestUnlocked(a.prof)) shortcuts.push('Enter')
   if (screen === 'difficulty' && a.cursor === 0) shortcuts.push(newcomer(a.prof) ? 'KeyX' : 'KeyQ')
   assert.equal(a.bounds.length, labels.length + shortcuts.length)
