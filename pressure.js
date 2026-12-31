@@ -46,12 +46,15 @@ export function rescueState(g, fallen, donor) {
 const paidStop = 38
 export function moveToPartner(g, p, partner, move, dt) {
   p.vx = 0
-  if (!move || !partner?.hp || p.revive) return
+  // The fire can travel faster than an ordinary crawl. Let the fallen
+  // pilot keep up by actively steering toward the runner.
+  const chase = g.job === 'escape' && !g.rescues
+  if (!move || !partner?.hp || (p.revive && !chase)) return
   const dx = partner.x - p.x
   const room = abs(dx) - (g.rescues ? paidStop : 18)
   if (room <= 0 || dx * move <= 0) return
   const dir = Math.sign(dx)
-  let x = clamp(p.x + dir * min(room, 80 * dt * min(1, abs(move))), g.left, g.right)
+  let x = clamp(p.x + dir * min(room, (chase ? 220 : 80) * dt * min(1, abs(move))), g.left, g.right)
   // Never use the camera's relocation rule as a way across a gap.
   for (const hole of g.gaps) {
     if (p.x <= hole.x && x > hole.x) x = hole.x

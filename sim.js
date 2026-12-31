@@ -130,7 +130,9 @@ function countKick(g, p) {
   record(g, 'kicks')
 }
 // A counter opens one cracked heart back up for normal repairs.
-function mend(g, p) {
+function mend(g, p, paired = false) {
+  // Pass an unused repair to the shooter. One crack at most, never extra HP.
+  if (paired && p.hp && !p.cracks) p = g.players[1 - p.id]
   if (!p?.cracks || !p.hp) return
   p.cracks--
   ring(g, p.x, p.y, 19, mint)
@@ -157,6 +159,22 @@ function teamFinish(g, e, p, wreck = false) {
     if (setup == null || g.clock - setup > 0.9) return false
   }
   e.paired = true
+  return teamPlay(g, p, other)
+}
+
+// A full bank used to leave the gunner idle for most of the fight.
+// Only an actual return consumes the setup, at most once per attack.
+function teamReturn(g, s, p) {
+  const other = g.players[1 - p.id]
+  const turn = s.turn ?? s.round
+  if (!other?.hp || !p.hp || s.pairedTurn === turn) return false
+  const hit = p.id ? s.hitByOne : s.hitByTwo
+  if (hit == null || g.clock - hit > 0.9) return false
+  s.pairedTurn = turn
+  return teamPlay(g, p, other)
+}
+
+function teamPlay(g, p, other) {
   g.teamFinishes = (g.teamFinishes || 0) + 1
   // A chain explosion can clear a whole car on a single frame.
   if ((p.coreCD > 0 || other.coreCD > 0) &&
@@ -174,7 +192,7 @@ function kill(g, e, p, src) {
   e.wind = 0
   burst(g, e.x, e.y, e.boss ? cream : gold, e.boss ? 32 : 12)
   ring(g, e.x, e.y, e.r + 8, gold)
-  if (teamFinish(g, e, p)) g.fx.at(-1).paired = true
+  if (src !== 'thunder' && teamFinish(g, e, p)) g.fx.at(-1).paired = true
   if (e.object) {
     if (e.cart) {
       pay(g, 16)
@@ -193,7 +211,7 @@ function kill(g, e, p, src) {
     log[e.kind] = (log[e.kind] || 0) + 1
   }
   if (!launch && !e.boss) {
-    if (g.players.length === 2) e.wreckOwner = p.id
+    if (g.players.length === 2 && src !== 'thunder') e.wreckOwner = p.id
     e.hot = 1.5
     e.y = min(e.y, deck - 18)
     e.ghost = true
@@ -335,7 +353,7 @@ export function damage(g, e, dmg, p, src = '') {
   }
   if (e.foreman) dmg = foremanHit(g, e, dmg, p, src)
   if (g.approach && dmg > 0) hitApproach(g, e, p, src, api)
-  if (dmg > 0 && p?.hp && !e.boss && !e.object && g.players.length === 2) {
+  if (dmg > 0 && src !== 'thunder' && p?.hp && !e.boss && !e.object && g.players.length === 2) {
     if (p.id) e.hitByTwo = g.clock
     else e.hitByOne = g.clock
   }
@@ -447,6 +465,7 @@ export const api = {
     pathHooks.kick(g, p, null, api)
   },
   mend,
+  teamReturn,
   hurt,
   shot: hostile,
   damage,
@@ -553,6 +572,8 @@ export function shoot(g, p, a, echo = false, fan = p.shots % 3 === 2, volley = {
   for (const kit of systems) kit.fire?.(g, p, info, api)
   ;({ a, d, n, v, spread, cd, k, fan } = info)
   const bearing = a
+  if (g.players.length === 2 && (g.loopBoss || g.conductor) && !echo && !auto && !g.conductor?.lit)
+    volley.canSetUp = true
   const emit = emitters(g, p, a, auto, api)
   // Give the back pilot a useful mid-range burst. Keep the fan's outer
   // edges, point-blank total, slug conversion and full recoil intact.
@@ -1094,6 +1115,13 @@ function hitShot(g, b, e) {
     if (extra > 0) d *= max(0.08, 0.55 / Math.ceil(extra / b.nativeCount))
   }
   let thermo = m.ice && m.ember && !e.burn
+  if (main && e.boss && p.hp && d > 0 && b.volley?.canSetUp && !b.extra && !b.side) {
+    const s = g.loopBoss || g.conductor
+    if (s?.uid === e.uid && !s.finished && !s.lit) {
+      if (p.id) s.hitByTwo = g.clock
+      else s.hitByOne = g.clock
+    }
+  }
   damage(g, e, d, p, main ? 'shot' : b.source || 'spark')
   if (main) for (const kit of systems) kit.hit?.(g, b, e, api)
   else if (b.source === 'sprocket') freightHooks.hit(g, b, e, api)
@@ -1754,6 +1782,31 @@ function camera(g, living) {
   for (const e of g.foes) if (e.hp > 0 && e.elite && !e.boss) e.x = max(e.x, g.left + e.r + 3)
   g.right = min(g.width - 7, g.cam + 504, (g.gates.find((a) => !a.open)?.x ?? Infinity) - 8)
 }
+// Holding still can be lethal in Bell Diver's flood and the fire chase.
+// A helper who makes contact and releases fire can carry a partner.
+// No moving pickup or automatic heart transfer on a paid rescue.
+function positionRescue(g, p, move) {
+  const mate = g.players[1 - p.id]
+  const flood = g.job === 'kraken' && g.show?.tide
+  const mobile = !g.rescues && (flood || g.job === 'escape')
+  if (mobile && p.revive && !mate.fireHeld && !mate.flash && mate.hp) {
+    // Keep pace without snapping to a distant partner.
+    const dx = mate.x - p.x, dy = mate.y - p.y
+    p.x += clamp(dx, -8, 8)
+    p.y = min(deck - 10, p.y + clamp(dy + 15, -8, 8))
+    p.ground = false
+    p.stand = null
+    return
+  }
+  if (mobile || g.job === 'kraken') {
+    const surface = flood && !g.rescues ? min(deck, flood.water) : deck
+    p.y = surface - 10
+    p.ground = p.y === deck - 10
+    p.stand = null
+  }
+  if (!bossFight(g) || (mobile && !mate.fireHeld)) moveToPartner(g, p, mate, move, dt)
+}
+
 export function step(g, inputs) {
   if (g.mode !== 'play') return
   let living = g.players.filter((p) => p.hp > 0)
@@ -1821,8 +1874,7 @@ export function step(g, inputs) {
   } else observeRun(g)
   wingman(g, living)
   for (const p of g.players) if (!p.hp) {
-    if (g.players.length === 2 && !bossFight(g))
-      moveToPartner(g, p, g.players[1 - p.id], inputs[p.id]?.move, dt)
+    if (g.players.length === 2) positionRescue(g, p, inputs[p.id]?.move)
     rescue(g, p, living, dt, api)
   }
   for (let q of g.delays)

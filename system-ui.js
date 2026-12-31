@@ -733,7 +733,7 @@ export function end(c, a) {
   progress(c, a, win)
   if (feedbackURL) {
     feedbackButton(c, a, 20, 257, 86)
-    text(c, 'Beta 0.97', 229, 264, fog, 1, 'right')
+    text(c, 'Beta 0.97.1', 229, 264, fog, 1, 'right')
   }
   const retry = canRetryBoss(a)
   const looping = canLoop(g), tight = retry || looping

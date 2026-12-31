@@ -98,7 +98,8 @@ export function punchTicket(g, p, a) {
   p.vx *= 0.34
   p.vy = min(p.vy, -92)
   a.counter(g, p)
-  a.mend(g, p)
+  q.paired = a.teamReturn(g, s, p)
+  a.mend(g, p, q.paired)
   a.sound(g, 'kick', q.x)
   a.burst(g, q.x, q.y, mint, 9)
   return true
@@ -118,6 +119,7 @@ function pay(g, s, e, q, a) {
   e.stored = min(e.stored, max(0, e.hp))
   a.impact(g, 4, 0.055)
   a.ring(g, e.x, e.y, 38, gold)
+  if (q.paired) g.fx.at(-1).paired = true
   a.sound(g, 'slam', e.x)
   if (e.hp <= 0) {
     s.seals = 0

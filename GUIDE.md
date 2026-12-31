@@ -1,6 +1,6 @@
 # Recoil Foundry 2
 
-**Public beta v0.97** · [Play in a desktop browser](https://caleb-guyer.github.io/recoil-foundry-2/) · [Share feedback](https://forms.gle/e1kuRxt36xFg5Hwd7)
+**Public beta v0.97.1** · [Play in a desktop browser](https://caleb-guyer.github.io/recoil-foundry-2/) · [Share feedback](https://forms.gle/e1kuRxt36xFg5Hwd7)
 
 After your ride, choose **Feedback** on the title, pause or results screen. On a keyboard, use Tab to focus the link and Enter to open it, or Esc to go back. You can also open the form on a phone. Only the survey needs a connection when playing the downloaded game.
 
@@ -902,9 +902,16 @@ A shared keyboard can miss simultaneous keys on some hardware. Stay next to a do
 ### Playing together
 
 - Finish a machine within 0.9 seconds of your partner hitting it, or kick a wreck they left while it’s still hot. A split blue and orange ring replaces the usual impact. Each machine counts once toward **Team plays** on the results screen. Both cores recover 0.6 seconds of cooldown, at most once every 1.2 seconds. This works on ordinary enemies outside boss fights. It never spends the other pilot’s kick charges.
+- Against Kestrel, Kiln and the Conductor, land a shot on the boss within 0.9 seconds before your partner returns a threat. This counts even when the damage bar is full. A split ring marks the team play. It grants the same core bonus once per attack round. If the returning pilot has no cracked hearts, their spare repair can reopen one of the shooter’s hearts for healing. Stop firing on the Conductor’s red light. Automatic shots, echo rounds and shots fired or landed on red don’t set up the return.
 - In regular co-op rooms, Buckshot groups its two inner pellets closer to the center shot so it can help from behind the lead pilot. The outer pellets still cover a crowd. Point-blank damage and recoil stay the same.
-- On a regular car, a downed pilot can move toward their partner. The rescue cross fills when the helper is in range. A barred cross means the rescue is blocked. On a repeat rescue the helper closes the last few steps and releases fire to donate a heart. On bridges the marker stays on solid deck. In boss fights the downed pilot stays put.
+- On a regular car, a downed pilot can move toward their partner. The rescue cross fills when the helper is in range. A barred cross means the rescue is blocked. On a repeat rescue the helper closes the last few steps and releases fire to donate a heart. On bridges the marker stays on solid deck. During Bell Diver’s flood, a downed pilot floats on the water for the first rescue. In a fire chase, steer toward your partner to keep up. Once you reach each other in either situation, the helper can release fire and keep moving during that first rescue. The 1.05 second hold still applies. A hit or separation breaks it.
 - With two assigned pads, only the pilot choosing a gun, core, mutation, specimen or weapon evolution can confirm it with their pad. Either pad can navigate shared tickets. A single controller can still be passed back and forth. Keyboard and mouse remain available. If a controller disconnects before the ride, Start on the other pad can back out of the missing pilot’s turn.
+
+### Reproducing the mixed-skill check
+
+With Node 24, run `node tests/mixed-runs.mjs --n 12 --out mixed.jsonl` for 12 Easy seeds with the newcomer in each seat. Add `--normal` for a career with Normal unlocked, `--normal --swap` to reverse both loadouts, or `--persistent` to have the expert try again after a failed rescue. Use a different output filename for each group. The results include every attempt, including defeats and timeouts. Runs use the in-memory game, the usual Quick Stops and both starting guns, continuing into the loop and choosing Last departure for the Conductor. Neither pilot is invulnerable.
+
+The first-timer uses auto-aim and reacts to positions every 30–42 frames at first, improving to 24–36. The expert reads combat state every tick. These simulations can reveal missing opportunities. Only playtesters can tell us what feels satisfying or confusing.
 
 ## Surviving the late train
 

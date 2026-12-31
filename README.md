@@ -4,9 +4,9 @@
 
 A solo and local co-op action roguelite aboard a runaway train. Fire down to launch yourself, kick wrecks through a crowd, and stack weapons, mutations and freight as you pick your route.
 
-**Public beta v0.97.0** · [Playtest page and controls](https://caleb-guyer.github.io/recoil-foundry-2/beta/) · [Give feedback](https://forms.gle/e1kuRxt36xFg5Hwd7)
+**Public beta v0.97.1** · [Playtest page and controls](https://caleb-guyer.github.io/recoil-foundry-2/beta/) · [Give feedback](https://forms.gle/e1kuRxt36xFg5Hwd7)
 
-**New in co-op** · Drop a machine together or launch your partner’s wreck to recharge both cores. Watch for the split blue and orange ring. Downed pilots can move toward their partner on regular cars. Each pilot gets their own opening cues on Easy, even on a friend's save. With two controllers, each pilot confirms their own gear, mutation and weapon evolution.
+**New in co-op** · Against Kestrel, Kiln and the Conductor, shoot the boss just before your partner sends an attack back. A split ring marks the team play. During Bell Diver’s flood and the fire chase, release fire once you reach a downed partner to carry them through the first rescue.
 
 Your first few minutes matter, even if you stopped at the menu. What made you hesitate? What did you try next? If you shared a ride, please answer separately so we hear both pilots. [Get a shared QR code and optional pair code](https://caleb-guyer.github.io/recoil-foundry-2/beta/pair.html) or agree on six letters or digits. Leave out names and contact details.
 

@@ -152,9 +152,9 @@ function menu(c, a, bind, reveal = 1) {
   if (replace) backButton(c, a)
   status(c, a)
   if (!replace) {
-    const x = feedbackURL ? 358 : 431
+    const x = feedbackURL ? 346 : 419
     r(c, x, 10, 500 - x, 23, ink)
-    text(c, 'Beta 0.97', x + 8, 17, fog)
+    text(c, 'Beta 0.97.1', x + 8, 17, fog)
     if (feedbackURL) feedbackButton(c, a, 426, 10, 74)
   }
   if (reveal < 1) c.restore()

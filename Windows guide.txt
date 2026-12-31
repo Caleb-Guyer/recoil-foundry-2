@@ -1,7 +1,10 @@
-RECOIL FOUNDRY 2    /    WINDOWS    /    PUBLIC BETA 0.97.0
+RECOIL FOUNDRY 2    /    WINDOWS    /    PUBLIC BETA 0.97.1
 
 Finish a machine together or kick your partner's wreck to recharge both
-cores on regular cars. Downed pilots can move toward their partner.
+cores on regular cars. On the return trip, shoot a boss just before
+your partner returns a claw, ingot or ticket for the same bonus.
+On the first rescue in a flood or fire chase, stop firing once you
+reach your partner to carry them with you.
 With two pads, use your own pad for personal gear and evolution picks.
 
 After a ride, open Feedback from the title, pause or results screen.

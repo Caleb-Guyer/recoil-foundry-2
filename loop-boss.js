@@ -254,12 +254,14 @@ function send(g, s, q, p, a, kick) {
   q.owner = p.id
   q.launchX = q.x
   q.launchY = q.y
-  if (!(s.answered & seat(p))) a.mend(g, p)
+  const paired = a.teamReturn(g, s, p)
+  if (!(s.answered & seat(p))) a.mend(g, p, paired)
   s.answered |= seat(p)
   s.parries++
   s.credit = p.id
   a.sound(g, 'kick', q.x)
   a.ring(g, q.x, q.y, 26, mint)
+  if (paired) g.fx.at(-1).paired = true
   a.burst(g, q.x, q.y, mint, 8)
 }
 function closestProp(s, p) {
