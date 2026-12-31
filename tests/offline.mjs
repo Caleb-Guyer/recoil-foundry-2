@@ -341,6 +341,28 @@ app.frames(3)
 // Boot on every practice fight and preserve the genuine co-op checkpoint.
 const live = JSON.stringify(app.checkpoint()),
   career = store['rf2.express.1']
+// Take both daily routes from a title that already has a Continue entry.
+// Firing during the opening wipe must reach the game, never the menu.
+for (const two of [false, true]) {
+  const daily = boot()
+  daily.tap('KeyQ')
+  daily.frames(14)
+  if (two) daily.tap('ArrowRight')
+  daily.tap('Enter')
+  daily.input('KeyS')
+  daily.tap('KeyF')
+  daily.tap('KeyW')
+  if (two) daily.tap('KeyK')
+  daily.frames(24)
+  daily.tap('Escape')
+  daily.tap('ArrowUp') // End daily
+  daily.tap('Enter')
+  daily.tap('ArrowDown')
+  daily.tap('Enter') // Confirm
+  daily.frames(17)
+  assert.equal(JSON.stringify(daily.checkpoint()), live)
+  assert.equal(store['rf2.express.1'], career)
+}
 for (let boss = 0; boss < 9; boss++) {
   app = boot()
   app.tap('KeyX')
@@ -481,5 +503,5 @@ for (const speed of [100, 75, 50]) {
   assert.ok(fullSpeed[1].equals(migrated[1]), 'Legacy pace changed gunfire at ' + speed + '%')
 }
 console.log(
-  'Portable file passed. Opening, solo, combat, pause, controls, checkpoint, upgrade, restart, co-op and all nine practice fights.',
+  'Portable file passed. Opening, solo, combat, pause, controls, checkpoint, upgrade, restart, co-op, Daily Express and all nine practice fights.',
 )

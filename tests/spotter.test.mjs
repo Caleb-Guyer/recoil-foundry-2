@@ -345,6 +345,9 @@ test('Spotting a real engine hit leaves combat, targeting and random draws uncha
     assert.ok(e.hp < e.max)
     assert.equal(live.g.spotter.lastCall, 'target')
     assert.equal(silent.g.spotPlays, 0)
+    assert.equal(live.p.callsMade, live.g.spotPlays)
+    assert.equal(live.q.callsMade, undefined)
+    delete live.p.callsMade // remove only the verified, per-seat results counter
     const combat = ({ spotter, spotPlays, teamFinishes, ...state }) => state
     assert.deepEqual(combat(live.g), combat(silent.g))
   }

@@ -158,7 +158,7 @@ export function danger(g, living, api) {
         api.ring(g, b.x, b.y, 34, red)
         api.burst(g, b.x, b.y, gold, 12)
         api.sound(g, 'blast', b.x)
-        for (const p of living) if (hypot(p.x - b.x, p.y - b.y) < 38) api.hurt(g, p, b.x)
+        for (const p of living) if (hypot(p.x - b.x, p.y - b.y) < 38) api.hurt(g, p, b.x, 1, raids[f.kind][0])
       }
     }
   } else if (f.kind === 'marshal') {
@@ -166,7 +166,7 @@ export function danger(g, living, api) {
       f.fired = true
       api.sound(g, 'rail', f.x)
       api.impact(g, 3)
-      for (const p of living) if (abs(p.y - sight(f, p.x)) < 14) api.hurt(g, p, g.cam + 516)
+      for (const p of living) if (abs(p.y - sight(f, p.x)) < 14) api.hurt(g, p, g.cam + 516, 1, raids[f.kind][0])
     }
   } else if (f.kind === 'kraken') {
     // A single half-second crest. A standing jump clears it, even without recoil.
@@ -174,14 +174,14 @@ export function danger(g, living, api) {
     f.water = 244 - 42 * curve
     if (f.crest != null) f.rise = curve
     if (f.t >= 1.1 && f.t < 1.77)
-      for (const p of living) if (p.y + 6 >= water(f, p.x)) api.hurt(g, p, p.x - 12)
+      for (const p of living) if (p.y + 6 >= water(f, p.x)) api.hurt(g, p, p.x - 12, 1, raids[f.kind][0])
   } else if (f.kind === 'queen') {
     if (f.t >= 1.33 && !f.fired) {
       f.fired = true
       api.sound(g, 'enemy', f.x)
       for (const point of f.cells) api.burst(g, point.x, point.y, gold, 3)
       for (const p of living)
-        if (f.cells.some((q) => hypot(p.x - q.x, p.y - q.y) <= 21)) api.hurt(g, p, f.x)
+        if (f.cells.some((q) => hypot(p.x - q.x, p.y - q.y) <= 21)) api.hurt(g, p, f.x, 1, raids[f.kind][0])
     }
   } else if (f.kind === 'oracle') {
     const owner = living.find((p) => p.id === f.pilot)
@@ -198,7 +198,7 @@ export function danger(g, living, api) {
       echo.fired = true
       api.sound(g, 'enemy', echo.x)
       api.ring(g, echo.x, echo.y, 23, '#e688ff')
-      for (const p of living) if (hypot(p.x - echo.x, p.y - echo.y) < 23) api.hurt(g, p, echo.x)
+      for (const p of living) if (hypot(p.x - echo.x, p.y - echo.y) < 23) api.hurt(g, p, echo.x, 1, raids[f.kind][0])
     }
   } else if (f.kind === 'digger') {
     for (const d of f.drills) {
@@ -212,13 +212,13 @@ export function danger(g, living, api) {
       if (d.top < 244)
         for (const p of living)
           if (abs(d.x - p.x) < 16 && (d.from != null ? d.from + 244 - p.y : p.y) + 6 >= d.top)
-            api.hurt(g, p, d.x)
+            api.hurt(g, p, d.x, 1, raids[f.kind][0])
     }
   } else if (f.kind === 'twins') {
     const t = max(0, f.t - 0.95)
     for (const [i, b] of f.saws.entries()) {
       b.x = g.cam + (i ? 22 + t * 265 : 490 - t * 265)
-      if (t > 0) for (const p of living) if (hypot(p.x - b.x, p.y - b.y) < 21) api.hurt(g, p, b.x)
+      if (t > 0) for (const p of living) if (hypot(p.x - b.x, p.y - b.y) < 21) api.hurt(g, p, b.x, 1, raids[f.kind][0])
     }
   }
   if (

@@ -1,4 +1,4 @@
-import { recoverPreferences, validCheckpoint } from './recovery.js'
+import { recoverPreferences, recoverRideStats, validCheckpoint } from './recovery.js'
 
 // The two existing slots stay readable by earlier builds. Keep their exact
 // serialized values out of the render model, including the detached retry.
@@ -35,6 +35,7 @@ export function loadSaves(a) {
     state.damaged.add(run)
     return { prefs, check: null }
   }
+  recoverRideStats(check)
   return { prefs, check }
 }
 

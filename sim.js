@@ -25,6 +25,8 @@ import { armWreck, resolveBullet, markPilot, tickPressure, rescue, rescueX, move
 import { touchesCoil, reserve, strikeHeart, splitHeart } from './heart.js'
 import { advanceFinale, isFinal, storeHit } from './finale.js'
 import { tickIncident } from './incidents.js'
+import { rareHooks, tickRareEvent } from './rare-events.js'
+import { noteKnockout, noteCombo } from './ride-breakdown.js'
 import { ghostDamage, ghostStep } from './ghost.js'
 import { spoilsHooks } from './spoils.js'
 import { signalHooks } from './signals.js'
@@ -46,7 +48,7 @@ import { coreHooks } from './cores.js'
 import { weaponHooks } from './weaponry.js'
 import { pathHooks } from './gun-paths.js'
 import { relicHooks } from './relics.js'
-import { tickTrack } from './track.js'
+import { strikeTrack, tickTrack } from './track.js'
 import { clamp, mint, red, gold, cream } from './ink.js'
 import { sample, pick, blank, guns, allBosses as bosses, companions, pups } from './catalog.js'
 import {
@@ -176,6 +178,7 @@ function teamReturn(g, s, p) {
 }
 
 function teamPlay(g, p, other) {
+  other.setups = (other.setups || 0) + 1
   g.teamFinishes = (g.teamFinishes || 0) + 1
   // A chain explosion can clear a whole car on a single frame.
   if ((p.coreCD > 0 || other.coreCD > 0) &&
@@ -200,8 +203,10 @@ function kill(g, e, p, src) {
       g.drops.push({ x: e.x, y: e.y, t: 0, kind: 'heart' })
     }
     if (e.cage || e.ore) freed(g, e, p, api)
-    if (e.kind === 'can') explosion(g, p, e.x, e.y, 75, 135)
-    else {
+    if (e.kind === 'can') {
+      explosion(g, p, e.x, e.y, 75, 135)
+      strikeTrack(g, e.x, e.y, 75, p, p.face, api)
+    } else {
       sound(g, 'blast', e.x)
       pay(g, 2)
     }
@@ -246,6 +251,7 @@ function kill(g, e, p, src) {
   g.chainT = 2.3
   g.legChain = max(g.legChain || 0, g.chain)
   g.best = max(g.best, g.chain)
+  noteCombo(g, p, src)
   if (g.chain > g.profile.chain) record(g, 'chain', g.chain, true)
   if (g.chain > 1) {
     sound(g, 'chain', e.x, g.chain)
@@ -267,7 +273,7 @@ function kill(g, e, p, src) {
     g.repairCD = g.clock + (g.players.length === 2 || tier(g) > 1 ? 7 : 3)
   }
 }
-export function damage(g, e, dmg, p, src = '') {
+export function damage(g, e, dmg, p, src = '', shot) {
   if (!e || e.hp <= 0 || e.warn > 0) return
   if (e.vault && src !== 'kick' && src !== 'wreck') {
     e.flash = 0.25
@@ -363,6 +369,14 @@ export function damage(g, e, dmg, p, src = '') {
     e.mark = 2.3
     e.flash = 1
     burst(g, e.x, e.y, cream, 4)
+    if (shot?.main && !shot.extra && !shot.side) {
+      const f = g.fx.at(-1)
+      f.strike = shot.kind
+      f.shooter = p.id
+      f.x2 = shot.x
+      f.y2 = shot.y
+      f.bearing = atan2(shot.vy, shot.vx)
+    }
     if (e.hp > 0 && e.hitT <= 0) sound(g, 'hit', e.x)
     e.hitT = 0.055
   }
@@ -422,6 +436,7 @@ function hurt(g, p, x, force = 1, source) {
   g.hitsTaken = (g.hitsTaken || 0) + 1
   p.inv = boss ? bossRecovery(g) : g.challenge ? 0.7 : g.difficulty === 0 ? 1.12 : 0.89
   p.flash = 0.16
+  p.takeoff = 0
   p.vy = -122
   p.vx = p.x < x ? -110 : 110
   g.chain = 0
@@ -456,6 +471,7 @@ function hurt(g, p, x, force = 1, source) {
         p.downAt = g.clock
       }
       p.hp = 0
+      noteKnockout(g, p, source)
     }
   }
 }
@@ -516,6 +532,7 @@ const systems = [
   worldHooks,
   contrabandHooks,
   pathHooks,
+  rareHooks,
 ]
 const attack = { hurt, shot: hostile, warn: strike, damage, addFoe, impact, sound, pop, burst }
 function round(g, p, x, y, a, s, d, kind = 'spark', etc = {}) {
@@ -560,7 +577,7 @@ function round(g, p, x, y, a, s, d, kind = 'spark', etc = {}) {
   if (bullet.main) for (const kit of systems) kit.shot?.(g, p, bullet, api)
   return bullet
 }
-export function shoot(g, p, a, echo = false, fan = p.shots % 3 === 2, volley = {}, auto = false) {
+export function shoot(g, p, a, echo = false, fan = p.shots % 3 === 2, volley = {}, auto = false, aimed = false) {
   let m = g.m,
     [, , cd, k, base, n, v, spread] = guns[p.gun],
     air = !p.ground
@@ -578,6 +595,9 @@ export function shoot(g, p, a, echo = false, fan = p.shots % 3 === 2, volley = {
   for (const kit of systems) kit.fire?.(g, p, info, api)
   ;({ a, d, n, v, spread, cd, k, fan } = info)
   const bearing = a
+  // Intent comes from the trigger pull. Auto-aim tracking a foe below
+  // the pilot, delayed echoes and autonomous pods never launch a jump.
+  const downshot = aimed && !echo && !auto && sin(a) >= 0.8
   if (g.players.length === 2 && (g.loopBoss || g.conductor) && !echo && !auto && !g.conductor?.lit)
     volley.canSetUp = true
   const emit = emitters(g, p, a, auto, api)
@@ -594,7 +614,7 @@ export function shoot(g, p, a, echo = false, fan = p.shots % 3 === 2, volley = {
         saw = type === 'saw',
         furnace = type === 'forge',
         maul = type === 'maul'
-      round(g, p, x, y, b, v, d * power * o.power, type, {
+      const bullet = round(g, p, x, y, b, v, d * power * o.power, type, {
         r: (maul ? 14 : saw ? 6 : furnace ? 5 : type === 'rail' ? 3 : 2) * (m.big ? 2 : 1),
         through: (m.pierce ? 3 : 0) + (type === 'rail' || maul ? 15 : saw ? 3 : 0),
         banks: m.bounce ? 2 : 0,
@@ -609,6 +629,8 @@ export function shoot(g, p, a, echo = false, fan = p.shots % 3 === 2, volley = {
         gravity: furnace ? 455 : 0,
         life: maul ? 0.158 : 1.68,
       })
+      if (downshot && bullet && !bullet.extra && !side && sin(b) >= 0.8)
+        bullet.downshot = abs(cos(b)) > 0.12 ? Math.sign(cos(b)) : p.face
     }
     for (let j = 0; j < n; j++) {
       const offset = j - (n - 1) / 2
@@ -655,9 +677,13 @@ export function shoot(g, p, a, echo = false, fan = p.shots % 3 === 2, volley = {
     p.graft.arm = g.clock + (auto ? p.ready : p.ready + 0.28)
     if (auto) p.ready = 0
   }
-  const kick = auto ? 0 : k * (air ? 1 : 0.21) * (m.cloud ? 1.25 : 1)
+  const kick = auto ? 0 : k * (air || downshot ? 1 : 0.21) * (m.cloud ? 1.25 : 1)
   p.vx -= cos(a) * kick
   p.vy -= sin(a) * kick
+  if (downshot && !air && kick > 0) {
+    p.takeoff = 1
+    p.cut = true
+  }
   if (air && !auto) {
     p.cut = true
     if (m.jet && !p.jet) {
@@ -673,7 +699,7 @@ export function shoot(g, p, a, echo = false, fan = p.shots % 3 === 2, volley = {
         ? 'rail'
         : 'shoot',
     p.x,
-    p.evolution || 1,
+    p.evolution || p.gun,
   )
   impact(g, k > 200 ? 2 : 0.9)
   return air && kick > 0 && sin(a) >= 0.8
@@ -740,8 +766,10 @@ function punt(g, p, e) {
   p.dashCD = large ? 0.72 : 0.48
   p.kickBuf = 0
   p.groundKick = p.ground
-  p.vx = large ? -dir * 218 : dir * 159
-  p.vy = -146
+  // Ride a fast approach through a wreck. Heavy armor still kicks back.
+  p.vx = large ? -dir * 218 : dir * max(159, dir * p.vx)
+  p.vy = large ? -146 : min(-146, p.vy)
+  p.takeoff = 0
   p.cut = true
   p.ground = false
   p.airJump = 0
@@ -789,7 +817,7 @@ function punt(g, p, e) {
           p,
           t: 0,
           hits: [e.uid],
-          banks: m.pool ? 3 : 0,
+          banks: m.pool ? 3 : 1,
           contacts: m.pool ? 5 : 2,
           kind: e.kind,
         })
@@ -829,7 +857,9 @@ export function move(g, p, u) {
   p.coyote = p.ground ? 0.1 : max(0, p.coyote - dt)
   if (p.dropQueued || u.drop) {
     p.dropQueued = false
-    if (p.ground && p.stand) {
+    const launching = u.fire ? (u.angle == null ? u.down : sin(u.angle) >= 0.8) :
+      p.fireBuf && (p.queuedAngle == null ? p.queuedDown : sin(p.queuedAngle) >= 0.8)
+    if (p.ground && p.stand && !launching) {
       p.drop = 0.16
       p.y += 3
       p.ground = false
@@ -850,15 +880,24 @@ export function move(g, p, u) {
   }
   let run = 175.2 * (m.skate ? 1.4 : 1) * (p.boost ? 1.24 : 1)
   if (axis && p.vx * Math.sign(axis) < run * abs(axis)) p.vx += axis * (p.ground ? 25.2 : 10.08)
-  if (!axis && p.ground) p.vx *= g.mod === 'frost' ? 0.957 : 0.72
-  if (p.jumpBuf > 0 && (p.coyote || (m.skip && !p.airJump) || useWing(g, p))) {
-    if (p.liftTrial) p.liftTrial = null
+  // Ordinary jumps still brake predictably when you release the stick.
+  // A faster slide can carry straight into a buffered hop.
+  if (!axis && p.ground && !(p.jumpBuf && abs(p.vx) > run + 25.2))
+    p.vx *= g.mod === 'frost' ? 0.957 : 0.72
+  if (p.jumpBuf > 0 && (p.coyote || p.takeoff || (m.skip && !p.airJump) || useWing(g, p))) {
+    // Firing a beat before jumping still gets the ground jump. Retain
+    // only the lift still in flight and never spend an extra air jump.
+    const riding = !!p.takeoff && !p.ground && p.vy < 0
+    if (riding && !p.recoilLift && (learning(g) || pairedOpening(g) || (highGoal(g) && simpleRide(g))))
+      p.liftTrial = { y: p.y, until: g.clock + 0.45 }
+    else if (p.liftTrial) p.liftTrial = null
     p.jumps = (p.jumps || 0) + 1
-    if (!p.coyote) p.airJump++
+    if (!p.coyote && !p.takeoff) p.airJump++
     p.coyote = p.jumpBuf = 0
-    p.cut = false
+    p.cut = riding
     p.ground = false
-    p.vy = -278.4
+    p.vy = -278.4 + (riding ? p.vy : 0)
+    p.takeoff = 0
     p.slam = false
     for (const kit of systems) kit.jump?.(g, p, api)
     sound(g, 'jump', p.x)
@@ -924,8 +963,10 @@ export function move(g, p, u) {
       p.dashCD = 0.5
       p.kickBuf = 0
       p.cut = true
-      p.vx = d * 431
-      p.vy = v * 431
+      const speed = max(431, d * p.vx + v * p.vy)
+      p.vx = d * speed
+      p.vy = abs(v) < 0.1 && u.hold ? min(p.vy, v * speed) : v * speed
+      p.takeoff = 0
       sound(g, 'dash', p.x)
       for (let b of g.enemy)
         if (!b.remove && dist(b, p) < (m.bat ? 100 : 22)) {
@@ -950,12 +991,13 @@ export function move(g, p, u) {
   if (!p.ready && !p.graft?.lock && (u.fire || p.fireBuf > 0 || autonomous)) {
     const buffered = !u.fire && p.fireBuf > 0
     const a = buffered ? (p.queuedAngle ?? (p.queuedDown ? PI / 2 : aim)) : aim
-    const lifted = shoot(g, p, autonomous ? angle(p, autonomous) : a, false, undefined, undefined, !!autonomous)
+    const aimed = buffered ? p.queuedDown || p.queuedAngle != null : u.down || u.angle != null
+    const lifted = shoot(g, p, autonomous ? angle(p, autonomous) : a, false, undefined, undefined, !!autonomous, aimed)
     // Only a deliberate, fired downshot counts. Passing over an enemy
     // with auto-aim, holding through cooldown and echo rounds don't.
     if (lifted && !p.recoilLift && !p.liftTrial &&
         (learning(g) || pairedOpening(g) || (highGoal(g) && simpleRide(g))) &&
-        (buffered ? p.queuedDown || p.queuedAngle != null : u.down || u.angle != null))
+        aimed)
       p.liftTrial = { y: p.y, until: g.clock + 0.45 }
   }
   timers(p, ['jumpBuf', 'fireBuf', 'kickBuf'])
@@ -1006,7 +1048,7 @@ export function move(g, p, u) {
   if (p.y > 262 && gap) {
     p.inv = 0
     p.dash = 0
-    hurt(g, p, p.x - 10)
+    hurt(g, p, p.x - 10, 1, 'Gap')
     // The rebound is for survivors. A downed pilot must stay where a
     // partner standing on the deck can complete the hold.
     if (!p.hp) {
@@ -1041,6 +1083,7 @@ export function move(g, p, u) {
     }
     p.y = top - 10
     p.vy = 0
+    p.takeoff = 0
     p.ground = true
     p.airJump = 0
     p.slam = false
@@ -1130,7 +1173,17 @@ function hitShot(g, b, e) {
   }
   const watching = main && g.spotter?.signal
   const before = watching && (e.hp - (e.charge || 0) - (e.stored || 0))
-  damage(g, e, d, p, main ? 'shot' : b.source || 'spark')
+  // A deliberate deck shot lights the fuse, even on a two-pilot tank.
+  if (e.kind === 'can' && b.kind === 'rivet' && (b.downshot || b.skipped)) d = max(d, e.max)
+  damage(g, e, d, p, main ? 'shot' : b.source || 'spark', b)
+  // Only a close downshot rides the fuel plume. A partner's blast or
+  // distant chain reaction can never throw a pilot into danger.
+  if (e.kind === 'can' && !e.hp && b.downshot && b.vy > 0 &&
+      p.hp && !p.slam && abs(p.x - e.x) < 42 && p.y <= e.y && p.y > e.y - 78) {
+    p.vy = min(p.vy, max(-504, p.vy - 118))
+    p.cut = true
+    effect(g, 'piston', e.x, deck, gold, 0.55, 0.21)
+  }
   if (watching && e.hp - (e.charge || 0) - (e.stored || 0) < before) spotHit(g, e, p)
   if (main) for (const kit of systems) kit.hit?.(g, b, e, api)
   else if (b.source === 'sprocket') freightHooks.hit(g, b, e, api)
@@ -1175,6 +1228,15 @@ function within(a, b, reach) {
   const dy = a.y - b.y
   return abs(dy) < reach && hypot(dx, dy) < reach
 }
+// A fast rivet used to start collision checks 14.25 px from the pilot.
+// Test the muzzle on the first step, without tagging a foe behind us.
+function atMuzzle(e, b, dx, dy, step) {
+  const x = e.x - b.x + dx, y = e.y - b.y + dy
+  const r = e.r + b.r
+  return x * dx + y * dy >= -8 * step - 1e-6 &&
+    (x * x + y * y < r * r || within(e, b, r))
+}
+const overGap = (g, x) => g.gaps.some(q => x > q.x && x < q.x + q.w)
 // Each substep travels at most 495 / 60 pixels. The squared speed can
 // choose the common bands directly. Within 1 px/s of a threshold, keep
 // the original norm so floating-point rounding cannot change hit points.
@@ -1268,6 +1330,10 @@ export function projectiles(g) {
     for (let j = 0; j < steps && !b.remove; j++) {
       b.x += dx
       b.y += dy
+      const muzzle = j === 0 && b.t === dt && b.kind === 'rivet' && b.main && !b.circuit
+        ? hypot(dx, dy) : 0
+      if (b.downshot && b.vy > 0 && b.y >= deck - 46 && g.track?.length)
+        strikeTrack(g, b.x, b.y, b.r, b.p, b.downshot, api)
       if (g.show?.hive && hitHive(g, b, api)) break
       if (maul)
         for (let s of g.enemy) {
@@ -1281,7 +1347,8 @@ export function projectiles(g) {
           e.hp > 0 &&
           !e.shroud &&
           e.warn <= 0 &&
-          (within(e, b, e.r + (b.circuit ? 30 : b.r)) || (maul && e.heart && touchesCoil(e, b))) &&
+          (muzzle ? atMuzzle(e, b, dx, dy, muzzle) :
+            within(e, b, e.r + (b.circuit ? 30 : b.r)) || (maul && e.heart && touchesCoil(e, b))) &&
           inside(g, e) &&
           !b.hits.includes(e.uid) &&
           !(e.boss && b.rearOf?.[e.uid])
@@ -1332,6 +1399,19 @@ export function projectiles(g) {
           b.x = clamp(b.x, left, right)
           b.y = clamp(b.y, top, deck)
           break
+        } else if (b.kind === 'rivet' && b.downshot && !b.boomer && !b.back &&
+                   b.y > deck && b.x >= left && b.x <= right && !overGap(g, b.x)) {
+          // One low skip, in the direction chosen at release. The same
+          // rivet keeps its damage, hit history, remaining life and owner.
+          b.vx = b.downshot * hypot(b.vx, b.vy)
+          b.vy = 0
+          b.y = deck - 6
+          b.downshot = 0
+          b.skipped = true
+          b.life = min(b.life, b.t + 0.32)
+          b.tint = b.p.id ? gold : mint
+          effect(g, 'skip', b.x, deck, b.tint, Math.sign(b.vx), 0.15)
+          break
         } else {
           if (b.kind === 'forge') explosion(g, b.p, b.x, b.y, 56, b.d)
           if (b.y >= deck && b.main) burst(g, b.x, b.y, gold, 3)
@@ -1353,10 +1433,11 @@ export function projectiles(g) {
     w.t += dt
     w.x += w.vx * dt
     w.y += w.vy * dt
+    if (w.y >= deck - 56 && g.track?.length) strikeTrack(g, w.x, w.y, w.r, w.p, w.vx, api)
     let left = g.cam + 4,
       right = min(g.cam + 509, g.right + 4)
     if (w.x < left || w.x > right || w.y < g.ceiling - 3 || w.y > 236) {
-      if (w.banks-- <= 0) {
+      if (w.banks-- <= 0 || (!g.m.pool && w.y > 236 && overGap(g, w.x))) {
         w.remove = true
         continue
       }
@@ -1364,8 +1445,10 @@ export function projectiles(g) {
       if (w.y < g.ceiling - 3 || w.y > 236) w.vy *= -1
       w.x = clamp(w.x, left, right)
       w.y = clamp(w.y, g.ceiling - 3, 236)
-      w.hits = []
+      burst(g, w.x, w.y, w.p.id ? gold : mint, 5)
+      sound(g, 'hit', w.x)
       if (g.m.pool) {
+        w.hits = []
         let to = nearest(g, w)
         if (to) {
           let a = angle(w, to)
@@ -1375,7 +1458,7 @@ export function projectiles(g) {
       }
     }
     for (let e of g.foes)
-      if (e.hp > 0 && inside(g, e) && within(e, w, e.r + 13) && !w.hits.includes(e.uid)) {
+      if (e.hp > 0 && e.warn <= 0 && !e.shroud && inside(g, e) && within(e, w, e.r + 13) && !w.hits.includes(e.uid)) {
         w.hits.push(e.uid)
         damage(g, e, w.hits.length === 2 ? 82 : 54, w.p, 'wreck')
         if (g.m.twin && g.m.thorns && !w.ripped && !e.object) {
@@ -1686,6 +1769,7 @@ function hazards(g, living) {
   tickTrack(g, living, dt, attack)
   areaTick(g, living, api)
   tickIncident(g, living, api)
+  tickRareEvent(g, living, api)
   tickPressure(g, living, api)
   tickFreight(g, api, addFoe)
   dispatch(g, api, addFoe)
@@ -1745,7 +1829,7 @@ function hazards(g, living) {
             p.cut = true
             p.ground = false
             sound(g, 'jump', p.x)
-          } else hurt(g, p, a.x)
+          } else hurt(g, p, a.x, 1, 'Steam vent')
         }
       }
   }
@@ -1758,7 +1842,7 @@ function hazards(g, living) {
         if (g.line?.storm)
           for (let f of g.foes)
             if (f.hp > 0 && abs(f.x - b.x) < 48) damage(g, f, 155, living[0], 'thunder')
-        for (let p of living) if (abs(p.x - b.x) < mortarRadius) hurt(g, p, b.x)
+        for (let p of living) if (abs(p.x - b.x) < mortarRadius) hurt(g, p, b.x, 1, 'Mortar')
       }
     }
   g.blasts = g.blasts.filter((b) => b.t > 0)
@@ -1766,7 +1850,7 @@ function hazards(g, living) {
     g.fire = max(g.cam - 80, g.fire + dt * (g.level < 6 ? 88 + g.level * 4 : 100 + g.level * 3))
     for (let p of living)
       if (p.x < g.fire + 6) {
-        hurt(g, p, g.fire - 28)
+        hurt(g, p, g.fire - 28, 1, 'Fire')
         p.vx = 312
         p.x += 26
         g.fire -= 72

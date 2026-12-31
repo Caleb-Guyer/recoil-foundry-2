@@ -219,7 +219,7 @@ function cutters(g, f, pilots, a) {
     a.effect(g, 'zip', c.x, c.y, '#ff5337', 2, 0.14, c.X, c.Y)
     for (const p of pilots) {
       const along = (p.x - f.x) * c.nx + (p.y - f.y) * c.ny
-      if (abs(along - c.offset) < 10 && a.dist(p, f) <= 74) a.hurt(g, p, f.x)
+      if (abs(along - c.offset) < 10 && a.dist(p, f) <= 74) a.hurt(g, p, f.x, 1, 'Locker cable')
     }
     f.cable = null
     return

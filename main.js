@@ -4,6 +4,7 @@ import { model, act, tick, pause, playSpeed } from './session.js'
 import { checkSaves } from './saves.js'
 import { feedbackURL } from './beta.js'
 import { feedbackDestination, pairResults } from './ride-feedback.js'
+import { copyDaily } from './daily.js'
 import { highestUnlocked } from './difficulty.js'
 import { render } from './ui.js'
 import { Soundtrack, bossMood, bossIntroFrames } from './audio.js'
@@ -90,6 +91,10 @@ function send(key, index) {
     return
   }
   const from = a.screen, previous = a.g
+  if (from === 'over' && previous.daily && key === 'KeyX') {
+    if (a.age > 0.3 && !motion.changing) copyDaily(previous, navigator.clipboard)
+    return
+  }
   if (from === 'over' && (key === 'KeyQ' || key === 'feedback') && motion.changing) return
   motion.interact()
   act(a, key, index)
@@ -441,7 +446,8 @@ function frame(now, alternate) {
         a.hoverKey = null
         // A pilot starting the next ride wins over a simultaneous QR request.
         const key = pad.press[0]
-        send(key === 'KeyQ' && pairResults(a) ? pad.press[1] || key : key)
+        send(a.screen === 'over' && pad.press.includes('Enter') ? 'Enter' :
+          key === 'KeyQ' && pairResults(a) ? pad.press[1] || key : key)
       }
     } else if (pads.start) send('Escape')
     const inputs =

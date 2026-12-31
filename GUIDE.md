@@ -1,6 +1,36 @@
 # Recoil Foundry 2
 
-**Public beta v0.97.6** · [Play in a desktop browser](https://caleb-guyer.github.io/recoil-foundry-2/) · [Share feedback](https://forms.gle/e1kuRxt36xFg5Hwd7)
+**Public beta v0.98.0** · [Play in a desktop browser](https://caleb-guyer.github.io/recoil-foundry-2/) · [Share feedback](https://forms.gle/e1kuRxt36xFg5Hwd7)
+
+## First car tricks
+
+Fire down from the ground, then jump while you’re rising. You can also jump first. Service shots skip once along the deck in the direction you face. Try one over a red tank to ride the blast. In co-op only the pilot who lit the tank from above gets the lift.
+
+Kick a machine while moving fast to carry your speed through it. A wreck gets one bounce and can smash track machinery. You can also aim down at the machinery or blow up a nearby tank. A loose saw cuts through enemies, a broken coil zaps nearby machines and a piston strikes upward.
+
+## Daily Express
+
+Choose **Daily** on the title screen with **Q** or **Y**. A new ten-leg challenge opens at midnight UTC. The screen shows the rule, weapons, cores and shared starter before you board. The starting kit is the same for everyone in that crew size. The challenge uses Easy combat and Quick Stops. You still choose your evolutions and route.
+
+Your regular checkpoint, XP and unlocks stay separate. A defeat ends the attempt. **Retry daily** starts the same challenge from leg one with a fresh kit. **Daily menu** checks today’s date again. There are no boss retries or loops.
+
+The game keeps today's best solo and co-op results in your browser. A clear beats any partial run. After that, the furthest leg wins, then the highest score, then the fastest time. **Copy result** puts a short summary on your clipboard if the browser allows it. You choose where to share it.
+
+## Rare events
+
+| Event | What to watch for |
+| --- | --- |
+| Runaway Freight | Shoot the passing timber signs before they break for extra scrap. The fragments chase nearby machines. |
+| Black Market | Rest on the striped stall without firing to take Devil’s Mint. Each volley of three seekers costs one scrap. Walk away to pass. |
+| Great Heist | Rest on the safe platform without firing to take 50 scrap. Two bounty hunters can catch up on later cars, even after a loop. |
+| Double Trouble | The Marshal and Queen Vesper make separate passes. Survive both for 12 scrap. |
+| Unstable Cargo | Shots pierce an extra target for six seconds. Hits spin off pairs of homing fragments. |
+
+## Ride details
+
+After any ride, choose **Details** with **B** on the keyboard or **RB** on a controller. Use left and right to review combinations, each pilot’s kit and shared gear. Highlights shows your best chain, busiest second, most frequent sequence of different finishing moves, team contributions and any knockouts. Enter or A still selects the highlighted next ride.
+
+## Getting started
 
 After a co-op ride, click **Feedback** or press **Q** or **Y** on either controller. Both pilots can scan the same QR code and choose their own pilot. On a shared computer, finish one form before opening the other. The form fills in local co-op, your pilot and an optional random code for matching replies. You can edit those fields. Leave out names and contact details. The game sends no score, seed or save data. The results menu stays active while you scan.
 

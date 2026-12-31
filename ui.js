@@ -1,5 +1,5 @@
 import { spliceScreen, heirloomScreen } from './lab.js'
-import { difficultyScreen } from './difficulty-screen.js'
+import { difficultyScreen, dailyScreen } from './difficulty-screen.js'
 import { evolutionScreen } from './evolution-screen.js'
 import { mutantMenu } from './mutant-art.js'
 import { rect as r, cream, dark } from './ink.js'
@@ -29,6 +29,9 @@ export function render(c, a) {
       break
     case 'difficulty':
       difficultyScreen(c, a)
+      break
+    case 'daily':
+      dailyScreen(c, a)
       break
     case 'arm':
       garage(c, a)

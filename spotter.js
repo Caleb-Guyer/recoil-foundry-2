@@ -138,6 +138,8 @@ function confirm(g, s, kind) {
   s.flash = 0.24
   s.cooldown = 0.65
   g.spotPlays = (g.spotPlays || 0) + 1
+  const caller = g.players[s.id]
+  if (caller) caller.callsMade = (caller.callsMade || 0) + 1
   if (kind === 'door' || kind === 'dawn') g.exitCalls = (g.exitCalls || 0) + 1
   if (currentCalls(g) <= 5) g.teamFinishes = (g.teamFinishes || 0) + 1
 }

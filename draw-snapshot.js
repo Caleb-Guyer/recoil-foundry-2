@@ -40,7 +40,7 @@ function visibleChart(show) {
 }
 
 function field(g, shots) {
-  const frame = { ...g, delays: [], journal: [], sounds: [], shots }
+  const frame = { ...g, delays: [], journal: [], sounds: [], rideStats: undefined, shots }
   if (g.show?.kind === 'oracle' && g.show.sky?.tracks) frame.show = visibleChart(g.show)
   // Playfield warnings use the scout's current alert and its expiration
   // clock. The route log and patrol history stay on the simulation side.

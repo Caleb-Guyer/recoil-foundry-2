@@ -2,6 +2,7 @@ import { readyCrew } from './boss-checkpoint.js'
 import { spotScore } from './spotter.js'
 import { setupContraband } from './contraband.js'
 import { setupNightCrew } from './night-crew.js'
+import { setupRareEvent } from './rare-events.js'
 import { setupLoopBoss } from './loop-boss.js'
 import { setupConductor } from './conductor.js'
 import { startNightShift } from './night-shift.js'
@@ -123,6 +124,7 @@ function spawn(p, x) {
     fireHeld: false,
     dropQueued: false,
     coyote: 0.1,
+    takeoff: 0,
     cut: false,
     ready: 0,
     dash: 0,
@@ -227,7 +229,7 @@ export function start(
 }
 // A loop is the same ride. Keep the real pilots, gear, economy, danger
 // clock and the scout's memory. Only route-specific promises expire here.
-export const canLoop = g => g?.mode === 'win' && !g.practice && g.level === total(g) &&
+export const canLoop = g => g?.mode === 'win' && !g.practice && !g.daily && g.level === total(g) &&
   (g.job === 'boss' || g.job === 'ghost' || (g.loop && g.job === 'conductor'))
 
 // Forecast the next landscape without advancing the current route's RNG.
@@ -632,6 +634,7 @@ function departure(g, card) {
   }
   startNightShift(g)
   setupNightCrew(g)
+  setupRareEvent(g)
 }
 export function stage(g, card) {
   clearTrails(g)
@@ -952,6 +955,13 @@ export function stage(g, card) {
     }
   } else setupTrack(g)
   if (g.level > 1 && earlyTrack(g)) openingRoute(g, count)
+  // One fuel tank under the rising coins. Keep the hound, the first
+  // kick and every subsequent layout and loot roll on the original seed.
+  if (g.level === 1 && g.intro && job === 'locks') {
+    const rng = g.rng
+    addFoe(g, 'can', 298, 234)
+    g.rng = rng
+  }
   setupArea(g)
   eventStart(g)
   prepareIncident(g)

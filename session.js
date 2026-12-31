@@ -1,5 +1,7 @@
 import { bossFight, readyCrew, fightTotals, reconcileAttempt } from './boss-checkpoint.js'
 import { pairResults } from './ride-feedback.js'
+import { dailyTicket, dailyRide, finishDaily } from './daily.js'
+import { browseBreakdown } from './ride-breakdown.js'
 import { difficulties, validDifficulty, clearCount, highestUnlocked, normalExpressPair, rulesFor, loopRank } from './difficulty.js'
 import { newcomer, atDeparture } from './onboarding.js'
 import { takeSpecimen } from './specimens.js'
@@ -89,6 +91,7 @@ function rememberCheckpoint(a, json) {
 // Remove transient effects and references to expired targets between legs.
 function checkpoint(a) {
   const g = a.g
+  if (g.daily) return
   const copy = { ...g, profile: null, sounds: [] }
   if (g.mode === 'play' && bossFight(g)) {
     copy.bossBase = fightTotals(g.profile)
@@ -146,7 +149,7 @@ function board(a, index, automatic = false) {
   if (a.screen !== 'play') g.lastDecision = g.level - 1
   if (!automatic) g.lastShop = g.level - 1
   if (automatic) {
-    rememberExpress(g, a.prof, load.id)
+    rememberExpress(g, g.daily ? g.profile : a.prof, load.id)
     announceTicket(g, load.id, bonus)
   }
   open(a, 'play')
@@ -275,7 +278,10 @@ export function model() {
   return a
 }
 const open = (a, name, cursor = 0) => {
-  if (a.screen === 'over') a.showPair = false
+  if (a.screen === 'over') {
+    a.showPair = false
+    a.ridePage = 0
+  }
   if (name === 'title' || name === 'play') a.pausedStop = null
   if (name === 'splice') a.mixPage = false
   if (name === 'book') a.fusionPage = false
@@ -338,11 +344,13 @@ export const hasFreightEntry = (a) => a.freightPreview || cargoIds(a.g).length >
 export const links = (g) => freightPairs.filter(([l, r]) => g.cargo?.[l] && g.cargo[r]).length
 
 export function canRetryBoss(a) {
-  return a.g?.mode === 'dead' && !a.g.practice && !!a.check && a.lastFinal === a.check
+  return a.g?.mode === 'dead' && !a.g.practice && !a.g.daily && !!a.check && a.lastFinal === a.check
 }
 export function choices(a) {
   const g = a.g
   switch (a.screen) {
+    case 'daily':
+      return ['Ride solo', 'Local co-op']
     case 'title':
       return [
         ...(a.check ? ['Continue'] : []),
@@ -401,11 +409,13 @@ export function choices(a) {
     case 'arm':
       return gunList.map((k) => guns[k][0])
     case 'pause':
+      if (g.daily) return ['Resume', 'Controls', 'Options', 'End daily']
       if (a.g?.practice) return ['Resume', 'Controls', 'Options', 'Retry', 'Exit drill']
       return ['Resume', 'Controls', 'Options', 'Save + quit', 'End ride']
     case 'draft':
       return a.g.choices.map((c) => ticketStock[c.id][0])
     case 'over':
+      if (g.daily) return ['Retry daily', 'Daily menu', 'Title']
       if (a.g?.practice) return ['Retry', 'Boss list', 'Title']
       if (canLoop(g)) return ['New ride', 'Loop ' + ((g.loop || 0) + 1), 'Same seed', 'Title']
       if (canRetryBoss(a)) return ['Retry boss', 'New ride', 'Same seed', 'Title']
@@ -419,6 +429,14 @@ export function choices(a) {
     default:
       return ['Back']
   }
+}
+function launchDaily(a, ticket, two) {
+  a.g = dailyRide(ticket, two)
+  a.two = two
+  a.receipt = a.lastFinal = null
+  dress(a.g, a.opts.looks)
+  open(a, 'play')
+  click(a, 'start')
 }
 function pickDifficulty(a, two) {
   a.two = two
@@ -560,9 +578,17 @@ export function act(a, key, index) {
     g = a.g,
     items = choices(a),
     n = items.length
+  if (s === 'over' && browseBreakdown(a, key)) return click(a)
+  if (s === 'title' && key === 'KeyQ') {
+    a.dailyReturn = a.cursor
+    a.dailyCard = dailyTicket()
+    open(a, 'daily')
+    return click(a)
+  }
   if (s === 'over' && (key === 'KeyQ' || key === 'feedback') && pairResults(a)) {
     if (a.age > 0.3) {
       a.showPair = !a.showPair
+      a.ridePage = 0
       a.bounds = []
       click(a)
     }
@@ -602,6 +628,13 @@ export function act(a, key, index) {
     ok = key === 'Enter' || key === 'Space' || key === 'click'
   const sideways =
     key === 'ArrowLeft' || key === 'KeyA' ? -1 : key === 'ArrowRight' || key === 'KeyD' ? 1 : 0
+  if (s === 'daily') {
+    if (ok) return launchDaily(a, a.dailyCard, k === 1)
+    if (back) open(a, 'title', a.dailyReturn || 0)
+    else if (sideways) a.cursor = 1 - k
+    else return
+    return click(a)
+  }
   if (s === 'skinGrid') {
     const fit = a.fitting
     const label = fit.category
@@ -834,7 +867,7 @@ export function act(a, key, index) {
       const n = groups(a).length
       a.tab = (a.tab + sideways + n) % n
       a.cursor = 0
-    } else if (ok && g && !g.practice && rank(a.prof) >= 1 && !g.m[row]) {
+    } else if (ok && g && !g.practice && !g.daily && rank(a.prof) >= 1 && !g.m[row]) {
       g.pin = g.pin === row ? null : row
       if (a.check) {
         a.check.pin = g.pin
@@ -1036,6 +1069,7 @@ export function act(a, key, index) {
   }
   if (s === 'pause' && (ok || back)) {
     if (back || k === 0) resume(a)
+    else if (g.daily && k === 3) open(a, 'confirm')
     else if (g.practice && k === 3) enterPractice(a, g.job, JSON.parse(a.practiceStart))
     else if (g.practice && k === 4) exitPractice(a)
     else if (k === 3) {
@@ -1055,9 +1089,12 @@ export function act(a, key, index) {
     return
   }
   if (s === 'confirm' && (ok || back)) {
-    if (back) open(a, 'pause', 4)
+    if (back) open(a, 'pause', g.daily ? 3 : 4)
     else if (k === 0) resume(a)
-    else if (discardRun(a)) {
+    else if (g.daily) {
+      a.g = null
+      open(a, 'title')
+    } else if (discardRun(a)) {
       a.g = null
       a.check = null
       open(a, 'title')
@@ -1070,6 +1107,13 @@ export function act(a, key, index) {
     return
   }
   if (s === 'over' && (ok || back) && a.age > 0.3) {
+    if (g.daily && !back && k !== 2) {
+      if (k === 0) return launchDaily(a, g.daily, g.players.length === 2)
+      a.dailyCard = dailyTicket()
+      a.g = null
+      open(a, 'daily', Number(a.two))
+      return click(a)
+    }
     if (g.practice) {
       if (!back && k === 0) enterPractice(a, g.job, JSON.parse(a.practiceStart))
       else exitPractice(a, back || k === 2)
@@ -1138,6 +1182,18 @@ export function tick(a, commands = [], boarding = false) {
   }
   const hadGuardian = !!g.guardian
   step(g, commands)
+  if (g.daily) {
+    if (g.mode === 'draft') {
+      planStop(g)
+      return continueStop(a)
+    }
+    if (g.mode === 'dead' || g.mode === 'win') {
+      finishDaily(a.prof, g)
+      save(a)
+      open(a, 'over')
+    }
+    return
+  }
   if (g.practice) {
     if (g.mode === 'draft') g.mode = 'win'
     if (g.mode === 'dead' || g.mode === 'win') open(a, 'over')

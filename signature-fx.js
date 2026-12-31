@@ -59,9 +59,7 @@ const plates = spriteSheet(16, 9, 8, 2)
 export const mythic = hat => Number.isInteger(hat) && hat >= 13 && hat <= 16
 export const accent = hat => flares[hat - 13]?.[1]
 
-function paint(c, hat, id) {
-  const [a, b, rows] = flares[hat - 13]
-  const colors = { a, b, c: seat({ id }), w: cream }
+function paint(c, rows, colors) {
   for (let j = 0; j < rows.length; j++) {
     const row = rows[j]
     for (let i = 0; i < row.length;) {
@@ -74,9 +72,136 @@ function paint(c, hat, id) {
   }
 }
 
-export function standardFlash(c, x, y, angle, age, tint) {
+// Stock barrels share a hot core and the pilot's own color. The Service
+// gun vents through two notches. Its short, bright piston stays visible
+// as the outer jets collapse. The wider guns release a fan of sparks.
+const ports = {
+  rivet: [
+    '..c',
+    '..cc',
+    '..cwc...cc',
+    'cccwwccc',
+    'ccwwwwwwwwwwwwccc',
+    'cccwwcccc',
+    '..cwc....cc',
+    '..cc',
+    '..c',
+  ],
+  scatter: [
+    '...........c',
+    '........ccc',
+    '.....ccc...cccc',
+    '...ccwwcccc',
+    'cccwwwcc',
+    'cwwwwwwwwwwccc',
+    'cccwwwccc',
+    '...ccwwccccc',
+    '.....ccc....cc',
+    '........cc',
+    '..........cc',
+  ],
+  rail: [
+    '....c',
+    '...cc',
+    '..cc....ccccc',
+    '.ccccccc',
+    'cwwwwwwwwwwwwwwww',
+    '.ccccccc',
+    '..cc....ccccc',
+    '...cc',
+    '....c',
+  ],
+  saw: [
+    '.......cc',
+    '.....ccc',
+    '...cwwc',
+    '.cwwc...ccc',
+    'cwwwwccc',
+    '.cwwwwwwwwccc',
+    '...ccc',
+    '.....cccc',
+    '.........cc',
+  ],
+  swarm: [
+    '...cc',
+    'cccwwwwccc',
+    'cwc',
+    'cccwwccc',
+    '...cc',
+  ],
+  forge: [
+    '...cc',
+    '...ccc....cc',
+    'ccccaacccc',
+    'caaaawwaaaaaccc',
+    'cawwwwwwaaaa',
+    'cwwwwwwwwwwwaaaac',
+    'cawwwwwawaa',
+    'ccaaaawaaaaacc',
+    '..ccaaaccc',
+    '...ccc....cc',
+    '.....c',
+  ],
+  maul: [
+    '...ccc',
+    '.....ccc',
+    '...c..cwc',
+    '..ccc..cwc',
+    '.cwwwcc.cwc',
+    'cwwwwwwwwww',
+    '.cwwwcc.cwc',
+    '..ccc..cwc',
+    '...c..cwc',
+    '.....ccc',
+    '...ccc',
+  ],
+  twin: [
+    '......cc',
+    '....ccc',
+    '.cccwc',
+    'ccwwwwwwwwcc',
+    '.cccwc',
+    '....ccc',
+    '......cc',
+  ],
+}
+const barrels = spriteSheet(17, 11, 16)
+export function primeFlashes(target) {
+  barrels.prime(target)
+}
+export function standardFlash(c, x, y, angle, age, tint, gun, load = 0) {
   x = R(x)
   y = R(y)
+  const rows = ports[gun]
+  if (rows) {
+    const key = gun + tint
+    const draw = ctx => paint(ctx, rows, { c: tint, w: cream, a: gold })
+    c.save()
+    c.translate(x, y)
+    c.rotate(angle)
+    c.imageSmoothingEnabled = false
+    // Snap out, then burn back to the socket. Let the side jets linger
+    // for a beat after the projectile has cleared the muzzle.
+    const length = (1 - 0.75 * age) * (1 - 0.43 * load)
+    const intensity = (1 - 0.33 * load) * (1 - 0.48 * age * age)
+    c.scale(length, (1 - 0.64 * age * age) * (1 - 0.39 * load))
+    c.globalAlpha *= intensity
+    c.translate(0, -((rows.length - 1) / 2))
+    if (canStamp(c)) {
+      const slot = barrels.get(key) || barrels.make(key, 17, rows.length, draw)
+      stamp(c, slot, 0, 0)
+    } else draw(c)
+    c.restore()
+    // A single-pixel core can fall between samples as the plume shrinks
+    // or turns. Keep it attached for all five frames of the flash.
+    const alpha = c.globalAlpha
+    const core = length * (gun === 'rail' ? 15 : gun === 'rivet' ? 12 : 6)
+    c.globalAlpha = alpha * intensity
+    line(c, x, y, x + Math.cos(angle) * core, y + Math.sin(angle) * core, cream)
+    c.globalAlpha = alpha
+    return
+  }
+  // Echoes and pods keep the lighter generic flash at their own origin.
   const scale = 1 - 0.77 * age
   for (const i of [-2, -1, 0, 1, 2]) {
     const length = (i ? (Math.abs(i) === 2 ? 6 : 9) : 17) * scale
@@ -86,8 +211,10 @@ export function standardFlash(c, x, y, angle, age, tint) {
   roundSprite(c, x, y, R(4 * scale), cream)
 }
 
-export function signatureFlash(c, hat, id, x, y, angle, age, load = 0) {
-  if (!hat) return standardFlash(c, x, y, angle, age, seat({ id }))
+export function signatureFlash(c, hat, id, x, y, angle, age, load = 0, gun) {
+  if (!hat) return standardFlash(c, x, y, angle, age, seat({ id }), gun, load)
+  const [a, b, rows] = flares[hat - 13]
+  const draw = ctx => paint(ctx, rows, { a, b, c: seat({ id }), w: cream })
   c.save()
   c.translate(R(x), R(y))
   c.rotate(angle)
@@ -97,9 +224,9 @@ export function signatureFlash(c, hat, id, x, y, angle, age, load = 0) {
   c.translate(0, -4)
   if (canStamp(c)) {
     const key = (hat - 13) * 2 + id
-    const slot = plates.get(key) || plates.make(key, 16, 9, b => paint(b, hat, id))
+    const slot = plates.get(key) || plates.make(key, 16, 9, draw)
     stamp(c, slot, 0, 0)
-  } else paint(c, hat, id)
+  } else draw(c)
   c.restore()
 }
 

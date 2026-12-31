@@ -6,7 +6,7 @@ import { logo } from './logo.js'
 import { outfit, resolveLook } from './looks.js'
 import { poster } from './poster.js'
 import { invitation } from './departure.js'
-import { ink, sun, fog, type, blade, backButton, rule, feedbackButton } from './panels.js'
+import { ink, sun, fog, type, blade, backButton, rule, feedbackButton, action, keycap } from './panels.js'
 import { feedbackURL } from './beta.js'
 
 const symbols = {
@@ -154,7 +154,8 @@ function menu(c, a, bind, reveal = 1) {
   if (!replace) {
     const x = feedbackURL ? 346 : 419
     r(c, x, 10, 500 - x, 23, ink)
-    text(c, 'Beta 0.97.6', x + 8, 17, fog)
+    action(c, a, 'KeyQ', '    Daily', x, 10, 76, 23, 'active')
+    keycap(c, a.padHints ? 'Y' : 'Q', x + 7, 14, cream)
     if (feedbackURL) feedbackButton(c, a, 426, 10, 74)
   }
   if (reveal < 1) c.restore()

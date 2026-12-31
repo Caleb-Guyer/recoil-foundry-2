@@ -1,6 +1,6 @@
 import { pick } from './catalog.js'
-import { deck, burst, sound } from './run.js'
-import { rect, line, disk, R, dark, gold, red, cream, clamp } from './ink.js'
+import { deck, burst, sound, effect } from './run.js'
+import { rect, line, disk, R, dark, gold, red, mint, cream, clamp } from './ink.js'
 
 // Each district uses a different rhythm. Saws move on short exposed rails.
 // Arc contacts and hammer lifts trip when a runner approaches, then discharge.
@@ -94,9 +94,51 @@ function cycle(g, a, living, dt) {
     a.mode === 'on' ? (lift ? R(40 * clamp(Math.min(0.99 - a.timer, a.timer) * 8, 0, 1)) : 22) : 0
 }
 
+// Strike the exposed machinery from above, mow it down with a wreck
+// or set off a fuel can beside it. No extra auto-aim or kick targets.
+export function strikeTrack(g, x, y, reach, p, dir, api) {
+  if (g.arena || g.guardian || g.finish || !g.track?.length) return
+  for (const a of g.track) {
+    if (a.mode === 'broken') continue
+    const saw = a.kind === 'saw'
+    const hub = saw ? a.blade : a.x
+    const radius = saw ? 12 : a.kind === 'arc' ? 22 : 15
+    if (Math.abs(x - hub) > radius + reach || y + reach < deck - (saw ? 22 : a.kind === 'arc' ? 24 : a.h + 6)) continue
+    // Commit before dealing damage. A cut saw can light a second can.
+    a.mode = 'broken'
+    a.broke = g.clock
+    a.h = a.heat = 0
+    const col = p.id ? gold : mint
+    burst(g, hub, deck - 7, col, 7)
+    sound(g, 'slam', hub)
+    api.impact(g, 2)
+    if (saw) {
+      api.round(g, p, hub, deck - 12, dir < 0 ? Math.PI : 0, 480, 48, 'saw',
+        { r: 8, through: 1, life: 0.65, tint: col, source: 'blade' })
+    } else if (a.kind === 'arc') {
+      const from = { x: hub, y: deck - 18 }
+      let last
+      for (let n = 0; n < 2; n++) {
+        const target = api.nearest(g, from, 139, e => e !== last && e.warn <= 0 && !e.object && !e.boss)
+        if (!target) break
+        api.ray(g, from.x, from.y, target.x, target.y, lilac)
+        api.damage(g, target, 52, p, 'arc')
+        last = target
+      }
+    } else {
+      effect(g, 'piston', hub, deck, col, 1, 0.26)
+      for (const e of g.foes)
+        if (!e.object && !e.boss && e.hp > 0 && !e.shroud && api.inside(g, e) &&
+            Math.abs(e.x - hub) < e.r + 26 && e.y + e.r > deck - 145)
+          api.damage(g, e, 88, p, 'hammer')
+    }
+  }
+}
+
 export function tickTrack(g, living, dt, attack) {
   if (g.arena || g.finish || !g.track) return
   for (const a of g.track) {
+    if (a.mode === 'broken') continue
     const saw = a.kind === 'saw'
     if (saw) a.blade = a.x + Math.sin(a.phase + g.clock * 3.55) * a.slide
     else cycle(g, a, living, dt)
@@ -107,7 +149,7 @@ export function tickTrack(g, living, dt, attack) {
       const hit = saw
         ? Math.hypot(dx, p.y - deck + 10) < 16
         : a.h > 4 && Math.abs(dx) < (a.kind === 'lift' ? 18 : 24) && p.y + 7 > deck - a.h
-      if (hit) attack.hurt(g, p, saw ? a.blade : a.x)
+      if (hit) attack.hurt(g, p, saw ? a.blade : a.x, 1, a.kind)
     }
   }
 }
@@ -239,8 +281,27 @@ export function drawTrack(c, g) {
   if (g.arena || !g.track) return
   for (const a of g.track) {
     if (a.x < g.cam - 45 || a.x > g.cam + 557) continue
+    if (a.mode === 'broken') {
+      // A spent mounting stays flush with the running surface.
+      chassis(c, a.x, a.kind === 'saw' ? 32 : a.kind === 'arc' ? 25 : 18, shell)
+      rect(c, a.x - 10, deck - 2, 21, 4, dark)
+      for (const dx of [-7, -3, 1, 5]) rect(c, a.x + dx, deck - 1, 2, 3, shell)
+      const age = g.clock - a.broke
+      if (age < 0.44) for (const d of [-1, 1]) {
+        const u = age / 0.44
+        const x = a.x + d * (8 + 18 * u), y = deck - 5 - 74 * u * (1 - u)
+        rect(c, x - 2, y - 2, 5, 4, dark)
+        rect(c, x - 1, y - 1, 3, 2, u < 0.24 ? cream : steel)
+      }
+      continue
+    }
     if (a.kind === 'saw') sawblade(c, a, g.clock)
     else if (a.kind === 'arc') breaker(c, a, g.clock)
     else lift(c, a)
+    const x = a.kind === 'saw' ? a.blade : a.x
+    const y = deck - (a.kind === 'saw' ? 10 : a.kind === 'lift' && a.h ? a.h - 4 : 3)
+    rect(c, x - 3, y - 3, 7, 7, dark)
+    rect(c, x - 2, y - 2, 5, 5, gold)
+    rect(c, x - 1, y - 1, 3, 3, Math.sin(g.clock * 6) > 0.6 ? cream : wine)
   }
 }

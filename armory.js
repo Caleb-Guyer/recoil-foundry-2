@@ -130,10 +130,10 @@ function range(c, id, pilot, buddy, t, look) {
   const pose = { id: pilot, look, ground: true, vx: 0, gun: id, angle, fireAnim: strength }
   at(c, x, y, 4, () => {
     const flare = finishId(look, 'flash')
-    if (flare && age < burst * cd && shot < 0.076) {
+    if (age < burst * cd && shot < 0.076) {
       pose.x = pose.y = 0
       const muzzle = muzzlePose(pose, t)
-      signatureFlash(c, flare, pilot, muzzle.x, muzzle.y, muzzle.angle, shot / 0.076)
+      signatureFlash(c, flare, pilot, muzzle.x, muzzle.y, muzzle.angle, shot / 0.076, 0, id)
     }
     drawHero(c, pose, t)
   })

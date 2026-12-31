@@ -1,4 +1,11 @@
-RECOIL FOUNDRY 2    /    WINDOWS    /    PUBLIC BETA 0.97.6
+RECOIL FOUNDRY 2    /    WINDOWS    /    PUBLIC BETA 0.98.0
+
+Fire down and jump to launch. A downward Service shot skips along
+the deck. Shoot down over a fuel tank for extra lift.
+
+Choose Daily on the main menu with Q or Y for a ten-leg challenge.
+Daily rides leave your normal save intact. On any results screen,
+open Details with B on the keyboard or RB on a controller.
 
 Finish a machine together or kick your partner's wreck to recharge both
 cores on regular cars. On the return trip, shoot a boss just before

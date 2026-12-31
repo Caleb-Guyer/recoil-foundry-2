@@ -1018,13 +1018,13 @@ function commit(g, e, p, partner, r, side, lo, hi) {
 }
 const pulseSize = (e) => (e.elite ? 91 : 74) + (e.veteran ? 26 : 0)
 function sweep(g, e, attack) {
-  for (const q of g.players) if (q.hp > 0 && dist(q, e) < e.r + 6) attack.hurt(g, q, e.x)
+  for (const q of g.players) if (q.hp > 0 && dist(q, e) < e.r + 6) attack.hurt(g, q, e.x, 1, beasts[e.kind][0])
 }
 function blast(g, e, attack, x, y, r) {
   effect(g, 'ring', x, y, red, r, 0.26)
   burst(g, x, y, gold, 8)
   sound(g, 'blast', x)
-  for (const q of g.players) if (q.hp > 0 && hypot(q.x - x, q.y - y) <= r + 5) attack.hurt(g, q, x)
+  for (const q of g.players) if (q.hp > 0 && hypot(q.x - x, q.y - y) <= r + 5) attack.hurt(g, q, x, 1, beasts[e.kind][0])
 }
 function touchesWire(q, a, b) {
   const dx = b.x - a.x,
@@ -1059,7 +1059,7 @@ function release(g, e, attack, lo, hi) {
       const joint = e.plan?.joint
       for (const q of g.players) {
         if (q.hp > 0 && (touchesWire(q, a, joint || b) || (joint && touchesWire(q, joint, b))))
-          attack.hurt(g, q, e.x)
+          attack.hurt(g, q, e.x, 1, beasts[e.kind][0])
       }
       if (joint) effect(g, 'zip', a.x, a.y, red, 1, 0.15, joint.x, joint.y)
       effect(g, 'zip', joint?.x ?? a.x, joint?.y ?? a.y, red, 1, 0.15, b.x, b.y)
@@ -1126,7 +1126,7 @@ function advance(g, e, p, dt, attack) {
       const r = pulseRadius(e, f),
         center = e.plan?.origin || e
       for (const q of g.players)
-        if (q.hp > 0 && abs(dist(q, center) - r) < 9) attack.hurt(g, q, center.x)
+        if (q.hp > 0 && abs(dist(q, center) - r) < 9) attack.hurt(g, q, center.x, 1, beasts[e.kind][0])
       if (!e.cd) rest(e)
       break
     }

@@ -264,7 +264,7 @@ export function areaTick(g, living, a) {
     const phase = g.clock % 3
     const lane = [227, 149, 227, 82, 170, 227][Math.floor(g.clock / 3)]
     if (!replacedWave(g) && phase > 1.3 && phase < 1.55)
-      for (let p of living) if (abs(p.y - lane) < 20) a.hurt(g, p, 252)
+      for (let p of living) if (abs(p.y - lane) < 20) a.hurt(g, p, 252, 1, 'Pulse')
   }
   for (const b of g.birds || []) {
     const i = g.birds.indexOf(b),

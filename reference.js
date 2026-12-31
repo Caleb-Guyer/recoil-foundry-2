@@ -111,6 +111,7 @@ function track(c, x, y, w, n) {
 }
 
 function pinRestriction(a) {
+  if (a.g?.daily) return 'Daily Express / No pins'
   if (rank(a.prof) < 1) return 'Pin parts at ' + ranks[1][0] + ' XP'
   return a.g ? '' : 'Open during a ride to pin a part'
 }

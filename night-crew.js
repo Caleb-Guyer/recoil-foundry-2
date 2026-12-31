@@ -237,7 +237,7 @@ export function tickNightCrew(g, a) {
   for (const p of g.players) {
     if (!p.hp || f.hit & (1 << p.id) || !touches(f, p)) continue
     f.hit |= 1 << p.id
-    a.hurt(g, p, e.x)
+    a.hurt(g, p, e.x, 1, nightCrew[f.kind].name)
   }
   if (u >= 1) clear(g, s, e)
 }

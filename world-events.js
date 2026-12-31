@@ -147,7 +147,7 @@ function discharge(g, a, x, pilot) {
     a.effect(g, 'zip', x, e.y - 16, mint, 1, 0.16, e.x, e.y)
     a.damage(g, e, 83, pilot, 'thunder')
   }
-  for (const p of g.players) if (p.hp && Math.abs(p.x - x) < radius) a.hurt(g, p, x)
+  for (const p of g.players) if (p.hp && Math.abs(p.x - x) < radius) a.hurt(g, p, x, 1, 'Lightning')
 }
 
 function lightning(g, w, a) {

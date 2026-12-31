@@ -1,4 +1,5 @@
 import { clamp, rect, R, cream, red, line, ring, gold } from './ink.js'
+import { seat } from './combat-ui.js'
 
 // Rendering only. Keep this envelope off the save, and let it follow
 // simulation time so pausing, hit stop and extra paints cannot pump it.
@@ -86,6 +87,30 @@ function star(c, f, count, load) {
   rect(c, x - span, y, span * 2 + 1, 1, cream)
   rect(c, x, y - span, 1, span * 2 + 1, cream)
   rect(c, x - 1, y - 1, 3, 3, cream)
+}
+
+// Throw metal off the point where the round actually met the shell.
+// The long pair skims the surface. The short pair flies back towards
+// the barrel. A rail spike punches through, leaving the sparks edge-on.
+function strike(c, f, sparks, load, tint) {
+  const age = 1 - f.life / f.dur
+  const dx = Math.cos(f.bearing), dy = Math.sin(f.bearing)
+  const x = f.x2 - 3 * dx, y = f.y2 - 3 * dy
+  const size = (f.strike === 'scatter' ? 1.17 : f.strike === 'swarm' ? 0.77 : 1) * (1 - 0.34 * load)
+  const speed = size * (2 * age - age * age)
+  const hot = age < 0.22
+  for (let i = 0; i < Math.ceil(sparks * (1 - 0.35 * load)); i++) {
+    const side = (i & 1 ? -1 : 1) * (i & 2 ? 0.44 : 0.93)
+    const recoil = f.strike === 'rail' ? 0.13 : i & 2 ? 0.88 : 0.4
+    const u = -dx * recoil - dy * side, v = -dy * recoil + dx * side
+    const length = (i < 2 ? 24 : 17) - (i % 3) * 3
+    const travel = speed * length
+    const streak = (1 - age) * size * (i < 2 ? 7 : 5)
+    const px = x + travel * u, py = y + travel * v + 12 * age * age
+    const color = i === 0 || i === 3 ? tint : i === 1 ? cream : gold
+    line(c, px, py, px + u * streak, py + v * streak, color, hot ? 2 : 1)
+  }
+  if (hot) rect(c, x - 1, y - 1, 3, 3, cream)
 }
 
 // Use ink's usual snapping and span joining. A wide line paints overlapping
@@ -249,7 +274,11 @@ export function impactPass(c, g, left, top, boss, load, draw) {
   for (const { first: f, big, count } of bursts) {
     const u = f.life / f.dur
     c.globalAlpha = Math.min(1, 2.4 * u) * (1 - load * (count >= 3 ? 0.31 : 0.63))
-    draw(c, f, g, load, Math.min(16, big.n + Math.floor(Math.sqrt(count - 1))))
+    const sparks = Math.min(16, big.n + Math.floor(Math.sqrt(count - 1)))
+    // Use the existing burst and its particle budget. Larger explosions,
+    // including knockouts, still have their own radial breakup.
+    if (f.strike && big.n === f.n) strike(c, f, sparks, load, seat(g.players[f.shooter]))
+    else draw(c, f, g, load, sparks)
     if (count >= 3) star(c, f, count, load)
   }
   c.globalAlpha = 1

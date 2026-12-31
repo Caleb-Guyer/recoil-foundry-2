@@ -190,7 +190,7 @@ function displayGun(c, pilot, gun, t, weapon, flare, compact) {
     const pose = { x: -1, y: -2, gun, fireAnim: kick / 3 }
     for (let i = 0; i < (dual ? 2 : 1); i++) {
       const { x, y, angle } = muzzlePose(pose, t, i)
-      signatureFlash(c, flare, pilot, x, y, angle, age / 0.12, compact && !dual ? 1 : 0)
+      signatureFlash(c, flare, pilot, x, y, angle, age / 0.12, compact && !dual ? 1 : 0, gun)
     }
   }
   c.restore()

@@ -38,6 +38,8 @@ test('Both Rewind slots keep the visible poses and discard only the simulation t
     ],
     shots: [],
     journal: [{ id: 'discovery' }],
+    rideStats: { pairs: { 'P1 Service > P2 Kick': 12 }, window: [1, 1.5] },
+    rare: { id: 'unstable', moons: [{ owner: 1, x: 55, y: 120, at: 1 }] },
   }
   const before = structuredClone(live)
   const frame = receive(drawSnapshot(), live)
@@ -59,6 +61,8 @@ test('Both Rewind slots keep the visible poses and discard only the simulation t
     assert.equal(state.ghosts[0].pose, state.ghosts[1].pose)
   }
   assert.equal(frame.journal.length, 0)
+  assert.equal(frame.rideStats, undefined)
+  assert.deepEqual(frame.rare, live.rare)
   assert.ok(serialize(frame).length < serialize(live).length / 2)
 })
 

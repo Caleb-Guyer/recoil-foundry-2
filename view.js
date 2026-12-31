@@ -47,6 +47,7 @@ import {
 } from './combat-ui.js'
 import { drawPressure, reviveTime } from './pressure.js'
 import { drawIncident } from './incidents.js'
+import { drawRareEvent, tradeNotice } from './rare-events.js'
 import { drawGhost, drawLamp } from './ghost.js'
 import { spoilsHooks } from './spoils.js'
 import { signalHooks } from './signals.js'
@@ -343,36 +344,47 @@ export function machine(c, g, e, t, pads, prompts) {
           if (e.kind === 'baron') drawBaron(c, state, t)
         } else if (e.lamp) drawLamp(c, t)
         else if (e.ore || e.nest || e.cage) drawObjective(c, e, t)
-        else if (e.object) {
-          const can = e.kind === 'can',
-            a = can ? 8 : 14
+        else if (e.kind === 'can') {
+          // Banded pressure tank. The center matches the track's breakable hubs.
+          r(c, -6, -9, 13, 19, dark)
+          r(c, -8, -7, 17, 15, dark)
+          r(c, -3, -11, 7, 3, dark)
+          r(c, -2, -10, 5, 2, gold)
+          r(c, -6, -6, 13, 13, '#932f46')
+          r(c, -5, -6, 9, 12, e.flash ? cream : '#ea4930')
+          r(c, -4, -5, 2, 10, '#ff9960')
+          for (const y of [-7, 6]) {
+            r(c, -7, y, 15, 2, '#a45644')
+            r(c, -6, y, 10, 1, gold)
+          }
+          r(c, -7, -2, 15, 5, dark)
+          r(c, -3, -3, 7, 7, dark)
+          r(c, -2, -2, 5, 5, gold)
+          r(c, -1, -1, 3, 3, sin(t * 6) > 0.6 ? cream : red)
+        } else if (e.object) {
+          const a = 14
           r(c, -a, -a, a * 2, a * 2, dark)
           r(c, 1 - a, 2 - a, 2 * a - 2, 2 * a - 4, '#9c3350')
           r(c, 3 - a, 2 - a, 2 * a - 8, 2 * a - 5, e.flash ? cream : '#e95138')
           r(c, 3 - a, 1 - a, 2 * a - 5, 2, gold)
           r(c, -a, -4, a * 2, 8, dark)
-          if (can) {
-            r(c, -2, -2, 5, 5, gold)
-            r(c, -1, -1, 3, 3, red)
-          } else {
-            ring(c, 0, 0, 9, dark, 2)
-            disk(c, 0, 0, 7, gold)
-            disk(c, 0, 0, 5, red)
-            disk(c, 0, 0, 3, cream)
-            if (e.kind === 'lock') {
-              disk(c, 0, -1, 2, dark)
-              r(c, -1, 0, 3, 4, dark)
-            }
-            if (e.vault) {
-              r(c, -11, -17, 22, 6, dark)
-              r(c, -7, -22, 14, 6, dark)
-              r(c, -4, -19, 8, 4, gold)
-            }
-            if (e.kind === 'coil') {
-              r(c, -11, -18, 22, 5, dark)
-              r(c, -8, -16, 16, 2, mint)
-              r(c, -11, 14, 22, 4, dark)
-            }
+          ring(c, 0, 0, 9, dark, 2)
+          disk(c, 0, 0, 7, gold)
+          disk(c, 0, 0, 5, red)
+          disk(c, 0, 0, 3, cream)
+          if (e.kind === 'lock') {
+            disk(c, 0, -1, 2, dark)
+            r(c, -1, 0, 3, 4, dark)
+          }
+          if (e.vault) {
+            r(c, -11, -17, 22, 6, dark)
+            r(c, -7, -22, 14, 6, dark)
+            r(c, -4, -19, 8, 4, gold)
+          }
+          if (e.kind === 'coil') {
+            r(c, -11, -18, 22, 5, dark)
+            r(c, -8, -16, 16, 2, mint)
+            r(c, -11, 14, 22, 4, dark)
           }
         } else {
           const draw = beasts[e.kind] ? drawBeast : drawFoe
@@ -538,7 +550,7 @@ export function shoulderRoom(g, p, shake = 0) {
 
 function flash(c, x, y, angle, u, tint, p, g, load) {
   const flare = finishId(p?.look, 'flash')
-  if (!flare) return standardFlash(c, x, y, angle, u, tint)
+  if (!p) return standardFlash(c, x, y, angle, u, tint)
   const other = g.players[1 - p.id]
   // A crossing can put a partner directly against either muzzle.
   // Ease the flare down before their outline reaches it.
@@ -546,6 +558,7 @@ function flash(c, x, y, angle, u, tint, p, g, load) {
     const dx = x - other.x, dy = y - other.y
     load = Math.max(load, clamp(1.25 - (dx * dx + dy * dy) / 1200, 0, 1))
   }
+  if (!flare) return standardFlash(c, x, y, angle, u, tint, p.gun, load)
   signatureFlash(c, flare, p.id, x, y, angle, u, load)
 }
 
@@ -723,6 +736,31 @@ function feedback(c, g, tags, left, top, load, boss, prompts) {
 export function fx(c, f, g, load = 0, sparks = f.n) {
   const { x, y, x2, y2, col, n } = f,
     u = 1 - f.life / f.dur
+  if (f.type === 'skip') {
+    // Draw the bend at the actual point of contact, under the pilot.
+    const reach = R(18 * (1 - u))
+    l(c, x, y - 3 - reach, x, y - 3, cream, 1)
+    l(c, x, y - 3, x + n * reach, y - 6, col, 2)
+    for (let i = 0; i < 3; i++) {
+      const dx = (i === 0 ? -12 : 9 + i * 4) * n
+      const h = (i === 1 ? 17 : 9) * (2 * u - u * u)
+      r(c, x + dx * u, y - h, 2, 2, i === 1 ? cream : gold)
+    }
+    return
+  }
+  if (f.type === 'piston') {
+    const head = y - n * 145 * (1 - (1 - u) ** 4)
+    const tail = y - n * 145 * u * u
+    const span = 5 + 14 * n
+    for (let j = -2; j <= 2; j++) {
+      const dx = j * span / 2
+      l(c, x + dx * 0.6, tail, x + dx, head + abs(j) * 4, j % 2 ? col : cream, 1)
+    }
+    l(c, x - span, head, x + span, head, dark, 4)
+    l(c, x - span, head, x + span, head, col, 2)
+    l(c, x - span * 0.75, head, x + span * 0.75, head, cream)
+    return
+  }
   if (f.type === 'ring') return drawRipple(c, f, R(n * (1 - (1 - u) ** 3)), u < 0.36 ? 2 : 1)
   if (f.type === 'ray') return drawRay(c, f, 1 + floor(1 - u))
   if (f.type === 'zip') {
@@ -794,8 +832,9 @@ export function playfield(
   const t = g.clock,
     cam = R(g.cam)
   const load = density ?? visualLoad(g, cam, -R(g.lift) - fieldOffset(g), contrast)
+  const fastClock = calm || reduceMotion ? t : t + (g.rare?.speedTime || 0)
   world(
-    c, g.scene, cam, t + (g.boardingTime || 0), calm, skyLayers, load, true,
+    c, g.scene, cam, fastClock + (g.boardingTime || 0), calm, skyLayers, load, true,
     reduceMotion ? null : landscape,
   )
   if (g.loop) nightSky(c, g, calm)
@@ -846,14 +885,14 @@ export function playfield(
     }
     c.rect(left - cam, 244, Math.max(0, 528 + cam - left), 44)
     c.clip()
-    drawDeck(c, cam, t, g.scene)
+    drawDeck(c, cam, fastClock, g.scene)
     c.restore()
     for (const q of g.gaps)
       for (const x of [q.x - 9, q.x + q.w]) {
         r(c, x - cam, 244, 9, 6, dark)
         r(c, x - cam + 1, 245, 7, 3, gold)
       }
-  } else drawDeck(c, cam, t, g.scene)
+  } else drawDeck(c, cam, fastClock, g.scene)
   for (let a of g.tiles) {
     drawPlatform(c, a.x - cam, a.y, a.w, a.style, t, g.scene)
     platformEdge(c, a.x - cam, a.y, a.w, load)
@@ -945,6 +984,7 @@ export function playfield(
   if (g.siding && !g.guardian) drawGuardianApproach(c, g, t)
   if (!g.guardian) drawSidings(c, g)
   drawIncident(c, g, t, prompts)
+  drawRareEvent(c, g, quiet)
   pathHooks.draw(c, g, load)
   for (const sys of [spoilsHooks, signalHooks, trophyHooks, weaponHooks, relicHooks, coreHooks])
     sys.draw?.(c, g, t)
@@ -1083,17 +1123,18 @@ export function playfield(
   if (g.brake)
     for (const { x, y } of [g.brake, g.brake.twin].filter(Boolean)) drawBrakeGrip(c, x, y, t)
   for (let b of g.wrecks) {
+    const paint = b.p?.id ? gold : mint
     l(
       c,
       b.x,
       b.y,
       b.x - b.vx * (0.055 - 0.025 * load),
       b.y - b.vy * (0.055 - 0.025 * load),
-      mint,
+      paint,
       4,
     )
     ring(c, b.x, b.y, 12, cream)
-    cog(c, b.x, b.y, mint, true)
+    cog(c, b.x, b.y, paint, true)
   }
   // Keep both characters above orbitals, pickups and friendly fire.
   // The smaller dome goes in front so the high stacks still show.
@@ -1535,6 +1576,8 @@ function firstRideHud(c, g, pads, goal, calm) {
   if (lockerStrip(c, g)) return
   const raid = g.raidEvent
   if (raid) return text(c, raid.hint || raids[raid.kind][1], 256, 271, sun, 1, 'center')
+  const price = tradeNotice(g)
+  if (price) return text(c, price, 256, 271, mint, 1, 'center')
   const stuck = g.players.filter((p) => p.hp && p.coast?.stalled)
   // During split controls, technique() puts a stall cue in that pilot's
   // own half. Leave the other pilot's fire or jump keys in place.

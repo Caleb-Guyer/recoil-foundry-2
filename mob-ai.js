@@ -295,7 +295,7 @@ function rush(g, e, attack, lo, hi) {
     e.vy = (e.rise * (8 * t - 4)) / e.duration
   }
   for (const q of g.players) {
-    if (q.hp > 0 && Math.hypot(e.x - q.x, e.y - q.y) < e.r + 6) attack.hurt(g, q, e.x)
+    if (q.hp > 0 && Math.hypot(e.x - q.x, e.y - q.y) < e.r + 6) attack.hurt(g, q, e.x, 1, e.kind)
   }
   if (e.cd > 0) return
   e.y = e.ground

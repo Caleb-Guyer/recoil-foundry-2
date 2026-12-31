@@ -7,6 +7,8 @@ import { receipt } from './cosmetics.js'
 import { simpleRide } from './onboarding.js'
 import { feedbackURL } from './beta.js'
 import { rideTicket } from './ride-feedback.js'
+import { dailyBest } from './daily.js'
+import { detailsButton, drawBreakdown } from './ride-breakdown.js'
 import { rect as r, cream, mint, text, disk, line } from './ink.js'
 import { canLoop } from './run.js'
 import { pace } from './pursuit.js'
@@ -22,6 +24,7 @@ import {
   heading,
   action,
   feedbackButton,
+  keycap,
   pairPanel,
   turnButton,
   backButton,
@@ -478,7 +481,7 @@ export function pauseMenu(c, a) {
   r(c, 0, 0, 512, 288, ink)
   const title = a.padLost
     ? (a.padLost === 3 ? 'Pads disconnected' : 'P' + a.padLost + ' disconnected')
-    : g.practice ? (a.practiceSlow ? 'Practice / Half speed' : 'Practice') : 'Paused'
+    : g.practice ? (a.practiceSlow ? 'Practice / Half speed' : 'Practice') : g.daily ? 'Daily' : 'Paused'
   const stop = g.guardian?.name || g.siding?.name || jobs[g.job][0]
   const difficulty = rulesFor(g).name
   if (g.loop && !g.practice) heading(c, title, difficulty + '  /  Loop ' + g.loop, stop, a)
@@ -500,7 +503,9 @@ export function pauseMenu(c, a) {
   loadout(c, a, t, intro)
   r(c, 0, 252, 512, 36, panel)
   r(c, 18, 252, 476, 1, rule)
-  const cue = g.practice
+  const cue = g.daily
+    ? 'Daily Express   /   ' + g.daily.date + ' UTC   /   No checkpoints or XP'
+    : g.practice
     ? 'Practice does not affect XP or career progress.'
     : a.offline
       ? (a.staleSave ? 'Save changed in another tab. Reload for the latest ride.'
@@ -551,7 +556,10 @@ export function confirmQuit(c, a) {
   rail(c, 272, 288)
   heading(c, 'Paused', scenes[g.scene] + '  /  ' + jobs[g.job][0], '', a)
   text(c, 'End this ride?', 23, 69, sun, 2, 'left', 1)
-  if (a.staleSave) {
+  if (g.daily) {
+    text(c, 'This attempt will not count.', 23, 101, cream)
+    text(c, 'Your saved ride stays safe.', 23, 115, cream)
+  } else if (a.staleSave) {
     text(c, 'Only this tab will end its ride.', 23, 101, cream)
     text(c, 'The newer save stays intact.', 23, 115, cream)
   } else if (a.offline) {
@@ -589,7 +597,7 @@ function score(c, g) {
   }
   text(
     c,
-    g.practice
+    g.practice || g.daily
       ? count(g.damageTaken || 0, 'heart') + ' lost'
       : '+' + g.xpGain + ' XP    ' + count(g.sideCount, 'side job'),
     20,
@@ -636,6 +644,14 @@ function retryTip(g) {
 }
 function progress(c, a, win) {
   const g = a.g
+  if (g.daily) {
+    const duo = g.players.length === 2
+    const best = dailyBest(a.prof, g.daily, duo)
+    text(c, (duo ? 'Co-op' : 'Solo') + (g.dailyRecord ? '   /   New best' : '   /   Daily best'), 20, 185, mint)
+    if (best) type(c, (best.win ? 'Cleared' : 'Leg ' + best.leg) + ' / ' + best.score, 20, 202, cream)
+    text(c, a.offline ? 'Not saved / This tab only' : g.daily.date + ' UTC', 20, 229, a.offline ? coral : fog)
+    return
+  }
   if (g.practice && g.guardian && win) {
     text(c, g.guardian.name, 20, 185, mint)
     text(c, 'Drill cleared', 20, 204, cream)
@@ -725,21 +741,20 @@ export function end(c, a) {
   }
   rail(c, 248, 288)
   r(c, 248, 165, 264, 123, panel)
-  const where = g.practice ? 'Practice  /  ' + (g.guardian?.name || jobs[g.job][0]) : rulesFor(g).name
+  const where = g.daily ? 'Daily Express' : g.practice ? 'Practice  /  ' + (g.guardian?.name || jobs[g.job][0]) : rulesFor(g).name
   const seed = 'Seed ' + (g.origin?.seed ?? g.seed)
   if (g.loop && !g.practice) heading(c, resultName(g, win), where + ' / Loop ' + g.loop, seed, a)
   else heading(c, resultName(g, win), where + ' / ' + seed, '', a)
   if (duo && a.showPair && feedbackURL) pairPanel(c, a, rideTicket(g))
+  else if (a.ridePage) drawBreakdown(c, a)
   else {
     if (!g.practice) trip(c, g, 178, 15, 88)
     action(c, a, 'KeyR', 'Journal >', 85, 46, 72, 22)
     score(c, g)
     progress(c, a, win)
   }
-  if (feedbackURL) {
-    feedbackButton(c, a, 20, 257, duo ? 103 : 86, duo)
-    text(c, 'Beta 0.97.6', 229, 264, fog, 1, 'right')
-  }
+  if (feedbackURL) feedbackButton(c, a, 20, 257, duo ? 103 : 86, duo)
+  detailsButton(c, a)
   const retry = canRetryBoss(a)
   const looping = canLoop(g), tight = retry || looping
   menu(c, a, 276, tight ? 169 : 174, 197, tight ? 22 : 26)
@@ -754,13 +769,16 @@ export function end(c, a) {
     const label = g.difficulty === 1 ? 'Last attempt / Build saved' : 'Boss checkpoint / Build saved'
     text(c, a.offline ? 'Retry now / Save unavailable' : label, 397, 46, mint, 1, 'center')
     if (g.unlock.length) note(c, retryTip(g), 293, 58, 34, cream)
-  } else if (win && !g.practice && g.clearedTier != null) {
+  } else if (win && !g.practice && !g.daily && g.clearedTier != null) {
     const next = difficulties[g.clearedTier + 1]
     r(c, 281, 38, 231, 44, ink)
     text(c, rulesFor(g).name + ' cleared', 397, 47, mint, 1, 'center')
     type(c, next ? next.name + ' unlocked' : 'All four cleared', 397, 61, sun, 'center')
   }
-  if (!g.practice && a.lastFinal) {
+  if (g.daily) {
+    action(c, a, 'KeyX', g.copyStatus || 'Copy result', 276, 260, 197, 22)
+    keycap(c, 'X', 285, 264, a.hoverKey === 'KeyX' ? cream : mint)
+  } else if (!g.practice && a.lastFinal) {
     action(c, a, 'KeyX', 'Practice this build / No XP', 276, 260, 197, 22)
   } else {
     const note = g.practice

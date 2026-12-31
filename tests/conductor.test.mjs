@@ -56,6 +56,9 @@ test('A spotter on Last departure cannot change tickets, targeting or survival',
     }
     assert.equal(pair[0].spotPlays, 0)
     assert.ok(pair[1].spotPlays > 0)
+    assert.equal(pair[1].players[id].callsMade, pair[1].spotPlays)
+    assert.equal(pair[1].players[1 - id].callsMade, undefined)
+    delete pair[1].players[id].callsMade // only the verified results counter
     const combat = ({ spotter, spotPlays, teamFinishes, ...state }) => state
     assert.deepEqual(combat(pair[0]), combat(pair[1]))
   }

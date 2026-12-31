@@ -4,9 +4,12 @@ import { resolveObjectURL } from 'node:buffer'
 import { runInNewContext } from 'node:vm'
 import { Soundtrack } from '../audio.js'
 import { gunPaths } from '../gun-paths.js'
+import { fresh, guns } from '../catalog.js'
+import { start } from '../run.js'
+import { shoot } from '../sim.js'
 
-const paths = Object.values(gunPaths).flat()
-const samples = 46 + paths.length
+const shots = [...Object.keys(guns), ...Object.values(gunPaths).flat().map((path) => path.id)]
+const samples = 46 + shots.length
 
 function setup(t) {
   const workers = []
@@ -78,11 +81,38 @@ test('Title preloads the exact original and evolved samples without opening an a
   assert.equal(Object.keys(band.bank).length, samples)
   for (const [id, buf] of Object.entries(direct.bank))
     assert.deepEqual(band.bank[id].getChannelData(0), buf.getChannelData(0), id)
-  for (const { id } of paths) {
+  for (const id of shots) {
     const pcm = band.bank['shot:' + id].getChannelData(0)
     assert.ok(pcm.every(Number.isFinite) && pcm.some((v) => v > 0.25), id)
     assert.ok(pcm.length < 24000 * 0.5, id)
   }
+})
+
+test('Each stock trigger gets one distinct report with a lower total energy than its family cue', (t) => {
+  setup(t)
+  globalThis.Worker = undefined
+  const band = new Soundtrack()
+  const keys = []
+  band.voice = (key) => keys.push(key)
+  band.dipUntil = Infinity
+  band.unlock()
+  const energy = (key, ms = Infinity) =>
+    band.bank[key].getChannelData(0).subarray(0, ms * 24).reduce((total, v) => total + v * v, 0)
+  const g = start(81933, ['rivet'], fresh())
+  const p = g.players[0]
+  for (const gun of Object.keys(guns)) {
+    p.gun = gun
+    g.sounds.length = 0
+    shoot(g, p, 0)
+    assert.equal(g.sounds.length, 1, gun)
+    band.play(...g.sounds[0])
+    assert.deepEqual(keys.splice(0), ['shot:' + gun])
+    assert.ok(energy('shot:' + gun) < energy(g.sounds[0][0]), gun)
+    band.ctx.currentTime += 1
+  }
+  // Service puts more energy in the strike and clears space before the next round.
+  assert.ok(energy('shot:rivet', 6) > energy('shoot', 6))
+  assert.ok(band.bank['shot:rivet'].getChannelData(0).length < guns.rivet[2] * 24000)
 })
 
 test('Rapid-fire co-op keeps both evolved shots audible and limits echoes without reducing warnings', async (t) => {

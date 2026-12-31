@@ -578,7 +578,9 @@ export function draft(c, a) {
   c.save()
   if (extra) c.translate(0, 24)
   if (shared) commonStop(c, b, route)
-  const reward = g.raid
+  const reward = g.daily && (!g.bonus || g.raid)
+    ? 'Daily   /   ' + g.scrap + ' scrap'
+    : g.raid
     ? 'Earned +' + (g.lastJob ? 24 : 15) + ' scrap   +' + g.earned + ' XP'
     : g.bonus
       ? 'Next extra  ' + extraCost(g)
@@ -650,7 +652,7 @@ export function draft(c, a) {
     ? (total(g) === 24 ? 'Break both coils' : '3 phases + escape') +
       (g.difficulty === 0 ? '   /   Escape hits cost 1 HP' : '   /   Escape hits cost 2 HP')
     : risk
-      ? 'Next raid  +15 scrap   +10 XP'
+      ? 'Next raid  +15 scrap' + (g.daily ? '' : '   +10 XP')
       : counter && (!g.awards?.length || a.age % 5 >= 2.5) ? counter : news
   text(c, note, 494, infoY, finale || risk ? sun : note === counter ? mint : fog, 1, 'right')
   c.restore()

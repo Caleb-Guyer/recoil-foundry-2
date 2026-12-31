@@ -647,6 +647,15 @@ function drawStock(c, gun, t, kick, flash) {
     c.scale(-1, 1)
   }
   ;(guns[gun] || guns.rivet)(c, -kick, y, flash)
+  // The slide exposes a hot brass piston for the first few frames of
+  // each Service shot, then seats it flush with the front of the grip.
+  if (gun === 'rivet' && kick > 0 && !flash) {
+    const open = round(kick)
+    rect(c, 'x', 7 - open, -1, open + 2, 3)
+    rect(c, open > 1 ? 'y' : 'o', 7 - open, -1, open + 1, 1)
+    rect(c, open > 1 ? 'w' : 'y', 7 - open, 0, open, 1)
+    rect(c, 'o', 15 - kick, 0, 1, 1)
+  }
   if (gun === 'saw' || gun === 'maul') {
     const close = gun === 'maul'
     c.translate(14 - kick, 0)

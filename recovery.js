@@ -40,6 +40,7 @@ export function recoverPreferences(raw) {
 function validPilot(p, i) {
   return p.id === i && known(guns, p.gun) &&
     [p.x, p.y, p.hp, p.max].every(Number.isFinite) && p.max > 0 &&
+    (p.takeoff == null || p.takeoff === 0 || p.takeoff === 1) &&
     (p.core == null || coreKeys.includes(p.core)) &&
     (p.second == null || coreKeys.includes(p.second)) &&
     (p.genes == null || record(p.genes))
@@ -70,9 +71,35 @@ const lists = [
   'gates', 'foes', 'tiles', 'players', 'shots', 'wrecks', 'enemy', 'delays',
   'fx', 'blasts', 'path', 'gaps', 'drops', 'traps', 'track',
 ]
+// Older rides have neither an event nor a pursuit. A pending fragment
+// stores the seat number, never a detached copy of the firing pilot.
+function validRareEvent(g) {
+  if (g.heistDebt != null && (!count(g.heistDebt) || g.heistDebt > 2)) return false
+  const s = g.rare
+  if (s == null) return true
+  if (!record(s)) return false
+  if (s.id === 'hunter') return g.heistDebt > 0
+  const time = v => Number.isFinite(v) && v >= 0
+  const point = v => Number.isFinite(v.x) && Number.isFinite(v.y)
+  if (!time(s.t)) return false
+  if (s.id === 'market' || s.id === 'heist') return point(s) && time(s.charge)
+  if (s.id === 'unstable')
+    return Array.isArray(s.ready) && s.ready.length === 2 && s.ready.every(time) &&
+      records(s.moons) && s.moons.every(m => point(m) && time(m.at) && count(m.skip) &&
+        count(m.owner) && m.owner < g.players.length)
+  if (s.id === 'trouble') {
+    const rival = id => id === 'marshal' || id === 'queen'
+    return Array.isArray(s.visits) && s.visits.length <= 2 && s.visits.every(rival) &&
+      (s.active == null ? s.visits.length > 0 : rival(s.active)) && (s.next == null || time(s.next))
+  }
+  return s.id === 'runaway' &&
+    (s.wave == null ? s.x == null && s.y == null : count(s.wave) && s.wave < 3 && point(s)) &&
+    (s.speedTime == null || time(s.speedTime)) && (s.broken == null || time(s.broken))
+}
 // Older rides omit newer hazards. When present, these are dereferenced
 // immediately on the first simulation tick after Continue.
 function validStage(g) {
+  if (!validRareEvent(g)) return false
   for (const k of ['line', 'guardian', 'brake', 'rivalStrike', 'freight', 'finale'])
     if (g[k] != null && !record(g[k])) return false
   for (const k of ['journal', 'flora', 'birds', 'freightFX'])
@@ -87,7 +114,9 @@ function validStage(g) {
 }
 
 export function validCheckpoint(g) {
-  if (!record(g) || !['draft', 'play'].includes(g.mode) || !known(allJobs, g.job) ||
+  // The daily crew has its own temporary profile. Continue must never
+  // attach that crew to the persistent career.
+  if (!record(g) || g.daily != null || !['draft', 'play'].includes(g.mode) || !known(allJobs, g.job) ||
     !count(g.scene) || g.scene >= scenes.length || !Number.isSafeInteger(g.seed) ||
     !record(g.m) || !Object.keys(g.m).every(k => known(mods, k)) ||
     ![10, 24].includes(total(g)) || !count(g.level) || g.level < 1 || g.level > total(g) ||
@@ -102,4 +131,13 @@ export function validCheckpoint(g) {
   return validStage(g) && validOffers(g) && g.gates.every(d => record(d.target) && (d.target.kind === 'key'
     ? g.drops.some(v => v.kind === 'key' && v.x === d.target.x)
     : g.foes.some(e => e.uid === d.target.uid)))
+}
+
+// A broken optional results panel must never cost the crew its checkpoint.
+export function recoverRideStats(g) {
+  const s = g?.rideStats
+  if (s != null && (!record(s) || !Array.isArray(s.window) || !s.window.every(Number.isFinite) ||
+      !record(s.pairs) || !Object.values(s.pairs).every(count) || !count(s.burst) ||
+      ['at', 'prev', 'top', 'bestAt', 'burstAt'].some(k => s[k] != null && typeof s[k] !== 'string')))
+    delete g.rideStats
 }

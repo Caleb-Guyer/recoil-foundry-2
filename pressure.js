@@ -88,6 +88,7 @@ export function rescue(g, fallen, living, dt, a) {
     a.pop(g, donor.x, donor.y - 32, '-1 HP', gold)
   }
   g.rescues = (g.rescues || 0) + 1
+  donor.savesMade = (donor.savesMade || 0) + 1
   fallen.hp = min(fallen.max, transfer ? 1 : 2)
   delete fallen.downAt
   fallen.revive = 0
@@ -383,7 +384,7 @@ export function tickPressure(g, living, a) {
   if (!f.live) {
     a.sound(g, f.type === 'cannon' ? 'enemy' : 'slam')
     if (f.type === 'link') {
-      for (const p of players) a.hurt(g, p, p.x + (p.id ? -1 : 1))
+      for (const p of players) a.hurt(g, p, p.x + (p.id ? -1 : 1), 1, f.type)
       end()
       return
     }
@@ -407,7 +408,7 @@ export function tickPressure(g, living, a) {
         : f.type === 'beam'
           ? f.lanes.some((y) => abs(p.y - y) < 17)
           : f.circles.some((c) => a.dist(p, c) < c.r)
-    if (contact) a.hurt(g, p, p.x + (p.id ? -1 : 1))
+    if (contact) a.hurt(g, p, p.x + (p.id ? -1 : 1), 1, f.type)
   }
   if (f.live > 0.17) end()
 }

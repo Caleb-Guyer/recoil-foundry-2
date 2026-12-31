@@ -406,7 +406,7 @@ function makeRailBank() {
     grit(0, 0.08, 440, 5400, 1.05)
   })
 
-  // Bake each evolved report into one short voice. Keep these last so
+  // Bake each weapon report into one short voice. Keep these last so
   // the seeded noise layers of the original bank stay sample-identical.
   // Rivet. Revolver latch, cycling rotor and a relay switching over.
   sample('shot:quickdraw', 0.29, () => {
@@ -558,6 +558,73 @@ function makeRailBank() {
     boom(0, 0.79, 0.17)
     ring(0, 0.157, 128, 685, 0.53, 4, 0.057)
     for (const t of [0, 0.044, 0.066, 0.077]) grit(t, 0.061, 650, 4400, 1.27 - t * 6)
+  })
+
+  // Service. A hammer strike, a short pressure pulse, then the bolt
+  // snapping back in the space before the next round.
+  sample('shot:rivet', 0.19, () => {
+    clack(0, 829, 0.95)
+    grit(0, 0.034, 615, 7510, 1.76)
+    ring(0.001, 0.079, 644, 135, 0.84, 5, 0.009)
+    boom(0.002, 1.09, 0.156)
+    clack(0.068, 496, 0.47)
+    steel(0.071, 1593, 0.13, 0.116)
+  })
+  // Buckshot vents pressure between the two strokes of the pump.
+  sample('shot:scatter', 0.37, () => {
+    boom(0, 1.32, 0.35)
+    grit(0, 0.18, 280, 7000, 2.01, 4)
+    boom(0.016, 0.69, 0.24)
+    clack(0.144, 388, 0.59)
+    grit(0.154, 0.083, 560, 3100, 0.95, 2)
+    clack(0.231, 973, 0.55)
+  })
+  // The pilot's spike cracks immediately, ahead of a thin electric tail.
+  // Enemy rail cues keep their longer rising warning.
+  sample('shot:rail', 0.38, () => {
+    clack(0, 1526, 0.83)
+    ring(0, 0.14, 2622, 153, 0.71, 5, 0.017)
+    boom(0.004, 1.32, 0.36)
+    grit(0.018, 0.21, 1742, 7103, 0.95)
+    for (const f of [1104, 1113]) steel(0.027, f, 0.16, 0.35)
+  })
+  // The saw's teeth pass faster as the disc catches up to speed.
+  sample('shot:saw', 0.24, () => {
+    boom(0, 0.84, 0.174)
+    ring(0, 0.22, 159, 978, 0.31, 3.2, 0.079)
+    for (const t of [0, 0.044, 0.078, 0.102, 0.118, 0.13])
+      grit(t, 0.035, 720, 6770, 1.69 - t * 7)
+  })
+  // A short rocket ignition leaves the Hornet room to fire ten a second.
+  sample('shot:swarm', 0.107, () => {
+    clack(0, 1053, 0.51)
+    ring(0, 0.075, 441, 96, 0.66, 4, 0.013)
+    grit(0.004, 0.1, 311, 3740, 1.43, 4, 0.013)
+    ring(0.013, 0.089, 361, 1196, 0.18, 3, 0.046)
+  })
+  // Hollow barrel, heavy lob, hot gas escaping around the shell.
+  sample('shot:forge', 0.33, () => {
+    clack(0, 325, 0.66)
+    ring(0.002, 0.23, 376, 94, 1.05, 4, 0.045)
+    boom(0.005, 1.11, 0.294)
+    grit(0.022, 0.3, 211, 2560, 1.56, 3, 0.066)
+  })
+  // The flywheel chugs lower as it loses momentum.
+  sample('shot:maul', 0.245, () => {
+    boom(0, 1.06, 0.207)
+    ring(0, 0.238, 312, 69, 0.58, 3, 0.108)
+    for (const t of [0, 0.016, 0.041, 0.078, 0.132]) {
+      clack(t, 446 - t * 1400, 0.58 - t * 2)
+      steel(t, 719, 0.13, 0.105)
+    }
+  })
+  // Sidewinder's two barrels share a trigger and staggered breech clicks.
+  sample('shot:twin', 0.165, () => {
+    clack(0, 1272, 0.61)
+    boom(0, 0.84, 0.146)
+    ring(0.017, 0.08, 714, 231, 0.49, 4, 0.012)
+    clack(0.019, 629, 0.65)
+    grit(0.022, 0.091, 480, 4893, 0.88)
   })
   return { bank, rate }
 }
@@ -927,7 +994,7 @@ export class Soundtrack {
       return
     }
     const now = this.ctx.currentTime
-    // Only gun cues carry a path ID in place of the chain count. Keep
+    // Only gun cues carry a gun or path ID in place of the chain count. Keep
     // the original family for mix decisions and unknown ID fallback.
     const gun = name === 'shoot' || name === 'scatter' || name === 'rail'
     const patch = gun && typeof chain === 'string' ? 'shot:' + chain : ''

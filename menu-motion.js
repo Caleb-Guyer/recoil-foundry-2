@@ -133,6 +133,7 @@ function revealHud(c, p) {
 // Retract the panel shells around the live arena. The outgoing page
 // dissolves whole, so a shutter never shears a word or a keycap in two.
 function launch(c, old, p, source, color) {
+  if (source === 'daily') source = 'difficulty'
   const left = source === 'core' ? split : source === 'difficulty' ? 251 : 0
   const top = source === 'core' ? 36 : source === 'difficulty' ? 38 : 134
   const bottom = source === 'core' ? 141 : source === 'difficulty' ? 181 : 134
@@ -265,7 +266,7 @@ export function menuMotion(c, a) {
       to === 'play' &&
       !a.g.finish &&
       key &&
-      ['title', 'replace', 'difficulty', 'core', 'finals', 'over'].includes(from)
+      ['title', 'replace', 'difficulty', 'daily', 'core', 'finals', 'over'].includes(from)
     const trim = (to === 'play' && !entering && !leaving) || (to === 'pause' && from === 'play')
     const style =
       leaving || stopping

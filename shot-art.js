@@ -13,6 +13,7 @@ import {
   gold,
 } from './ink.js'
 import { spriteSheet, stamp } from './sprite-sheet.js'
+import { primeFlashes } from './signature-fx.js'
 import { moth } from './freight-view.js'
 
 const { sin, cos, PI } = Math
@@ -128,6 +129,7 @@ const pellets = spriteSheet(26, 26, 512)
 export function primeRounds(target) {
   bolts.prime(target)
   pellets.prime(target)
+  primeFlashes(target)
 }
 const moths = []
 function drawMoth(c, b) {
@@ -192,7 +194,11 @@ function shot(c, b, players, density, split) {
     line(c, x, y, x + dx, y + dy, tint)
     dx = dy = 0
   }
-  const key = spriteKey(tint, (radius * 37 + dx + 18) * 37 + dy + 18)
+  // A Service round travels over twelve pixels per tick. Join its hot
+  // nose to a brass collar so the eye can follow that flight. Keep the
+  // simpler pellet for fragments and shortened wakes beside the pilots.
+  const rivet = b.kind === 'rivet' && !split && Math.max(Math.abs(dx), Math.abs(dy)) >= 7
+  const key = spriteKey(tint, ((radius * 37 + dx + 18) * 37 + dy + 18) * 2 + Number(rivet))
   const left = Math.max(radius, -dx),
     top = Math.max(radius, -dy)
   let sprite = pellets.get(key)
@@ -203,6 +209,15 @@ function shot(c, b, players, density, split) {
       top + Math.max(radius, dy) + 1,
       (s) => {
         line(s, left, top, left + dx, top + dy, tint)
+        if (rivet) {
+          const length = Math.hypot(dx, dy)
+          const u = dx / length, v = dy / length
+          const x = left + R(u * 5), y = top + R(v * 5)
+          line(s, left - 1, top - 1, x - 1, y - 1, tint, 3)
+          line(s, left, top, x, y, cream)
+          line(s, x - v, y + u, x + v, y - u, dark)
+          line(s, x + u - v, y + v + u, x + u + v, y + v - u, gold)
+        }
         disk(s, left, top, radius, tint)
         disk(s, left, top, Math.min(radius - 1, R(radius * 0.55)), cream)
       },
