@@ -1,4 +1,5 @@
 import { startGuardian, stepGuardian, guardianDamage } from './guardians.js'
+import { steerSpotter, checkSpot, spotHit } from './spotter.js'
 import { tickApproach as tickGuardianApproach } from './guardian-approach.js'
 import { stepApproach, hitApproach, brakeReach } from './final-approach.js'
 import { tapStrike, stepStrike } from './rival-strike.js'
@@ -1127,7 +1128,10 @@ function hitShot(g, b, e) {
       else s.hitByOne = g.clock
     }
   }
+  const watching = main && g.spotter?.signal
+  const before = watching && (e.hp - (e.charge || 0) - (e.stored || 0))
   damage(g, e, d, p, main ? 'shot' : b.source || 'spark')
+  if (watching && e.hp - (e.charge || 0) - (e.stored || 0) < before) spotHit(g, e, p)
   if (main) for (const kit of systems) kit.hit?.(g, b, e, api)
   else if (b.source === 'sprocket') freightHooks.hit(g, b, e, api)
   if (main && m.ice) e.ice = 0.87
@@ -1792,7 +1796,9 @@ function camera(g, living) {
 // This carry only applies to the first rescue.
 function positionRescue(g, p, input) {
   const mate = g.players[1 - p.id]
-  const move = input?.move
+  // While the controls aim the sight, keep crawling toward the helper.
+  // moveToPartner still stops short of taking a donated heart.
+  const move = g.spotter ? Math.sign(mate.x - p.x) : input?.move
   const flood = g.job === 'kraken' && g.show?.tide
   const mobile = !g.rescues && (flood || g.job === 'escape')
   if (mobile && p.revive && !mate.fireHeld && !mate.flash && mate.hp) {
@@ -1903,6 +1909,7 @@ export function step(g, inputs) {
     if (opponent) observe(g, opponent)
   } else observeRun(g)
   wingman(g, living)
+  if (g.players.length === 2) steerSpotter(g, inputs, dt)
   for (const p of g.players) if (!p.hp) {
     if (g.players.length === 2) positionRescue(g, p, inputs[p.id])
     rescue(g, p, living, dt, api)
@@ -1930,13 +1937,17 @@ export function step(g, inputs) {
   exchange(g, api, kill)
   worldStep(g, api)
   living = living.filter((p) => p.hp > 0)
-  if (!living.length) return
+  if (!living.length) {
+    g.spotter = null
+    return
+  }
   pickups(g, living)
   announceLinks(g)
   if (g.approach) stepApproach(g, api)
   hazards(g, living)
   if (g.loopBoss || g.conductor)
     for (const p of living) if (p.cracks) p.hp = min(p.hp, p.max - p.cracks)
+  checkSpot(g)
   if (!living.some((p) => p.hp > 0)) return
   g.foes = g.foes.filter((e) => (e.hp > 0 || e.hot > 0 || e.boss) && (e.x > g.cam - 120 || e.elite))
   if (g.guardian?.defeated) g.finish = 1.04
@@ -1966,6 +1977,7 @@ export function step(g, inputs) {
       .concat(g.fx.filter(priority))
   }
   if (g.finish) {
+    g.spotter = null
     sound(g, 'whistle')
     g.enemy = []
     impact(g, 3)

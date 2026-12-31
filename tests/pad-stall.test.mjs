@@ -65,6 +65,21 @@ test('LT cycles shop choices only on a fresh horizontal tap from the same contro
   assert.equal(players[0].fire, false)
 })
 
+test('Spotter steering reads either pad without queuing a jump for the survivor', t => {
+  const first = controller(0), second = controller(1)
+  const { pads } = setup(t, first, second)
+  pads.sample(true)
+  first.axes[1] = -1
+  second.buttons[12] = 1
+  for (const u of pads.sample(true).players)
+    assert.ok(u.up && !u.hold && !u.jump && !u.drop)
+  pads.capture(true)
+  first.axes[1] = 0
+  second.buttons[12] = 0
+  for (const u of pads.sample(true).players)
+    assert.ok(!u.up && !u.hold && !u.jump && !u.drop)
+})
+
 test('a stalled frame remembers one combat tap per action without replaying a burst', (t) => {
   const p = controller(0)
   const { pads } = setup(t, p)
@@ -78,6 +93,7 @@ test('a stalled frame remembers one combat tap per action without replaying a bu
   assert.deepEqual(press, [])
   assert.deepEqual(players[0], {
     move: 0,
+    up: false,
     hold: false,
     jump: true,
     drop: true,

@@ -16,6 +16,7 @@ const { values: opt } = parseArgs({
     normal: { type: 'boolean' },
     swap: { type: 'boolean' },
     persistent: { type: 'boolean' },
+    spot: { type: 'boolean' },
     verbose: { type: 'boolean' },
   },
 })
@@ -104,7 +105,7 @@ globalThis.localStorage = {
   removeItem: (k) => storage.delete(k),
 }
 const { act, model, tick, choices, canRetryBoss } = await import('../session.js')
-const { fresh } = await import('../catalog.js')
+const { fresh, blank } = await import('../catalog.js')
 const { bossFight } = await import('../boss-checkpoint.js')
 const { nextSmith } = await import('../gun-paths.js')
 const { novice } = await import('./mixed-novice.mjs')
@@ -143,6 +144,32 @@ function launch(seed) {
   )
   return a
 }
+// Reassess the visible partner or nearest shutter opening on a reaction
+// clock. Only use ordinary directional inputs and fire, never snap the sight.
+function signal(g, s, delay, state) {
+  if (!(++state.age % delay)) {
+    const mate = g.players[1 - s.id]
+    const gaps = g.finale?.phase === 3 && g.finale.gaps
+    const x = gaps?.length
+      ? gaps.reduce((a, b) => Math.abs(a.x - mate.x) < Math.abs(b.x - mate.x) ? a : b).x
+      : mate.x
+    const dx = x - s.x, dy = mate.y - s.y
+    state.move = Math.sign(dx)
+    state.y = Math.sign(dy)
+    state.horizontal = Math.abs(dx) < 12 ? 0 : Math.round(Math.abs(dx) / 4)
+    state.vertical = Math.abs(dy) < 12 ? 0 : Math.round(Math.abs(dy) / 4)
+  }
+  const u = blank()
+  if (state.age < delay) return u
+  u.fire = true
+  if (state.horizontal-- > 0) u.move = state.move
+  if (state.vertical-- > 0) {
+    u.hold = state.y < 0
+    u.down = state.y > 0
+  }
+  return u
+}
+
 function attempt(a, id, retry) {
   const g = a.g,
     level = g.level
@@ -161,6 +188,9 @@ function attempt(a, id, retry) {
       down: 0,
       longest: 0,
       lastHeart: 0,
+      spotFrames: 0,
+      calls: 0,
+      exits: 0,
       longestWithHeart: 0,
       saves: 0,
       returns: 0,
@@ -174,6 +204,7 @@ function attempt(a, id, retry) {
   const streak = [0, 0],
     payable = [0, 0],
     startTeam = g.teamFinishes || 0
+  let aiming
   for (let f = 0; f < 60 * 150 && a.screen === 'play' && level === g.level; f++) {
     if (g.guardian) leg.boss = true
     const commands = g.players.map((p) => (p.id === id ? novice : expert)(g, p, f, state[p.id]))
@@ -194,7 +225,21 @@ function attempt(a, id, retry) {
         }
       }
     }
+    const s = g.spotter
+    const before = g.spotPlays, exits = g.exitCalls
+    if (!s) aiming = null
+    else if (!g.freeze) {
+      leg.p[s.id].spotFrames++
+      if (opt.spot) {
+        if (aiming?.id !== s.id) aiming = { id: s.id, age: 0 }
+        commands[s.id] = signal(g, s, s.id === id ? 24 : 12, aiming)
+      }
+    }
     tick(a, commands)
+    if (s && level === g.level) {
+      leg.p[s.id].calls += g.spotPlays - before
+      leg.p[s.id].exits += g.exitCalls - exits
+    }
     a.sounds.length = g.sounds.length = 0
     leg.frames++
   }

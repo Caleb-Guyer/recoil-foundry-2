@@ -287,7 +287,7 @@ function commands(p, pad) {
   // Remember the last active device separately for each seat. A pad can
   // belong to P2 while P1 is using the keyboard in the same frame.
   const hints = (a.pilotPads ??= [])
-  if (pad.move || pad.hold || pad.jump || pad.drop || pad.fire || pad.kick || pad.special)
+  if (pad.move || pad.up || pad.hold || pad.jump || pad.drop || pad.fire || pad.kick || pad.special)
     hints[p.id] = true
   else if (
     down(lt) ||
@@ -329,6 +329,14 @@ function commands(p, pad) {
       u.angle = Math.atan2(mouse.y - a.g.lift - fieldOffset(a.g) - p.y, mouse.x + a.g.cam - p.x)
   }
   if (!a.opts.assist && u.angle == null && !u.down) u.angle = (move || p.face) > 0 ? 0 : Math.PI
+  if (!p.hp && a.g.rescues && a.g.players[1 - p.id]?.hp === 1) {
+    if (pad.up) u.hold = true
+    if (!second && (move || u.hold || u.down || pad.fire)) mouse.active = false
+    if (!second && mouse.active) {
+      u.spotX = mouse.x
+      u.spotY = mouse.y - fieldOffset(a.g)
+    }
+  }
   return u
 }
 let last = 0,

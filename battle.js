@@ -24,7 +24,7 @@ export function battle(c, a, skyLayers) {
     a.encounter,
     a.landscape,
   )
-  if (!a.arrival && a.mouse?.active) {
+  if (!a.arrival && a.mouse?.active && a.g.spotter?.id !== 0) {
     let { x, y } = a.mouse
     for (let k of [-1, 1]) {
       r(c, x - 1, y + k * 6 - 2, 3, 5, dark)

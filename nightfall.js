@@ -1,5 +1,6 @@
 import { choose } from './read.js'
 import { normalExpressPair } from './difficulty.js'
+import { spotExit } from './spotter.js'
 import { rect, line, disk, ring, clamp, cream, dark, red, gold, mint } from './ink.js'
 const { abs, round, floor, PI, sin, cos, hypot, min, max, sqrt } = Math
 const turn = 2 * PI
@@ -138,6 +139,12 @@ export function nightAct(g, s, a) {
     const m = s.marks.find((m) => age >= m.at && age < m.at + span[kind] && inside(m, p))
     if (m) a.hurt(g, p, m.x)
     else if (s.bound && age === s.lead) a.hurt(g, p, p.x + (p.id ? -1 : 1))
+  }
+  if (final && g.spotter && age === s.lead) {
+    const mark = g.spotter, mate = pilots[0]
+    if (hypot(mark.x - mate.x, mark.y - mate.y) < 44 &&
+        !s.marks.some(m => m.at === age && (inside(m, mark) || inside(m, mate))))
+      spotExit(g, 'dawn')
   }
   if (age >= s.lead) s.bound = false
   return false

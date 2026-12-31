@@ -1,6 +1,6 @@
 # Recoil Foundry 2
 
-**Public beta v0.97.2** · [Play in a desktop browser](https://caleb-guyer.github.io/recoil-foundry-2/) · [Share feedback](https://forms.gle/e1kuRxt36xFg5Hwd7)
+**Public beta v0.97.3** · [Play in a desktop browser](https://caleb-guyer.github.io/recoil-foundry-2/) · [Share feedback](https://forms.gle/e1kuRxt36xFg5Hwd7)
 
 After your ride, choose **Feedback** on the title, pause or results screen. On a keyboard, use Tab to focus the link and Enter to open it, or Esc to go back. You can also open the form on a phone. Only the survey needs a connection when playing the downloaded game.
 
@@ -905,11 +905,16 @@ A shared keyboard can miss simultaneous keys on some hardware. Stay next to a do
 - Against Kestrel, Kiln and the Conductor, land a shot on the boss within 0.9 seconds before your partner returns a threat. This counts even when the damage bar is full. A split ring marks the team play. It grants the same core bonus once per attack round. If the returning pilot has no cracked hearts, their spare repair can reopen one of the shooter’s hearts for healing. Stop firing on the Conductor’s red light. Automatic shots, echo rounds and shots fired or landed on red don’t set up the return.
 - In regular co-op rooms, Buckshot groups its two inner pellets closer to the center shot so it can help from behind the lead pilot. The outer pellets still cover a crowd. Point-blank damage and recoil stay the same.
 - The rescue cross fills when the helper is in range. A barred cross means the rescue is blocked. On a repeat rescue the helper closes the last few steps and releases fire to donate one heart. A hit or separation breaks the 1.05 second hold.
+- **Spotter** · Once the free rescue is spent, a downed pilot takes the sight whenever their partner has one heart left. Steer with WASD, the arrow keys or the left stick. P1 can also aim with the mouse. Tap Fire or Kick to signal, or hold Fire to keep the sight lit. The corners flash when your partner reaches the mark or lands a shot on a marked target. Move the sight to make another call. The usual rescue returns as soon as your partner can spare a heart.
+- **Final escape** · Mark the opening your partner takes as each shutter closes on Old Ironsides. On Last Lantern, mark a safe spot near your partner when the pulse hits. Your partner still has to dodge each attack.
+- The first five successful calls on a car count toward **Team plays**. Clear it with one pilot down to recover up to 20 score points. On Old Ironsides and Last Lantern, five calls during combat and five during the escape are worth 10 points per set. A surviving heart is worth 25. Signals never deal damage, heal, recharge cores or stop hazards.
 - **Boss fights** · If your partner is coming in overhead, steer or hold jump as they release fire. After the first half second you can rise to meet them. If you get separated, steer toward your partner after 3.5 seconds to close the gap. You still need to stay together for the full hold. You can’t take a heart from a partner waiting on a platform above you.
 - On a regular car, a downed pilot can move toward their partner immediately. On bridges the marker stays on solid deck. During Bell Diver’s flood, a downed pilot floats on the water for the first rescue. In a fire chase, steer toward your partner to keep up. Once you reach each other in either situation, the helper can release fire and keep moving during that first rescue.
 - With two assigned pads, only the pilot choosing a gun, core, mutation, specimen or weapon evolution can confirm it with their pad. Either pad can navigate shared tickets. A single controller can still be passed back and forth. Keyboard and mouse remain available. If a controller disconnects before the ride, Start on the other pad can back out of the missing pilot’s turn.
 
 ### Reproducing the mixed-skill check
+
+Add `--spot` to the command below to have the downed pilot steer and signal while a rescue is unaffordable. The beginner checks the partner or visible shutters every 24 frames and the expert every 12. Compare `spotFrames`, `calls` and `exits` for each seat. Escape calls are included in `calls`. The downed time still includes time spent spotting.
 
 With Node 24, run `node tests/mixed-runs.mjs --n 12 --out mixed.jsonl` for 12 Easy seeds with the newcomer in each seat. Add `--normal` for a career with Normal unlocked, `--normal --swap` to reverse both loadouts, or `--persistent` to have the expert try again after a failed rescue. Use a different output filename for each group. The results include every attempt, including defeats and timeouts. Runs use the in-memory game, the usual Quick Stops and both starting guns, continuing into the loop and choosing Last departure for the Conductor. Neither pilot is invulnerable.
 

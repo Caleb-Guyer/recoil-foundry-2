@@ -1,4 +1,5 @@
 import { seat } from './combat-ui.js'
+import { spotExit } from './spotter.js'
 import { choose } from './read.js'
 import { normalExpressPair } from './difficulty.js'
 import { rect as box, clamp, disk, line, label, ring, dark, gold, cream, mint, red } from './ink.js'
@@ -208,6 +209,10 @@ function doors(g, s, a) {
       if (s.gaps.some((gap, i) => (!paired || i === p.id) && abs(p.x - gap.x) <= gap.half)) continue
       strike(g, a, p, p.x)
     }
+    const mark = g.spotter
+    if (mark && s.gaps.some(({ x, half }) =>
+      abs(mark.x - x) <= half && abs(g.players[1 - mark.id].x - x) <= half))
+      spotExit(g, 'door')
   }
   return false
 }

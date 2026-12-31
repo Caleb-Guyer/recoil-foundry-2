@@ -39,6 +39,28 @@ function until(g, condition, buttons = () => blank(), limit = 360) {
   assert.ok(condition(), String(condition))
 }
 
+test('A spotter on Last departure cannot change tickets, targeting or survival', () => {
+  for (const id of [0, 1]) {
+    const pair = [arena(2, true).g, arena(2, true).g]
+    for (const g of pair) {
+      g.rescues = 1
+      g.players[id].hp = 0
+      g.players[1 - id].hp = 1
+    }
+    for (let f = 0; f < 360 && pair[0].mode === 'play'; f++) {
+      for (const [i, g] of pair.entries()) {
+        const mate = g.players[1 - id]
+        const u = i ? { ...blank(), fire: true, spotX: mate.x, spotY: mate.y } : blank()
+        step(g, g.players.map(p => p === mate ? conductorPilot(g, p, f) : u))
+      }
+    }
+    assert.equal(pair[0].spotPlays, 0)
+    assert.ok(pair[1].spotPlays > 0)
+    const combat = ({ spotter, spotPlays, teamFinishes, ...state }) => state
+    assert.deepEqual(combat(pair[0]), combat(pair[1]))
+  }
+})
+
 test('Last departure is only offered after looping. Both routes alternate the rivals and keep all three final choices', () => {
   for (const totalLegs of [10, 24]) {
     const g = startReplay(47254, ['twin'], { totalLegs })

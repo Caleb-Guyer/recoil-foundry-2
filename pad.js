@@ -3,6 +3,7 @@
 function idlePad() {
   return {
     move: 0,
+    up: false,
     hold: false,
     jump: false,
     drop: false,
@@ -59,6 +60,7 @@ function readPad(pad, previous, press, shop) {
   const analog = Math.abs(x) <= 0.18 ? 0 : Math.sign(x) * Math.min(1, (Math.abs(x) - 0.18) / 0.77)
   const input = {
     move: left || right ? Number(right) - Number(left) : analog,
+    up: held.up,
     hold: held.a,
     jump: tap('a'),
     drop: tap('down'),

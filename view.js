@@ -30,7 +30,7 @@ import { cargoField, lockerMark, lockerStrip, drawCutter } from './freight-view.
 import { drawRush } from './rush-art.js'
 import { showField, showBar, rivalCue, drawStrike } from './show-view.js'
 import { springboard } from './showdown-trio.js'
-import { drawTags, pilotTags, rescueCall, rescueCross, pilotBadge, leftSeat, shotPadding, markerState } from './pilot-hud.js'
+import { drawTags, pilotTags, rescueCall, rescueCross, spotSight, pilotBadge, leftSeat, shotPadding, markerState } from './pilot-hud.js'
 import {
   fieldOffset,
   seat,
@@ -71,6 +71,7 @@ import { relicHooks } from './relics.js'
 import { contracts, success, total } from './catalog.js'
 import { drawPup } from './pup.js'
 import { drawTrack } from './track.js'
+import { currentCalls, spotScore } from './spotter.js'
 import { world } from './world.js'
 import { drawShots, drawHostiles } from './shot-art.js'
 import { drawHero, drawFoe, muzzlePose } from './actors.js'
@@ -1060,6 +1061,7 @@ export function playfield(
   const owner = g.players.find((p) => p.hp > 0)
   if (owner && g.pup) at(c, owner.dogX, owner.dogY, 1, () => drawPup(c, g.pup, t, owner.face))
   for (const p of g.players) {
+    if (g.spotter?.id === p.id) continue
     const band = seat(p)
     if (g.m.shield && !p.shield) {
       c.globalAlpha = 1 - 0.44 * load
@@ -1110,6 +1112,7 @@ export function playfield(
   const close = a?.hp && b?.hp && abs(a.x - b.x) < 31 && abs(a.y - b.y) < 26
   const helmets = close ? [] : null
   for (const p of pilots) {
+    if (g.spotter?.id === p.id) continue
     if (!p.hp) c.globalAlpha = 0.48
     else if (!pair && p.inv && floor(t * 18) % 2) {
       // Keep the solo pilot visible through boss scenery and overlapping
@@ -1121,6 +1124,16 @@ export function playfield(
   }
   if (helmets) for (const paint of helmets) paint()
   feedback(c, g, tags, cam - sx, -sy, load, boss, prompts)
+  if (g.spotter) {
+    const s = g.spotter, mate = g.players[1 - s.id]
+    // Open around the helmet when the partner reaches the call. Keep
+    // the hero's heart and enemy projectiles in front of the sight.
+    const room = R(clamp(16 - Math.max(abs(s.x - mate.x), abs(s.y - mate.y)), 0, 5))
+    const margin = 13 + room
+    const x = clamp(R(s.x), cam + margin - sx, cam + 511 - margin - sx)
+    const y = clamp(R(s.y), 27 + margin - sy, 257 - margin - sy)
+    spotSight(c, s, x, y, room)
+  }
   // Tags track the rounded camera, but cannot be buried by a burst.
   // Enemy ammunition still owns the foreground.
   c.save()
@@ -1165,6 +1178,17 @@ function pilotPanel(c, p, g, pad, simple = false) {
   r(c, x, 26, 132, 1, hudRule)
   if (simple || g.finale?.hint === 'RUN TO YOUR NUMBER') pilotBadge(c, p, x + 4, 3)
   else helmet(c, p, x + 4, 3)
+  if (g.spotter?.id === p.id) {
+    const s = g.spotter
+    const color = s.flash > 0 ? cream : seat(p)
+    text(c, 'SPOTTER', x + 26, 4, color)
+    for (let i = 0; i < 5; i++)
+      r(c, x + 77 + i * 10, 5, 8, 5, i < currentCalls(g) ? color : hudRule)
+    keycap(c, pad ? 'X' : p.id ? 'K' : 'F', x + 26)
+    pistol(c, x + 50, 20, s.signal ? cream : hudFog)
+    text(c, '+' + spotScore(g) + ' PTS', x + 124, 16, color, 1, 'right')
+    return
+  }
   if (!p.hp && g.players.some((q) => q.hp > 0)) {
     text(c, 'DOWN', x + 26, 5, '#ff8676')
     r(c, x + 56, 6, 70, 5, hudRule)

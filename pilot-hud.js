@@ -9,11 +9,41 @@ const { abs, min, max } = Math
 const coral = '#ff7665'
 
 export function rescueCall(g) {
+  if (g.spotter) return ''
   const helper = g.players.find((p) => p.hp)
   if (!helper) return ''
   if (!g.rescues) return 'STAND CLOSE'
   if (helper.hp < 2) return 'NEED 2 HP'
   return 'STOP FIRE  GIVE 1 HP'
+}
+
+// One hollow sight replaces the disabled rescue badge and body. Leave
+// the middle open for the target, with the same one/two seat markings.
+export function spotSight(c, s, x, y, room = 0) {
+  const lit = s.signal > 0
+  const col = seat(s)
+  const d = room + (s.flash > 0 ? 8 : lit ? 10 : 8)
+  for (const i of [-1, 1]) for (const j of [-1, 1]) {
+    const a = x + i * d, b = y + j * d
+    const l = i < 0 ? a : a - 4, t = j < 0 ? b : b - 4
+    const h = b - (j > 0 ? 1 : 0), v = a - (i > 0 ? 1 : 0)
+    r(c, l - 1, h - 1, 7, 4, ink)
+    r(c, v - 1, t - 1, 4, 7, ink)
+    r(c, l, h, 5, 2, col)
+    r(c, v, t, 2, 5, col)
+    if (lit) r(c, v, b - j, 2, 1, cream)
+  }
+  for (let i = 0; i <= s.id; i++) {
+    const u = x + i * 4 - 2 * s.id
+    r(c, u - 2, y - d - 2, 5, 5, ink)
+    r(c, u - 1, y - d - 1, 3, 3, lit ? cream : col)
+  }
+  if (s.flash > 0) {
+    for (const i of [-1, 1]) {
+      r(c, x + i * (d + 3) - 2, y - 1, 5, 3, ink)
+      r(c, x + i * (d + 3) - 1, y, 3, 1, cream)
+    }
+  }
 }
 
 // Use the same 9x9 icon in the corner and at the fallen pilot. A
@@ -106,6 +136,7 @@ export function finalOrder(g, p, e) {
 // Only identify the pilot and show their condition. Boss tells live on
 // the machine or the hazard, so a new attack cannot resize this marker.
 function tag(g, p, dx, dy, compact) {
+  if (g.spotter?.id === p.id) return
   const shield = p.hp && hasShield(g.show, p)
   const low = p.hp > 0 && p.hp <= 2 && !g.show?.plates?.[p.id]
   const tide = g.show?.tide, spent = tide?.air?.[p.id]

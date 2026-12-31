@@ -1,4 +1,5 @@
 import { readyCrew } from './boss-checkpoint.js'
+import { spotScore } from './spotter.js'
 import { setupContraband } from './contraband.js'
 import { setupNightCrew } from './night-crew.js'
 import { setupLoopBoss } from './loop-boss.js'
@@ -671,6 +672,9 @@ export function stage(g, card) {
     hitsTaken: 0,
     damageTaken: 0,
     repairCD: 0,
+    spotter: null,
+    spotPlays: 0,
+    exitCalls: 0,
     legChain: 0,
     casts: 0,
     initialAir: g.profile.air,
@@ -1045,7 +1049,7 @@ export function reroll(g) {
 export function complete(g) {
   clearTrails(g)
   for (const p of g.players) p.cracks = 0
-  g.score += 200 * g.level + g.players.reduce((n, p) => n + Math.max(0, p.hp) * 25, 0)
+  g.score += 200 * g.level + g.players.reduce((n, p) => n + Math.max(0, p.hp) * 25, 0) + spotScore(g)
   record(g, 'furthest', g.level, true)
   record(g, 'score', g.score, true)
   g.rng = (g.seed ^ Math.imul(g.level, 0x6c8e9cf5)) >>> 0
