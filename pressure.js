@@ -40,11 +40,11 @@ export function rescueState(g, fallen, donor) {
   return 'ready'
 }
 
-// On ordinary cars the knocked-out pilot can still help close the gap.
+// A knocked-out pilot can still help close the gap.
 // Stop walking on contact, even if a key stays down. On paid rescues
 // the donor must take the last step to opt in to spending a heart.
 const paidStop = 38
-export function moveToPartner(g, p, partner, move, dt) {
+export function moveToPartner(g, p, partner, move, dt, speed = 80) {
   p.vx = 0
   // The fire can travel faster than an ordinary crawl. Let the fallen
   // pilot keep up by actively steering toward the runner.
@@ -54,7 +54,7 @@ export function moveToPartner(g, p, partner, move, dt) {
   const room = abs(dx) - (g.rescues ? paidStop : 18)
   if (room <= 0 || dx * move <= 0) return
   const dir = Math.sign(dx)
-  let x = clamp(p.x + dir * min(room, (chase ? 220 : 80) * dt * min(1, abs(move))), g.left, g.right)
+  let x = clamp(p.x + dir * min(room, (chase ? 220 : speed) * dt * min(1, abs(move))), g.left, g.right)
   // Never use the camera's relocation rule as a way across a gap.
   for (const hole of g.gaps) {
     if (p.x <= hole.x && x > hole.x) x = hole.x
@@ -89,6 +89,7 @@ export function rescue(g, fallen, living, dt, a) {
   }
   g.rescues = (g.rescues || 0) + 1
   fallen.hp = min(fallen.max, transfer ? 1 : 2)
+  delete fallen.downAt
   fallen.revive = 0
   fallen.inv = 1.15
   fallen.vy = fallen.vx = 0

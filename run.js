@@ -97,6 +97,7 @@ function player(id, gun) {
   return { id, gun, hp: 7, max: 7, air: 0, kicks: 0, kills: 0, jumps: 0, shield: 0, revived: false }
 }
 function spawn(p, x) {
+  delete p.downAt
   delete p.liftTrial
   delete p.coast
   Object.assign(p, {

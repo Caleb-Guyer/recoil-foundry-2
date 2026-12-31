@@ -1,10 +1,13 @@
-RECOIL FOUNDRY 2    /    WINDOWS    /    PUBLIC BETA 0.97.1
+RECOIL FOUNDRY 2    /    WINDOWS    /    PUBLIC BETA 0.97.2
 
 Finish a machine together or kick your partner's wreck to recharge both
 cores on regular cars. On the return trip, shoot a boss just before
 your partner returns a claw, ingot or ticket for the same bonus.
 On the first rescue in a flood or fire chase, stop firing once you
 reach your partner to carry them with you.
+In a boss fight, steer or hold jump to meet a helper overhead. The
+helper releases fire and stays close for 1.05 seconds. After 3.5
+seconds down, steer toward your partner to close the distance.
 With two pads, use your own pad for personal gear and evolution picks.
 
 After a ride, open Feedback from the title, pause or results screen.

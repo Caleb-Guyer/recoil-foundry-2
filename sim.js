@@ -439,7 +439,7 @@ function hurt(g, p, x, force = 1, source) {
       p.inv = 2
     } else if (!secondLife(g, p, api)) {
       burst(g, p.x, p.y, cream)
-      if (g.gaps?.length || (g.players.length === 2 && !boss)) {
+      if (g.gaps?.length || g.players.length === 2) {
         p.x = rescueX(g, p.x)
         p.vx = p.vy = 0
         p.fireAnim = p.flash = 0
@@ -449,6 +449,11 @@ function hurt(g, p, x, force = 1, source) {
         p.airJump = 0
       }
       p.y = deck - 10
+      if (g.players.length === 2) {
+        // The normal animation timers stop ticking while down.
+        p.inv = 0
+        p.downAt = g.clock
+      }
       p.hp = 0
     }
   }
@@ -1784,9 +1789,10 @@ function camera(g, living) {
 }
 // Holding still can be lethal in Bell Diver's flood and the fire chase.
 // A helper who makes contact and releases fire can carry a partner.
-// No moving pickup or automatic heart transfer on a paid rescue.
-function positionRescue(g, p, move) {
+// This carry only applies to the first rescue.
+function positionRescue(g, p, input) {
   const mate = g.players[1 - p.id]
+  const move = input?.move
   const flood = g.job === 'kraken' && g.show?.tide
   const mobile = !g.rescues && (flood || g.job === 'escape')
   if (mobile && p.revive && !mate.fireHeld && !mate.flash && mate.hp) {
@@ -1798,13 +1804,37 @@ function positionRescue(g, p, move) {
     p.stand = null
     return
   }
-  if (mobile || g.job === 'kraken') {
-    const surface = flood && !g.rescues ? min(deck, flood.water) : deck
+  if (mobile) {
+    const surface = flood ? min(deck, flood.water) : deck
     p.y = surface - 10
     p.ground = p.y === deck - 10
     p.stand = null
   }
-  if (!bossFight(g) || (mobile && !mate.fireHeld)) moveToPartner(g, p, mate, move, dt)
+  if (mobile || !bossFight(g)) {
+    if (!flood || !mate.fireHeld) moveToPartner(g, p, mate, move, dt)
+    return
+  }
+  // Keep the landing spot stable for a helper already on the way. If
+  // separated, the downed pilot can steer back at running speed. The
+  // helper still has to take the last step on a paid rescue.
+  p.downAt ??= g.clock
+  const elapsed = g.clock - p.downAt
+  if (elapsed >= 3.5) moveToPartner(g, p, mate, move, dt, 175)
+  else p.vx = 0
+
+  // Meet above the deck during jumps and drops. A stationary pilot on
+  // a higher platform must never be pulled into donating a heart.
+  const dx = mate.x - p.x
+  const approach = !mate.ground || mate.vx * dx < -2
+  const reach =
+    elapsed >= 0.55 && abs(dx) < 22 && !mate.flash && !mate.fireHeld &&
+    mate.hp > (g.rescues ? 1 : 0) &&
+    (!g.rescues || p.revive || approach || p.y < deck - 10) &&
+    (move || input?.hold || input?.jump || p.revive)
+  const y = reach ? min(deck - 10, mate.y + 12) : deck - 10
+  p.y += clamp(y - p.y, -4, 6)
+  p.ground = p.y === deck - 10
+  p.stand = null
 }
 
 export function step(g, inputs) {
@@ -1874,7 +1904,7 @@ export function step(g, inputs) {
   } else observeRun(g)
   wingman(g, living)
   for (const p of g.players) if (!p.hp) {
-    if (g.players.length === 2) positionRescue(g, p, inputs[p.id]?.move)
+    if (g.players.length === 2) positionRescue(g, p, inputs[p.id])
     rescue(g, p, living, dt, api)
   }
   for (let q of g.delays)

@@ -160,6 +160,8 @@ function attempt(a, id, retry) {
       boss: 0,
       down: 0,
       longest: 0,
+      lastHeart: 0,
+      longestWithHeart: 0,
       saves: 0,
       returns: 0,
       links: 0,
@@ -170,6 +172,7 @@ function attempt(a, id, retry) {
     })),
   }
   const streak = [0, 0],
+    payable = [0, 0],
     startTeam = g.teamFinishes || 0
   for (let f = 0; f < 60 * 150 && a.screen === 'play' && level === g.level; f++) {
     if (g.guardian) leg.boss = true
@@ -178,10 +181,16 @@ function attempt(a, id, retry) {
       leg.active++
       for (const p of g.players) {
         const s = leg.p[p.id]
-        if (p.hp) streak[p.id] = 0
+        if (p.hp) streak[p.id] = payable[p.id] = 0
         else {
           s.down++
           s.longest = Math.max(s.longest, ++streak[p.id])
+          // Keep every frame in the headline wait, including time when
+          // a rescue would have spent the team's last heart.
+          if (g.rescues && g.players[1 - p.id].hp <= 1) {
+            s.lastHeart++
+            payable[p.id] = 0
+          } else s.longestWithHeart = Math.max(s.longestWithHeart, ++payable[p.id])
         }
       }
     }
