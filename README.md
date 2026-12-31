@@ -4,7 +4,7 @@
 
 A solo and local co-op action roguelite aboard a runaway train. Fire down to launch yourself, kick wrecks through a crowd, and stack weapons, mutations and freight as you pick your route.
 
-**Public beta v0.98.0** · [Playtest page and controls](https://caleb-guyer.github.io/recoil-foundry-2/beta/) · [Give feedback](https://forms.gle/e1kuRxt36xFg5Hwd7)
+**Public beta v0.98.1** · [Playtest page and controls](https://caleb-guyer.github.io/recoil-foundry-2/beta/) · [Give feedback](https://forms.gle/e1kuRxt36xFg5Hwd7)
 
 **Try this on the first car.** Fire down with Service, then jump. Your shot skips along the deck as you take off. Fire down over a red tank for a second launch. Later on, kick a wreck into a track saw to send the blade through a crowd.
 
@@ -57,6 +57,8 @@ Progress saves in the browser on this site. Local files and other devices use se
 Use Node.js 24.4 or newer. Run `npm install`, then `npm run build` to create the standalone **Recoil Foundry 2.html**. Run `npm test` for the automated tests. The [guide](GUIDE.md) includes controls, progression, balancing tools and performance checks.
 
 Run `npm run test:hud` to compare the battle renderer's small text against the pixel font in headless Chrome. Set `CHROME` to use another Chromium executable.
+
+Run `node tests/service-chrome.mjs ../work/service --routes` for a full-speed, passive Chrome replay with no upgrades. It checks movement and shot timing, then plays four opening levels solo, with two Service pistols, and with Service and Buckshot. Omit `--routes` for just the first seed. Add `--video` to save a silent recording of the game canvas alongside the measurements and stills. The replay uses temporary storage and in-memory controls.
 
 Run `npm run test:storage` for a passive headless Chrome check with an isolated origin. It fills the temporary profile's storage, retries a co-op save, reloads, simulates a controller disconnect and opens a second tab to test conflicting saves. The page uses in-memory controls.
 

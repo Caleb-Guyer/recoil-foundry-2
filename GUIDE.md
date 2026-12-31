@@ -1,10 +1,12 @@
 # Recoil Foundry 2
 
-**Public beta v0.98.0** · [Play in a desktop browser](https://caleb-guyer.github.io/recoil-foundry-2/) · [Share feedback](https://forms.gle/e1kuRxt36xFg5Hwd7)
+**Public beta v0.98.1** · [Play in a desktop browser](https://caleb-guyer.github.io/recoil-foundry-2/) · [Share feedback](https://forms.gle/e1kuRxt36xFg5Hwd7)
 
 ## First car tricks
 
-Fire down from the ground, then jump while you’re rising. You can also jump first. Service shots skip once along the deck in the direction you face. Try one over a red tank to ride the blast. In co-op only the pilot who lit the tank from above gets the lift.
+Fire down from the ground, then jump while you’re rising. You can also jump first. A straight downshot with Service skips along the deck in the direction you face. Aim diagonally down to send it left or right. While holding Fire, tap Down to steer the next Service shot. Release Fire to cancel the turn.
+
+Fire Service or Buckshot straight down over a red tank to ride the blast. In co-op only the pilot who lit the tank from above gets the lift.
 
 Kick a machine while moving fast to carry your speed through it. A wreck gets one bounce and can smash track machinery. You can also aim down at the machinery or blow up a nearby tank. A loose saw cuts through enemies, a broken coil zaps nearby machines and a piston strikes upward.
 

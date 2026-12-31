@@ -670,9 +670,19 @@ function drawStock(c, gun, t, kick, flash) {
 function localAim(angle, facing) {
   return Math.atan2(sin(angle), facing * cos(angle))
 }
+// Keep the barrel on a quick downshot through its four-frame flash.
+// Live aim, steering and dashes always use the current commands.
+export function barrelAngle(p) {
+  if (p.launchAngle != null && p.fireAnim > 0.46 && (!p.directAim || p.facingAim) && !p.dash && !p.flash)
+    return p.launchAngle
+  return p.angle || 0
+}
 function weaponPose(p, t) {
-  const angle = p.angle || 0
-  const face = cos(angle) < 0 ? -1 : 1
+  const angle = barrelAngle(p)
+  // Match a Service skim's vertical dead zone. Hold the last movement
+  // direction through small stick wobbles while the gun tracks its aim.
+  const horizontal = cos(angle)
+  const face = abs(horizontal) <= 0.12 && p.face ? p.face : horizontal < 0 ? -1 : 1
   const aim = localAim(angle, face)
   const shooting = round((p.fireAnim || 0) * 3)
   const dash = p.dash > 0
@@ -722,7 +732,7 @@ export function pilotHelmet(c, id, x, y, look) {
 export function drawHero(c, p, t, lit = false, shoulder = 0, helmets = null, pressure = 0) {
   const second = p.id === 1
   const skin = pilotSkin(second ? 1 : 0, p.look)
-  const angle = p.angle || 0
+  const angle = barrelAngle(p)
   const flash = p.flash > 0
   const { face, aim, shooting, dash, running, step, plant, bob, up, grip, barrel } = weaponPose(
     p,

@@ -437,6 +437,8 @@ function hurt(g, p, x, force = 1, source) {
   p.inv = boss ? bossRecovery(g) : g.challenge ? 0.7 : g.difficulty === 0 ? 1.12 : 0.89
   p.flash = 0.16
   p.takeoff = 0
+  p.dropGrace = 0
+  p.downNext = false
   p.vy = -122
   p.vx = p.x < x ? -110 : 110
   g.chain = 0
@@ -577,6 +579,10 @@ function round(g, p, x, y, a, s, d, kind = 'spark', etc = {}) {
   if (bullet.main) for (const kit of systems) kit.shot?.(g, p, bullet, api)
   return bullet
 }
+// The two keyboard diagonals round in opposite directions. Both should
+// catch the deck, including on a stick aimed at exactly 45 degrees.
+const diagonal = Math.SQRT1_2 - 1e-6
+const pointsDown = (angle, down) => angle == null ? down : sin(angle) >= diagonal
 export function shoot(g, p, a, echo = false, fan = p.shots % 3 === 2, volley = {}, auto = false, aimed = false) {
   let m = g.m,
     [, , cd, k, base, n, v, spread] = guns[p.gun],
@@ -597,10 +603,15 @@ export function shoot(g, p, a, echo = false, fan = p.shots % 3 === 2, volley = {
   const bearing = a
   // Intent comes from the trigger pull. Auto-aim tracking a foe below
   // the pilot, delayed echoes and autonomous pods never launch a jump.
-  const downshot = aimed && !echo && !auto && sin(a) >= 0.8
+  const slope = aimed && !echo && !auto ? sin(a) : 0
+  const downshot = slope >= diagonal
   if (g.players.length === 2 && (g.loopBoss || g.conductor) && !echo && !auto && !g.conductor?.lit)
     volley.canSetUp = true
   const emit = emitters(g, p, a, auto, api)
+  // Buckshot shares the first eight pixels of barrel before the spread.
+  // All the pellets can otherwise spawn beyond a tank under the pilot.
+  if (downshot && p.gun === 'scatter' && emit.length)
+    volley.breech = { x: emit[0].x, y: emit[0].y }
   // Give the back pilot a useful mid-range burst. Keep the fan's outer
   // edges, point-blank total, slug conversion and full recoil intact.
   const tight = p.gun === 'scatter' && n === 5 && g.players.length === 2 && !bossFight(g)
@@ -629,7 +640,7 @@ export function shoot(g, p, a, echo = false, fan = p.shots % 3 === 2, volley = {
         gravity: furnace ? 455 : 0,
         life: maul ? 0.158 : 1.68,
       })
-      if (downshot && bullet && !bullet.extra && !side && sin(b) >= 0.8)
+      if (downshot && bullet && !bullet.extra && !side && sin(b) >= diagonal)
         bullet.downshot = abs(cos(b)) > 0.12 ? Math.sign(cos(b)) : p.face
     }
     for (let j = 0; j < n; j++) {
@@ -665,8 +676,10 @@ export function shoot(g, p, a, echo = false, fan = p.shots % 3 === 2, volley = {
       })
   }
   p.fireAnim = 1
+  p.launchAngle = downshot && (p.gun === 'rivet' || p.gun === 'scatter') ? bearing : null
   p.shots++
   p.fireBuf = 0
+  p.downNext = false
   if (m.echo)
     for (let i = 1; i <= (m.clock ? 2 : 1); i++)
       g.delays.push({ p, a, t: i * 0.115, fan, volley, auto })
@@ -677,10 +690,13 @@ export function shoot(g, p, a, echo = false, fan = p.shots % 3 === 2, volley = {
     p.graft.arm = g.clock + (auto ? p.ready : p.ready + 0.28)
     if (auto) p.ready = 0
   }
-  const kick = auto ? 0 : k * (air || downshot ? 1 : 0.21) * (m.cloud ? 1.25 : 1)
+  // Blend into the full impulse between 30 and 45 degrees. A tiny stick
+  // movement near the diagonal should never change a hop into a stumble.
+  const drive = air || downshot ? 1 : 0.21 + 0.79 * clamp((slope - 0.5) / (diagonal - 0.5), 0, 1)
+  const kick = auto ? 0 : k * drive * (m.cloud ? 1.25 : 1)
   p.vx -= cos(a) * kick
   p.vy -= sin(a) * kick
-  if (downshot && !air && kick > 0) {
+  if (drive > 0.21 && !air && kick > 0) {
     p.takeoff = 1
     p.cut = true
   }
@@ -702,7 +718,7 @@ export function shoot(g, p, a, echo = false, fan = p.shots % 3 === 2, volley = {
     p.evolution || p.gun,
   )
   impact(g, k > 200 ? 2 : 0.9)
-  return air && kick > 0 && sin(a) >= 0.8
+  return air && kick > 0 && sin(a) >= diagonal
 }
 
 function firstMove(g, p, name) {
@@ -855,12 +871,21 @@ export function move(g, p, u) {
   let axis = u.move || 0
   if (axis) p.face = Math.sign(axis)
   p.coyote = p.ground ? 0.1 : max(0, p.coyote - dt)
+  const launching = u.fire ? p.downNext || pointsDown(u.angle, u.down) :
+    p.fireBuf > 0 && pointsDown(p.queuedAngle, p.queuedDown)
+  // Down often arrives just before Jump + Fire. Drop immediately as
+  // usual, but let an actual recoil shot recover that one platform jump.
+  if (p.dropGrace > 0) {
+    if (!p.ground && !p.slam && !p.dash && launching && !p.ready && !p.graft?.lock) {
+      p.takeoff = 1
+      p.dropGrace = p.drop = 0
+    } else p.dropGrace--
+  }
   if (p.dropQueued || u.drop) {
     p.dropQueued = false
-    const launching = u.fire ? (u.angle == null ? u.down : sin(u.angle) >= 0.8) :
-      p.fireBuf && (p.queuedAngle == null ? p.queuedDown : sin(p.queuedAngle) >= 0.8)
     if (p.ground && p.stand && !launching) {
       p.drop = 0.16
+      p.dropGrace = 6
       p.y += 3
       p.ground = false
       p.coyote = 0
@@ -922,6 +947,7 @@ export function move(g, p, u) {
   }
   p.angle = aim
   p.directAim = u.angle != null
+  p.facingAim = !!u.facingAim
   let e = zipTarget(g, p)
   p.target = e?.uid || 0
   // Two auto-aimed kicks on the same counter should only spend one spring.
@@ -938,6 +964,7 @@ export function move(g, p, u) {
     if (actKick(g, g.show, p)) p.kickBuf = 0
   }
   if (p.kickBuf && !p.dashCD && p.springs > 0 && !guard(g, p, api)) {
+    p.dropGrace = 0
     if (p.liftTrial) p.liftTrial = null
     p.springs--
     p.target = 0
@@ -990,8 +1017,9 @@ export function move(g, p, u) {
     nearest(g, p, 422, (e) => e.warn <= 0 && !e.vault && !e.heart && !(g.brake && e.boss))
   if (!p.ready && !p.graft?.lock && (u.fire || p.fireBuf > 0 || autonomous)) {
     const buffered = !u.fire && p.fireBuf > 0
-    const a = buffered ? (p.queuedAngle ?? (p.queuedDown ? PI / 2 : aim)) : aim
-    const aimed = buffered ? p.queuedDown || p.queuedAngle != null : u.down || u.angle != null
+    const a = buffered ? (p.queuedAngle ?? (p.queuedDown ? PI / 2 : aim)) : p.downNext ? PI / 2 : aim
+    const aimed = buffered ? p.queuedDown || p.queuedAngle != null : p.downNext || u.down || u.angle != null
+    if (!autonomous) p.angle = a
     const lifted = shoot(g, p, autonomous ? angle(p, autonomous) : a, false, undefined, undefined, !!autonomous, aimed)
     // Only a deliberate, fired downshot counts. Passing over an enemy
     // with auto-aim, holding through cooldown and echo rounds don't.
@@ -1084,6 +1112,7 @@ export function move(g, p, u) {
     p.y = top - 10
     p.vy = 0
     p.takeoff = 0
+    p.dropGrace = 0
     p.ground = true
     p.airJump = 0
     p.slam = false
@@ -1233,8 +1262,15 @@ function within(a, b, reach) {
 function atMuzzle(e, b, dx, dy, step) {
   const x = e.x - b.x + dx, y = e.y - b.y + dy
   const r = e.r + b.r
-  return x * dx + y * dy >= -8 * step - 1e-6 &&
-    (x * x + y * y < r * r || within(e, b, r))
+  // Sweep from the firing hand through the muzzle to the first sample.
+  // A tank directly underfoot can straddle the origin on either side.
+  const along = x * dx + y * dy
+  if (along < -8 * step - 1e-6) {
+    if (e.kind !== 'can' || !b.downshot) return false
+    const ox = x + 8 * dx / step, oy = y + 8 * dy / step
+    return oy >= -1e-6 && ox * ox + oy * oy < r * r
+  }
+  return along <= step * step ? abs(x * dy - y * dx) < r * step : within(e, b, r)
 }
 const overGap = (g, x) => g.gaps.some(q => x > q.x && x < q.x + q.w)
 // Each substep travels at most 495 / 60 pixels. The squared speed can
@@ -1348,7 +1384,9 @@ export function projectiles(g) {
           !e.shroud &&
           e.warn <= 0 &&
           (muzzle ? atMuzzle(e, b, dx, dy, muzzle) :
-            within(e, b, e.r + (b.circuit ? 30 : b.r)) || (maul && e.heart && touchesCoil(e, b))) &&
+            within(e, b, e.r + (b.circuit ? 30 : b.r)) || (maul && e.heart && touchesCoil(e, b)) ||
+            (e.kind === 'can' && j === 0 && b.t === dt && b.downshot && b.volley?.breech &&
+              e.y >= b.volley.breech.y && within(e, b.volley.breech, e.r + b.r))) &&
           inside(g, e) &&
           !b.hits.includes(e.uid) &&
           !(e.boss && b.rearOf?.[e.uid])
@@ -1950,9 +1988,15 @@ export function step(g, inputs) {
       p.queuedAngle = u.angle
       p.queuedDown = u.down
     }
-    p.fireHeld = u.fire
     if (u.drop) p.dropQueued = true
     if (u.kick && !p.kickHeld && (p.springs ?? 2) > 0 && p.dashCD < 0.075) p.kickBuf = 0.08
+    // Keep taps for at most one Service interval, even during hitstop.
+    // Don't commit Buckshot to a turn half a second before it can fire.
+    if (!u.fire || (u.angle != null && !u.facingAim) || p.kickBuf) p.downNext = false
+    else if ((p.gun === 'rivet' || (p.gun === 'scatter' && p.ready <= guns.rivet[2])) &&
+        u.down && (u.drop || (!p.fireHeld && g.freeze > 0)))
+      p.downNext = true
+    p.fireHeld = u.fire
     if (u.kick && !p.kickHeld && !p.springs) p.dry = 0.23
     p.kickHeld = !!u.kick
   }

@@ -88,9 +88,13 @@ function captureEdges(state, previous) {
   q.link ||= u.link && !previous.lb
   q.special ||= u.special
   q.start ||= state.start
+  // Only a fresh chord can carry a downshot. An old hold that ended in
+  // the stall stays released, and a new trigger replaces the last aim.
+  const trigger = u.fire && !(previous.rt || previous.x || previous.aim)
+  if (trigger || (u.fire && u.drop)) q.downShot = u.down && u.angle == null
   // A trigger held before the stall and then released must stop firing.
   // For a new shot, retain its last aim if the stick returns to neutral.
-  if (u.fire && (q.fire || !(previous.rt || previous.x || previous.aim))) {
+  if (u.fire && (q.fire || trigger)) {
     q.fire = true
     q.angle = u.angle
   }
@@ -109,6 +113,7 @@ function consumeEdges(state, q) {
     u.fire = true
     u.angle = q.angle
   }
+  if (u.fire && u.angle == null && q.downShot) u.down = true
 }
 
 const muted = { add() {} }

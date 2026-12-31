@@ -73,6 +73,158 @@ test('jump and down-fire launch from a platform while side aim and plain down st
   }
 })
 
+test('Down can lead a platform recoil jump by six ticks without delaying a plain drop', () => {
+  for (const lag of [0, 1, 2, 3, 4, 5, 6, 12]) {
+    const { g, p } = range()
+    p.y = 152
+    g.tiles.push(p.stand = { x: 100, y: 162, w: 200 })
+    for (let i = 0; i < 60; i++) {
+      step(g, [{ ...blank(), drop: !i, down: true, fire: i === lag, jump: i === lag, hold: i >= lag }])
+      if (lag && !i) assert.ok(!p.ground && p.drop && p.y > 152)
+    }
+    assert.equal(p.shots, 1)
+    if (lag === 12) assert.equal(p.jumps, 0)
+    else {
+      assert.equal(p.jumps, 1)
+      assert.ok(p.y < 10 && !p.airJump)
+      step(g, [{ ...blank(), jump: true, hold: true }])
+      assert.equal(p.jumps, 1)
+    }
+  }
+})
+
+test('short Down taps during sustained Service fire steer exactly one shot at the usual cadence', () => {
+  for (let lag = 1; lag <= 14; lag++) {
+    const { g, p } = range()
+    const shots = []
+    for (let t = 0; t < 30; t++) {
+      step(g, [{ ...blank(), fire: true, down: t === lag, drop: t === lag }])
+      if (p.shots !== shots.length) shots.push([t, p.angle])
+    }
+    assert.deepEqual(shots, [[0, 0], [14, Math.PI / 2], [28, 0]])
+  }
+})
+
+test('Buckshot remembers a late tap but never turns on a half-second-old one', () => {
+  for (const lag of [1, 25]) {
+    const { g, p } = range()
+    p.gun = 'scatter'
+    for (let t = 0; t < 40 && p.shots < 2; t++)
+      step(g, [{ ...blank(), fire: true, down: t === lag, drop: t === lag }])
+    assert.equal(p.shots, 2)
+    assert.equal(p.angle, lag === 1 ? 0 : Math.PI / 2)
+  }
+})
+
+test('a trigger release or fresh manual aim cancels a pending turn without firing early', () => {
+  for (const release of [false, true]) {
+    const { g, p } = range()
+    for (let i = 0; i <= 14; i++) {
+      step(g, [{ ...blank(), down: i === 4, drop: i === 4, fire: i < 5 || !release,
+        angle: !release && i >= 8 ? Math.PI : null }])
+      if (i < 14) assert.equal(p.shots, 1)
+    }
+    assert.equal(p.shots, release ? 1 : 2)
+    assert.ok(!p.downNext && !g.fx.some(f => f.type === 'skip'))
+    if (!release) assert.equal(p.angle, Math.PI)
+  }
+})
+
+test('a fresh downshot survives hitstop and a trigger release in hitstop cancels a pending turn', () => {
+  const { g, p } = range()
+  p.y = 152
+  g.tiles.push(p.stand = { x: 100, y: 162, w: 200 })
+  const firing = { ...blank(), fire: true }
+  g.freeze = 2 * dt
+  step(g, [{ ...down, drop: true }])
+  step(g, [firing])
+  step(g, [firing])
+  assert.equal(p.drop, 0)
+  assert.ok(p.vy < -110 && p.shots === 1)
+  step(g, [{ ...down, drop: true }])
+  assert.ok(p.downNext)
+  g.freeze = 2 * dt
+  step(g, [blank()])
+  for (let i = 0; i < 14; i++) step(g, [firing])
+  assert.equal(p.shots, 2)
+  assert.equal(p.angle, 0)
+  assert.ok(!p.downNext)
+})
+
+test('the firing pose follows a buffered downshot for its release frame', () => {
+  const { g, p } = range()
+  p.ready = dt * 2.5
+  step(g, [down])
+  for (let i = 0; i < 2; i++) step(g, [{ ...blank(), angle: Math.PI }])
+  assert.equal(p.angle, Math.PI / 2)
+  assert.equal(g.fx.find(f => f.type === 'muzzle').n, p.angle)
+  step(g, [{ ...blank(), angle: Math.PI }])
+  assert.equal(p.angle, Math.PI)
+})
+
+test('both 45 degree shots bank, with full recoil and no hard step in lift below the diagonal', () => {
+  for (const side of [1, -1]) {
+    let previous = 0
+    for (let deg = 30; deg <= 55; deg++) {
+      const { g, p } = range()
+      const angle = (side > 0 ? deg : 180 - deg) * Math.PI / 180
+      step(g, [{ ...blank(), angle, fire: true }])
+      const lift = (400 * dt - p.vy) / 0.992
+      assert.ok(lift >= previous - 1e-6 && lift - previous < 15)
+      previous = lift
+      if (deg >= 45) {
+        assert.ok(Math.abs(lift - 130 * Math.sin(angle)) < 1e-6)
+        assert.ok(g.shots[0].skipped && g.shots[0].vx * side > 749)
+      }
+    }
+  }
+})
+
+test('Service grazes the forward shoulder in every octant, never the rear', () => {
+  for (let i = 0; i < 8; i++) {
+    const { g, p } = range()
+    p.y = 145
+    const a = i * Math.PI / 4, dx = Math.cos(a), dy = Math.sin(a)
+    const foe = addFoe(g, 'hound', p.x, p.y)
+    for (let f = -1; f <= 4; f++) for (let side = -13; side <= 13; side++) {
+      Object.assign(foe, { hp: 300, x: p.x + f * dx - side * dy, y: p.y + f * dy + side * dx })
+      g.shots.length = 0
+      shoot(g, p, a)
+      projectiles(g)
+      assert.equal(foe.hp, f < 0 ? 300 : 276, [i, f, side].join('/'))
+    }
+  }
+})
+
+test('a one degree tilt never loses a fuel tank directly under the pilot', () => {
+  for (const deg of [89, 90, 91]) for (let x = -10; x <= 10; x++) {
+    const { g, p, q } = range(2)
+    const e = addFoe(g, 'can', p.x + x, deck - 10)
+    move(g, p, { ...blank(), angle: deg * Math.PI / 180, fire: true })
+    projectiles(g)
+    assert.equal(e.hp, 0)
+    assert.ok(p.vy < -220)
+    assert.equal(q.vy, 0)
+  }
+})
+
+test('the starter Buckshot spread hits an underfoot tank once and lifts only the shooter', () => {
+  for (const offset of [-11, -10, -3, 0, 3, 10, 11]) {
+    const { g, p, q } = range(2)
+    q.gun = 'scatter'
+    q.x = p.x
+    const tank = addFoe(g, 'can', q.x + offset, 234)
+    move(g, q, down)
+    const before = q.vy
+    projectiles(g)
+    const touching = Math.abs(offset) <= 10
+    assert.equal(tank.hp === 0, touching)
+    assert.equal(g.fx.filter(f => f.type === 'piston').length, Number(touching))
+    assert.equal(q.vy, before - (touching ? 118 : 0))
+    assert.equal(p.vy, 0)
+  }
+})
+
 test('aligned dashes, jumps and hot wreck kicks preserve momentum without refilling springs', () => {
   for (const dir of [-1, 1]) for (const action of ['jump', 'dash', 'wreck']) {
     const { g, p } = range()
@@ -257,7 +409,8 @@ test('Continue accepts legacy and event saves, rejects unsafe queues and never l
   const g = start(396542, ['rivet', 'scatter'], fresh())
   g.profile = null
   delete g.rare
-  for (const p of g.players) delete p.takeoff
+  for (const p of g.players)
+    for (const key of ['takeoff', 'downNext', 'dropGrace', 'launchAngle', 'facingAim']) delete p[key]
   const moon = { x: 150, y: 180, owner: 1, skip: 7, at: 0.4 }
   const unstable = { id: 'unstable', t: 0.5, ready: [0, 0.6], moons: [moon] }
   for (const state of [
@@ -282,6 +435,10 @@ test('Continue accepts legacy and event saves, rejects unsafe queues and never l
   for (const patch of [
     { daily: { seed: 1 } }, { heistDebt: -1 }, { heistDebt: 3 },
     { players: [{ ...g.players[0], takeoff: 'yes' }] },
+    { players: [{ ...g.players[0], dropGrace: 7 }] },
+    { players: [{ ...g.players[0], downNext: 1 }] },
+    { players: [{ ...g.players[0], launchAngle: 'left' }] },
+    { players: [{ ...g.players[0], facingAim: 1 }] },
     { rare: { id: 'missing' } }, { rare: { id: 'hunter' } },
     { rare: { id: 'heist', t: 0, charge: 0 } }, { rare: { id: 'runaway', t: '1' } },
     { rare: { id: 'runaway', t: 0.3, wave: 0 } },

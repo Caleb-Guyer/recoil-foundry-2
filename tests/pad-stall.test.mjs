@@ -115,7 +115,7 @@ test('a stalled frame remembers one combat tap per action without replaying a bu
     hold: false,
     jump: true,
     drop: true,
-    down: false,
+    down: true,
     fire: true,
     link: false,
     kickHeld: false,
@@ -125,8 +125,46 @@ test('a stalled frame remembers one combat tap per action without replaying a bu
   })
   for (let i = 0; i < 5; i++) {
     const u = pads.sample(false).players[0]
-    assert.ok(!u.jump && !u.drop && !u.fire && !u.kick && !u.special)
+    assert.ok(!u.jump && !u.drop && !u.down && !u.fire && !u.kick && !u.special)
   }
+})
+
+test('only a fresh controller Down and Fire chord can supply aim across a gap', t => {
+  const p = controller(0)
+  const { pads } = setup(t, p)
+  const sample = () => pads.sample(false).players[0]
+  p.buttons = { 7: 1, 13: 1 }
+  sample()
+  pads.capture()
+  p.buttons = { 7: 1 }
+  assert.equal(sample().down, false, 'releasing an old hold stops downward aim')
+  p.buttons[13] = 1
+  pads.capture()
+  p.buttons[13] = 0
+  assert.equal(sample().down, true, 'new down tap during continuous fire')
+  assert.equal(sample().down, false)
+  p.buttons[13] = 1
+  pads.capture()
+  p.axes[2] = -1
+  p.buttons = []
+  const live = sample()
+  assert.ok(live.fire && !live.down && live.angle === Math.PI)
+  p.axes = []
+  sample()
+  p.buttons = { 13: 1, 7: 1 }
+  pads.capture()
+  p.buttons = []
+  pads.capture()
+  p.buttons[7] = 1
+  pads.capture()
+  p.buttons = []
+  const latest = sample()
+  assert.ok(latest.fire && !latest.down && latest.angle == null)
+  p.buttons[13] = 1
+  pads.capture()
+  p.buttons = []
+  const drop = sample()
+  assert.ok(drop.drop && !drop.fire && !drop.down)
 })
 
 test('capture retains a released shot’s last angle but live aim and held fire take priority', (t) => {

@@ -2,10 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import { complete } from '../run.js'
+import { barrelAngle } from '../actors.js'
 
 // Exercise the real frame, input and session code with in-memory devices
 // and storage. Do not open a window or schedule browser callbacks.
-async function crew(t, count = 2) {
+async function crew(t, count = 2, duo = true) {
   const events = {}
   const listen = (name, handler) => { events[name] = handler }
   const surface = { getContext: () => ({}), addEventListener: listen }
@@ -63,11 +64,122 @@ async function crew(t, count = 2) {
   }
   press(p1, 0)
   step(40)
-  press(p1, 13)
+  if (duo) press(p1, 13)
   press(p1, 0)
   assert.equal(a.screen, 'difficulty')
   return { a, events, step, onDisplayGap, press, p1, p2 }
 }
+
+function bareService({ a, press, p1 }) {
+  press(p1, 0)
+  const g = a.g
+  g.m = {}
+  const stand = { x: 80, y: 162, w: 300 }
+  g.tiles = [stand]
+  for (const k of ['foes', 'drops', 'gates', 'track', 'gaps', 'traps']) g[k] = []
+  for (const p of g.players)
+    Object.assign(p, { stand, x: 160 + p.id * 80, y: 152, gun: 'rivet', ground: true })
+  return g.players
+}
+
+function chord(events, ...keys) {
+  for (const code of keys) events.keydown({ code, preventDefault() {} })
+  for (const code of keys) events.keyup({ code })
+}
+
+test('auto-aim off keeps a Down tap and flash through hitstop without dropping either pilot', async t => {
+  const ride = await crew(t)
+  const pilots = bareService(ride)
+  const { a, events, step } = ride
+  a.opts.assist = false
+  for (const code of ['KeyF', 'KeyK']) events.keydown({ code })
+  step(5)
+  a.g.freeze = 2 / 60
+  chord(events, 'KeyS', 'ArrowDown')
+  step(2)
+  for (const p of pilots) assert.ok(p.downNext)
+  step(10)
+  for (const p of pilots) {
+    assert.equal(p.shots, 2)
+    assert.equal(p.angle, Math.PI / 2)
+    assert.equal(p.drop, 0)
+    assert.ok(p.vy < -110)
+  }
+  step(3)
+  for (const p of pilots) {
+    assert.equal(p.angle, 0)
+    assert.equal(barrelAngle(p), Math.PI / 2)
+  }
+})
+
+test('Both bare Service pilots can tap Down + Fire + Jump entirely between frames on a ledge', async t => {
+  const ride = await crew(t)
+  const pilots = bareService(ride)
+  chord(ride.events, 'KeyS', 'KeyF', 'KeyW')
+  chord(ride.events, 'KeyK', 'ArrowDown', 'ArrowUp')
+  ride.step()
+  for (const p of pilots) {
+    assert.equal(p.drop, 0)
+    assert.equal(p.angle, Math.PI / 2)
+    assert.equal(p.jumps, 1)
+    assert.ok(p.vy < -380)
+  }
+  ride.step(20)
+  for (const p of pilots) assert.equal(p.shots, 1)
+})
+
+test('An earlier held direction survives releasing it after Fire, a separate drop stays a drop', async t => {
+  const ride = await crew(t)
+  const [p, q] = bareService(ride)
+  const { events, step } = ride
+  p.stand = null
+  p.y = 234
+  events.keydown({ code: 'KeyS' })
+  step()
+  chord(events, 'KeyF')
+  events.keyup({ code: 'KeyS' })
+  chord(events, 'ArrowDown')
+  chord(events, 'KeyK')
+  step()
+  assert.equal(p.angle, Math.PI / 2)
+  assert.ok(p.vy < -110)
+  assert.equal(q.angle, 0)
+  assert.ok(q.drop > 0)
+})
+
+test('Solo keeps a quick diagonal shot for one tick and lets a new live direction win', async t => {
+  const ride = await crew(t, 1, false)
+  const [p] = bareService(ride)
+  const { events, step } = ride
+  chord(events, 'ArrowLeft', 'KeyF', 'ArrowUp')
+  step()
+  assert.equal(p.angle, -3 * Math.PI / 4)
+  assert.equal(p.shots, 1)
+  step()
+  assert.equal(p.angle, 0)
+  step(13)
+  chord(events, 'KeyF', 'ArrowLeft')
+  events.keydown({ code: 'ArrowRight', preventDefault() {} })
+  step()
+  assert.equal(p.angle, 0)
+  assert.equal(p.shots, 2)
+})
+
+test('A missed frame preserves one controller downshot from either seat and no extra trigger', async t => {
+  const ride = await crew(t)
+  const pilots = bareService(ride)
+  ride.p1.buttons = { 0: 1, 7: 1, 13: 1 }
+  ride.p2.buttons = { 0: 1, 2: 1 }
+  ride.p2.axes = [0, 1]
+  ride.onDisplayGap()
+  ride.p1.buttons = ride.p2.buttons = []
+  ride.p2.axes = []
+  ride.onDisplayGap()
+  ride.step()
+  for (const p of pilots) assert.ok(!p.drop && p.vy < -380 && p.jumps === 1)
+  ride.step(20)
+  for (const p of pilots) assert.equal(p.shots, 1)
+})
 
 test('a disconnect pauses before the next combat step or reward, even across a stall', async (t) => {
   const { a, events, step, onDisplayGap, press, p1, p2 } = await crew(t)

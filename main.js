@@ -69,13 +69,15 @@ surface.setAttribute?.(
   'Recoil Foundry 2. Press any key, click, or press a controller button to start.',
 )
 let mouse = (a.mouse = { x: 0, y: 0, active: false }),
-  fire = false
+  fire = false,
+  arrowShot = null
 capturePad = () => pads.capture(a.two)
 function clearInputs() {
   inputRevision++
   pads.clearPending()
   held.clear()
   tap.clear()
+  arrowShot = null
   fire = false
   mouse.active = false
   a.hoverKey = null
@@ -166,6 +168,14 @@ window.addEventListener('keydown', (e) => {
   }
   held.add(e.code)
   tap.add(e.code)
+  // A short direction + trigger chord can finish between ticks. Only
+  // remember overlapping keys, so a separate drop stays a plain drop.
+  if ((e.code === 'KeyS' || e.code === 'KeyF') && down('KeyS') && down('KeyF'))
+    tap.add('downShot1')
+  if (a.two && (e.code === 'ArrowDown' || e.code === 'KeyK') && down('ArrowDown') && down('KeyK'))
+    tap.add('downShot2')
+  if (!a.two && down('KeyF') && (e.code === 'KeyF' || e.code.startsWith('Arrow')))
+    arrowShot = arrowAim()
   if (e.code === 'KeyF' || (e.code.startsWith('Arrow') && !a.two)) mouse.active = false
 })
 window.addEventListener('keyup', (e) => held.delete(e.code))
@@ -293,6 +303,11 @@ document.addEventListener('visibilitychange', () => {
 })
 const down = (k) => held.has(k),
   hit = (k) => tap.has(k)
+function arrowAim() {
+  const x = Number(down('ArrowRight')) - Number(down('ArrowLeft'))
+  const y = Number(down('ArrowDown')) - Number(down('ArrowUp'))
+  return x || y ? Math.atan2(y, x) : null
+}
 function commands(p, pad) {
   const second = p.id === 1
   const [lt, rt, j, d, f, k] = second
@@ -321,6 +336,7 @@ function commands(p, pad) {
     hints[p.id] = false
   const move = Number(down(rt)) - Number(down(lt)) || pad.move
   const jumpTap = hit(j) || (!second && hit('Space'))
+  const trigger = down(f) || hit(f)
   const u = {
     move,
     // A controller jump normally includes one held tick. Keep that
@@ -333,21 +349,24 @@ function commands(p, pad) {
       (jumpTap && playSpeed(a) < 1),
     jump: jumpTap || pad.jump,
     drop: hit(d) || pad.drop,
-    down: down(d) || pad.down,
-    fire: down(f) || hit(f) || pad.fire || (!second && (fire || hit('fire'))),
+    down: down(d) || pad.down || (trigger && hit(second ? 'downShot2' : 'downShot1')),
+    fire: trigger || pad.fire || (!second && (fire || hit('fire'))),
     special: hit(second ? 'KeyJ' : 'KeyQ') || pad.special,
     kick: hit(k) || pad.kick || (!second && hit('kick')),
     angle: pad.angle,
   }
   if (paired && (pad.link || down(linkKey) || hit(linkKey))) u.link = true
   if (!second) {
-    let x = Number(down('ArrowRight')) - Number(down('ArrowLeft')),
-      y = Number(down('ArrowDown')) - Number(down('ArrowUp'))
-    if (!a.two && (x || y)) u.angle = Math.atan2(y, x)
+    const aim = a.two ? null : arrowAim()
+    if (aim != null) u.angle = aim
     else if ((fire || hit('fire') || (mouse.active && !down(f) && !pad.fire)) && !hit('KeyF'))
       u.angle = Math.atan2(mouse.y - a.g.lift - fieldOffset(a.g) - p.y, mouse.x + a.g.cam - p.x)
+    else if (trigger && u.angle == null) u.angle = arrowShot
   }
-  if (!a.opts.assist && u.angle == null && !u.down) u.angle = (move || p.face) > 0 ? 0 : Math.PI
+  if (!a.opts.assist && u.angle == null && !u.down) {
+    u.angle = (move || p.face) > 0 ? 0 : Math.PI
+    u.facingAim = true
+  }
   if (p.hp <= 1 && a.g.rescues && a.g.players[1 - p.id]?.hp === 1) {
     // A fall can knock out the pilot this very tick. Remember the
     // original stick direction so holding it doesn't count as new aim.
@@ -464,6 +483,7 @@ function frame(now, alternate) {
       clearInputs()
       if (menuLabel) surface.setAttribute('aria-label', menuLabel)
     }
+    arrowShot = null
     tap.clear()
     lag -= 1 / 60
   }

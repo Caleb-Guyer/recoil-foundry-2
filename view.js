@@ -75,7 +75,7 @@ import { drawTrack } from './track.js'
 import { canShareAim } from './spotter.js'
 import { world } from './world.js'
 import { drawShots, drawHostiles } from './shot-art.js'
-import { drawHero, drawFoe, muzzlePose } from './actors.js'
+import { drawHero, drawFoe, muzzlePose, barrelAngle } from './actors.js'
 import { mythic, signatureFlash, signatureWake, standardFlash } from './signature-fx.js'
 import { finishId } from './looks.js'
 import { drawDeck, drawPlatform } from './train.js'
@@ -795,7 +795,7 @@ export function fx(c, f, g, load = 0, sparks = f.n) {
   if (f.type === 'muzzle') {
     const p = g.players[f.shooter]
     if (!p) flash(c, x, y, n, u, gold)
-    else if (p.hp && cos(p.angle - n) > 0.65) {
+    else if (p.hp && cos(barrelAngle(p) - n) > 0.65) {
       const front = muzzlePose(p, g.clock)
       flash(c, front.x, front.y, front.angle, u, seat(p), p, g, load)
       if (p.gun === 'twin') {

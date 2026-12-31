@@ -41,6 +41,10 @@ function validPilot(p, i) {
   return p.id === i && known(guns, p.gun) &&
     [p.x, p.y, p.hp, p.max].every(Number.isFinite) && p.max > 0 &&
     (p.takeoff == null || p.takeoff === 0 || p.takeoff === 1) &&
+    (p.dropGrace == null || (Number.isInteger(p.dropGrace) && p.dropGrace >= 0 && p.dropGrace <= 6)) &&
+    (p.downNext == null || typeof p.downNext === 'boolean') &&
+    (p.launchAngle == null || Number.isFinite(p.launchAngle)) &&
+    (p.facingAim == null || typeof p.facingAim === 'boolean') &&
     (p.core == null || coreKeys.includes(p.core)) &&
     (p.second == null || coreKeys.includes(p.second)) &&
     (p.genes == null || record(p.genes))

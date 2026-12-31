@@ -106,6 +106,38 @@ test('Both helmets keep their seat color over the dark outline during a crossing
     assert.ok(c.rects.some(({ color, alpha }) => color === seat({ id }) && alpha === 0.8))
 })
 
+test('the flash follows short Service downshots without delaying the next steering input', () => {
+  const p = { id: 0, x: 255, y: 130, gun: 'rivet', face: 1, angle: 0,
+    fireAnim: 0.72, launchAngle: Math.PI / 2 }
+  assert.ok(muzzlePose(p, 0).y > 142)
+  for (const change of [{ dash: 0.1 }, { directAim: true }, { fireAnim: 0.3 }])
+    assert.ok(muzzlePose({ ...p, ...change }, 0).x > 268)
+  assert.equal(p.angle, 0)
+})
+
+test('Vertical Service shots keep the helmet and barrel kick facing the same way as the deck skip', () => {
+  for (const id of [0, 1]) for (const face of [-1, 1]) {
+    for (const [degrees, expected] of [
+      [0, 1], [180, -1], [82, 1], [98, -1],
+      [84, face], [90, face], [96, face], [-90, face],
+    ]) {
+      const angle = degrees * Math.PI / 180
+      const p = Object.freeze({ id, x: 255, y: 165, gun: 'rivet', face, angle, fireAnim: 1, vx: face * 128 })
+      const c = brush(), helmets = []
+      drawHero(c, p, 0.2, true, id ? 7 : -7, helmets, 1)
+      const mirrors = []
+      c.scale = x => mirrors.push(x)
+      helmets[0]()
+      c.check()
+      assert.equal(mirrors[0], expected)
+      const m = muzzlePose(p, 0.2)
+      assert.ok(Math.cos(angle - m.angle) > 0.95)
+      assert.equal(Math.sign(Math.sin(angle - m.angle)), expected)
+      if (degrees === 90) assert.equal(Math.sign(m.x - p.x), face)
+    }
+  }
+})
+
 test('Plates and vent level share five rows and never run into the boss bar or each other', () => {
   for (const x of [8, 256, 504]) {
     const g = ride(
