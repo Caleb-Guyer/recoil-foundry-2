@@ -238,10 +238,14 @@ surface.addEventListener('pointerdown', (e) => {
     fire = true
     tap.add('fire')
   }
-  if (e.button === 2) tap.add('kick')
+  if (e.button === 2) {
+    tap.add('kick')
+    held.add('kick')
+  }
 })
 window.addEventListener('pointerup', (e) => {
   if (e.button === 0) fire = false
+  if (e.button === 2) held.delete('kick')
 })
 window.addEventListener('pointercancel', clearInputs)
 surface.addEventListener('pointerleave', () => {
@@ -334,8 +338,16 @@ function commands(p, pad) {
       u.angle = Math.atan2(mouse.y - a.g.lift - fieldOffset(a.g) - p.y, mouse.x + a.g.cam - p.x)
   }
   if (!a.opts.assist && u.angle == null && !u.down) u.angle = (move || p.face) > 0 ? 0 : Math.PI
-  if (!p.hp && a.g.rescues && a.g.players[1 - p.id]?.hp === 1) {
-    if (pad.up) u.hold = true
+  if (p.hp <= 1 && a.g.rescues && a.g.players[1 - p.id]?.hp === 1) {
+    // A fall can knock out the pilot this very tick. Remember the
+    // original stick direction so holding it doesn't count as new aim.
+    if (!p.hp && pad.up) u.hold = true
+    if (pad.angle != null && !move && !u.hold && !u.down) {
+      u.spotDX = Math.cos(pad.angle)
+      u.spotDY = Math.sin(pad.angle)
+    }
+    if (p.hp) return u
+    u.callHeld = down(k) || pad.kickHeld || (!second && down('kick'))
     if (!second && (move || u.hold || u.down || pad.fire)) mouse.active = false
     if (!second && mouse.active) {
       u.spotX = mouse.x

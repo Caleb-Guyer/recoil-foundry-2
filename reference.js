@@ -61,7 +61,9 @@ import { specialCalls } from './dispatches.js'
 import { seal } from './dispatch-art.js'
 import { stories } from './signals.js'
 import { addFoe } from './run.js'
-import { at, machine, watch } from './view.js'
+import { at, machine, watch, spotKey } from './view.js'
+import { spotExample } from './move-sign.js'
+import { seat } from './combat-ui.js'
 import { world } from './world.js'
 import { drawDeck } from './train.js'
 
@@ -635,10 +637,41 @@ export function directions(c, a) {
     ['Co-op', 'One pad controls P2. Orange chevrons mark veterans.'],
   ]
   for (const [i, [label, line]] of tips.entries()) {
+    if (i === 3 && a.g?.spotter) return spotControls(c, a)
     const y = 209 + i * 15
     text(c, label, 18, y, i === 0 ? mint : fog)
     text(c, line, 99, y, cream)
   }
+}
+
+// A one-heart crew can't donate. Use those two tip rows to replay the
+// corner gestures at double size for anyone who pauses to look closer.
+function spotControls(c, a) {
+  const s = a.g.spotter, mate = a.g.players[1 - s.id]
+  const pads = a.pilotPads || []
+  const exit = a.g.finale?.phase === 3
+  const still = a.opts.calm || a.reduceMotion
+  const u = ((a.t || 0) % 1.4) / 1.4
+  const aim = pads[s.id] ? 'RT' : s.id ? 'K' : 'F'
+  const kick = pads[s.id] ? 'B' : s.id ? 'L' : 'E'
+  const fire = pads[mate.id] ? 'LB' : mate.id ? 'I' : 'R'
+  r(c, 18, 247, 476, 1, rule)
+  if (!exit) {
+    const x = spotKey(c, aim, 18, 259, seat(s), still || u < 0.8)
+    text(c, 'AIM', x, 261, seat(s))
+    const trigger = spotKey(c, fire, 79, 259, seat(mate), still || (u >= 0.36 && u < 0.8))
+    text(c, 'FIRE', trigger, 261, seat(mate))
+    at(c, 144, 264, 2, () => spotExample(c, 0, 0, s, mate, false, still ? 0.51 : u))
+  }
+  let left = exit ? 142 : 297
+  if (exit) {
+    left = spotKey(c, aim, left, 259, seat(s), true)
+    text(c, '/', left, 261, fog)
+    left += 10
+  }
+  const end = spotKey(c, kick, left, 259, seat(s), still || exit || u < 0.8)
+  text(c, 'CALL', end, 261, seat(s))
+  at(c, exit ? 265 : 390, 264, 2, () => spotExample(c, 0, 0, s, mate, true, still ? 0.27 : u))
 }
 
 const habits = {

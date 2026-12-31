@@ -4,9 +4,9 @@
 
 A solo and local co-op action roguelite aboard a runaway train. Fire down to launch yourself, kick wrecks through a crowd, and stack weapons, mutations and freight as you pick your route.
 
-**Public beta v0.97.4** · [Playtest page and controls](https://caleb-guyer.github.io/recoil-foundry-2/beta/) · [Give feedback](https://forms.gle/e1kuRxt36xFg5Hwd7)
+**Public beta v0.97.5** · [Playtest page and controls](https://caleb-guyer.github.io/recoil-foundry-2/beta/) · [Give feedback](https://forms.gle/e1kuRxt36xFg5Hwd7)
 
-**Shared aim** · Down while your partner is on their last heart? Hold Fire and line up a shot. Your partner can use **R** (P1), **I** (P2) or **LB** to fire their own gun through your sight. Press Kick to point out a route instead. The usual rescue returns when your partner can spare a heart.
+**Shared aim** · Down while your partner is on their last heart? Hold Fire and line up a shot. Your partner can hold **R** (P1), **I** (P2) or **LB** to fire through your sight, even while already shooting. Release the shared trigger to switch back. Tap Kick to point out a route or hold it to guide your partner. The usual rescue returns when your partner can spare a heart.
 
 Your first few minutes matter, even if you stopped at the menu. What made you hesitate? What did you try next? If you shared a ride, please answer separately so we hear both pilots. [Get a shared QR code and optional pair code](https://caleb-guyer.github.io/recoil-foundry-2/beta/pair.html) or agree on six letters or digits. Leave out names and contact details.
 

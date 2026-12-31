@@ -9,6 +9,7 @@ function idlePad() {
     drop: false,
     fire: false,
     link: false,
+    kickHeld: false,
     kick: false,
     angle: null,
     down: false,
@@ -70,6 +71,7 @@ function readPad(pad, previous, press, shop) {
     link: held.lb,
     special: tap('y'),
     kick: tap('rb') || tap('b'),
+    kickHeld: held.rb || held.b,
     angle: held.aim ? Math.atan2(ry, rx) : null,
   }
   return { input, held, start: tap('start') }

@@ -118,6 +118,7 @@ test('a stalled frame remembers one combat tap per action without replaying a bu
     down: false,
     fire: true,
     link: false,
+    kickHeld: false,
     kick: true,
     special: true,
     angle: null,

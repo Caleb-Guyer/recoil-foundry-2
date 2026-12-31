@@ -1,10 +1,42 @@
 import { rect as r, line, disk, cream, red, gold, R } from './ink.js'
+import { seat, pistol } from './combat-ui.js'
+
+// A silent example in the former five-pip slot. Always use the current
+// crew's colors. Both actions use the shapes seen on the playfield.
+export function spotExample(c, x, y, caller, mate, route, phase) {
+  const color = seat(caller), other = seat(mate)
+  const target = x + 41
+  if (route) {
+    const u = Math.min(1, Math.max(0, (phase - 0.18) / 0.55))
+    const pos = x + 8 + R(33 * u * (2 - u))
+    for (const i of [-1, 1]) for (let j = -3; j <= 3; j++)
+      r(c, target + i * (6 + Math.abs(j)) - 1, y + j, 2, 1, u === 1 ? cream : color)
+    rider(c, pos, y, other, pos < target - 12)
+    return
+  }
+  const hit = phase >= 0.7 && phase < 0.87
+  pistol(c, x + (phase > 0.36 && phase < 0.48 ? 6 : 8), y, other)
+  if (phase >= 0.36 && phase < 0.7) {
+    const tip = x + 19 + R((phase - 0.36) * 66)
+    r(c, tip - 5, y - 2, 5, 2, other)
+    r(c, tip, y - 2, 2, 2, cream)
+  }
+  const d = hit ? 3 : 5
+  for (const i of [-1, 1]) for (const j of [-1, 1]) {
+    const col = hit ? cream : color
+    r(c, target + i * d - (i > 0 ? 2 : 0), y + j * d, 3, 1, col)
+    r(c, target + i * d, y + j * d - (j > 0 ? 2 : 0), 1, 3, col)
+  }
+  r(c, target - 1, y - 1, 3, 3, hit ? cream : color)
+}
 
 // Tiny moving examples in the control strip, clear of the action. Use
 // whole pixels and the same visor and scarf colors as the pilot above.
-function rider(c, x, y, col) {
-  r(c, x - 6, y, 6, 2, red)
-  r(c, x - 8, y + 1, 3, 1, gold)
+function rider(c, x, y, col, scarf = true) {
+  if (scarf) {
+    r(c, x - 6, y, 6, 2, red)
+    r(c, x - 8, y + 1, 3, 1, gold)
+  }
   r(c, x - 3, y - 4, 7, 6, col)
   r(c, x - 2, y - 5, 5, 1, col)
   r(c, x, y - 3, 4, 3, '#181a36')

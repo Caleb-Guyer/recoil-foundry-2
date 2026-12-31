@@ -24,7 +24,7 @@ import {
   kickOwner,
   needsLift,
 } from './onboarding.js'
-import { moveSign } from './move-sign.js'
+import { moveSign, spotExample } from './move-sign.js'
 import { badge, keycap as controlCap } from './panels.js'
 import { cargoField, lockerMark, lockerStrip, drawCutter } from './freight-view.js'
 import { drawRush } from './rush-art.js'
@@ -71,7 +71,7 @@ import { relicHooks } from './relics.js'
 import { contracts, success, total } from './catalog.js'
 import { drawPup } from './pup.js'
 import { drawTrack } from './track.js'
-import { canShareAim, currentCalls, spotScore } from './spotter.js'
+import { canShareAim } from './spotter.js'
 import { world } from './world.js'
 import { drawShots, drawHostiles } from './shot-art.js'
 import { drawHero, drawFoe, muzzlePose } from './actors.js'
@@ -1129,10 +1129,11 @@ export function playfield(
     // Open around the helmet when the partner reaches the call. Keep
     // the hero's heart and enemy projectiles in front of the sight.
     const room = R(clamp(16 - Math.max(abs(s.x - mate.x), abs(s.y - mate.y)), 0, 5))
-    const margin = (s.flash > 0 ? 15 : 13) + room
+    const route = s.signal && s.route
+    const margin = (route ? 14 : s.flash > 0 ? 15 : 13) + room
     const x = clamp(R(s.x), cam + margin - sx, cam + 511 - margin - sx)
-    const y = clamp(R(s.y), 28 + margin - sy, 257 - margin - sy)
-    spotSight(c, s, x, y, room)
+    const y = clamp(R(s.y), (route ? 34 : 42 + room) - sy, (route ? 251 : 244 - room) - sy)
+    spotSight(c, s, x, y, room, quiet)
   }
   // Tags track the rounded camera, but cannot be buried by a burst.
   // Enemy ammunition still owns the foreground.
@@ -1150,7 +1151,7 @@ export function playfield(
     }
   }
   c.restore()
-  hud(c, g, bossesNow, cue, pads, calm)
+  hud(c, g, bossesNow, cue, pads, quiet)
   if (g.finish > 0) {
     if (!boss || g.finale?.escaped || g.finish <= 0.48) cleared(c, g, quiet)
   } else if (!boss && g.pressure) {
@@ -1170,14 +1171,15 @@ function keycap(c, key, x, dry = false) {
   text(c, key, x + 3, 16, dry ? hudInk : cream)
 }
 
-function spotKey(c, key, x, color, active) {
+export function spotKey(c, key, x, y, color, active, ready = false) {
   const width = 5 + key.length * 6
-  r(c, x, 14, width, 11, active ? color : hudRule)
-  text(c, key, x + 3, 16, active ? hudInk : color)
+  r(c, x, y, width, 11, active || ready ? color : hudRule)
+  if (ready && !active) r(c, x + 1, y + 1, width - 2, 9, hudInk)
+  text(c, key, x + 3, y + 2, active ? hudInk : color)
   return x + width + 4
 }
 
-function pilotPanel(c, p, g, pads, simple = false) {
+function pilotPanel(c, p, g, pads, simple, calm) {
   const pad = pads[p.id]
   const show = g.show
   const x = p.id ? 380 : 0,
@@ -1190,25 +1192,32 @@ function pilotPanel(c, p, g, pads, simple = false) {
     const s = g.spotter
     const color = s.flash > 0 ? cream : seat(p)
     text(c, 'SPOTTER', x + 26, 4, color)
-    for (let i = 0; i < 5; i++)
-      r(c, x + 77 + i * 10, 5, 8, 5, i < currentCalls(g) ? color : hudRule)
     const mate = g.players[1 - p.id]
     const exit = g.finale?.phase === 3
-    const aim = s.signal && !s.route
-    const label = spotKey(c, pad ? 'X' : p.id ? 'K' : 'F', x + 26, seat(p), aim || (exit && s.signal))
-    text(c, exit ? 'CALL' : 'AIM', label, 16, aim || exit ? cream : seat(p))
+    const age = s.age || 0
+    const preview = !s.signal && !calm && age < 5.6
+    const route = exit || (s.signal ? s.route : preview && age % 2.8 >= 1.4)
+    // Show the gesture twice, then rest. Actual shots take priority.
+    const elapsed = age - (s.markAt || 0)
+    let phase = 0
+    if (calm) phase = route ? 0.27 : 0.51
+    else if (!route && s.flash > 0) phase = 0.78
+    else if (s.linked) phase = mate.fireAnim > 0 ? 0.7 - 0.34 * mate.fireAnim : 0
+    else if (preview) phase = (age % 1.4) / 1.4
+    else if (s.signal) phase = elapsed < 2.8 ? (elapsed % 1.4) / 1.4 : route ? 1 : 0
+    spotExample(c, x + 76, 7, p, mate, route, phase)
+    const aim = s.signal && !route
+    const call = s.signal && route
+    const label = spotKey(c, pad ? 'RT' : p.id ? 'K' : 'F', x + 26, 14, seat(p),
+      exit ? s.firing : aim, preview && !route)
     if (exit) {
-      text(c, '+' + spotScore(g) + ' PTS', x + 124, 16, color, 1, 'right')
-    } else if (!aim) {
-      const end = spotKey(c, pad ? 'B' : p.id ? 'L' : 'E', x + 79, seat(p), s.signal)
-      text(c, 'CALL', end, 16, s.signal ? cream : seat(p))
+      text(c, '/', label, 16, hudFog)
+      const end = spotKey(c, pad ? 'B' : p.id ? 'L' : 'E', label + 9, 14, seat(p), s.kicking)
+      text(c, 'CALL', end, 16, call ? cream : seat(p))
     } else {
-      const ready = canShareAim(g)
-      for (let j = -3; j <= 3; j++)
-        r(c, x + 68 - abs(j), 19 + j, 2, 1, ready ? cream : hudFog)
-      const button = pads[mate.id] ? 'LB' : mate.id ? 'I' : 'R'
-      const end = spotKey(c, button, x + 79, seat(mate), ready)
-      text(c, 'FIRE', end, 16, s.linked ? cream : seat(mate))
+      text(c, 'AIM', label, 16, aim ? cream : seat(p))
+      const end = spotKey(c, pad ? 'B' : p.id ? 'L' : 'E', x + 79, 14, seat(p), call, preview && route)
+      text(c, 'CALL', end, 16, call ? cream : seat(p))
     }
     return
   }
@@ -1237,11 +1246,20 @@ function pilotPanel(c, p, g, pads, simple = false) {
   const first = x + (p.max > 10 ? 22 : 25)
   const giving = g.rescues && g.players.some((q) => !q.hp && q.revive > 0)
   const heartColor = !simple && p.hp > 2 ? seat(p) : p.hp <= 2 ? '#ff5360' : p.id ? sun : '#ff4955'
-  if (p.max > 11) {
+  // Put the shared trigger in its owner's corner from the outset.
+  // Use the existing condensed HP readout, retaining the cracked part.
+  const receiver = g.spotter && g.finale?.phase !== 3
+  if (receiver) {
+    const s = g.spotter
+    const ready = canShareAim(g)
+    const end = spotKey(c, pad ? 'LB' : p.id ? 'I' : 'R', x + 80, 1, seat(p), s.linked, ready)
+    text(c, 'FIRE', end, 3, s.linked ? cream : ready ? seat(p) : hudFog)
+  }
+  if (p.max > 11 || receiver) {
     // Stacked delivery contracts can outgrow the original eleven slots.
     const count = p.hp + '/' + p.max
     const left = first + 16 + count.length * 6
-    const width = x + 128 - left
+    const width = x + (receiver ? 74 : 128) - left
     heart(c, first, 2, giving ? cream : heartColor)
     text(c, count, first + 12, 3, cream)
     r(c, left, 4, width, 5, '#604157')
@@ -1291,12 +1309,12 @@ function pilotPanel(c, p, g, pads, simple = false) {
   charges(c, p, x, pad, recovery, paired)
 }
 
-function routePanel(c, g, pads) {
+function routePanel(c, g, pads, calm) {
   const fighting = !!g.guardian || bosses.includes(g.job)
   const compact = !g.practice && !fighting
   if (!fighting) r(c, 0, 0, 512, compact ? 14 : 21, hudInk)
   const first = simpleRide(g) && g.level <= (total(g) === 10 ? 4 : 6)
-  for (const p of g.players) pilotPanel(c, p, g, pads, first)
+  for (const p of g.players) pilotPanel(c, p, g, pads, first, calm)
   if (fighting) return
   const solo = g.players.length === 1
   const bank = solo ? 355 : 346
@@ -1498,7 +1516,7 @@ function flightKeys(c, g, pilots, pads, calm) {
 function firstRideHud(c, g, pads, goal, calm) {
   // Leave the warning lane at y=13 and the whole playfield below it clear.
   r(c, 0, 0, 512, 14, hudInk)
-  for (const p of g.players) pilotPanel(c, p, g, pads, true)
+  for (const p of g.players) pilotPanel(c, p, g, pads, true, calm)
   const count = g.total && (g.arena || g.done < g.total) ? g.done + '/' + g.total : ''
   text(c, goal, 256 - (count ? count.length * 3 + 6 : 0), 3, cream, 1, 'center')
   if (count) text(c, count, 262 + (goal.length - count.length) * 3, 3, sun)
@@ -1611,7 +1629,7 @@ function hud(c, g, bossesNow, order, pads, calm) {
     const goal = objective(g)
     if (goal) return firstRideHud(c, g, pads, goal, calm)
   }
-  routePanel(c, g, pads)
+  routePanel(c, g, pads, calm)
   r(c, 0, 261, 512, 27, hudInk)
   if (g.finish && bossesNow.length && !g.finale?.escaped) {
     bossMeter(c, g.guardian?.name || jobs[g.job][0], bossesNow)

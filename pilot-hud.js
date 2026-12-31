@@ -19,11 +19,23 @@ export function rescueCall(g) {
 
 // One hollow sight replaces the disabled rescue badge and body. Leave
 // the middle open for the target, with the same one/two seat markings.
-export function spotSight(c, s, x, y, room = 0) {
+export function spotSight(c, s, x, y, room = 0, quiet = false) {
   const lit = s.signal > 0
   const col = seat(s)
   const other = s.linked && seat({ id: 1 - s.id })
-  const d = room + (lit ? (s.route ? 10 : 12) - (s.flash > 0 ? 2 : 0) : 8)
+  const enter = quiet || lit ? 0 : R(4 * max(0, 1 - (s.age ?? 1) / 0.35) ** 2)
+  const d = room + (lit ? (s.route ? 10 : 12) - (s.flash > 0 ? 2 : 0) : 8 + enter)
+  if (lit && s.route) {
+    // Point inward at the chosen landing. Leave the center open and
+    // stay inside the original sight's bounds, even at the screen edge.
+    for (const i of [-1, 1]) {
+      const a = x + i * (d - 2)
+      for (let j = -4; j <= 4; j++) r(c, a + i * abs(j) - 2, y + j - 1, 5, 3, ink)
+      for (let j = -4; j <= 4; j++)
+        r(c, a + i * abs(j) - 1, y + j, 3, 1, !j || s.flash > 0 ? cream : col)
+    }
+    return
+  }
   for (const i of [-1, 1]) for (const j of [-1, 1]) {
     const a = x + i * d, b = y + j * d
     const l = i < 0 ? a : a - 4, t = j < 0 ? b : b - 4
@@ -558,7 +570,17 @@ export function drawTags(c, g, tags) {
     }
     const dir = !t.air && routeDirection(g, p)
     if (dir) routeArrow(c, x + (w >> 1), y + 12, seat(g.spotter), dir)
-    else if (!p.hp) {
+    else if (!t.air && t.low && t.slim && g.spotter?.signal && !g.spotter.route) {
+      // Reuse the accent below the heart for the same hollow sight.
+      // A linked shot fills its center. Keep the air gauge unobstructed.
+      const center = x + (w >> 1)
+      for (const i of [-1, 1]) {
+        const col = g.spotter.linked && i > 0 ? tone : seat(g.spotter)
+        r(c, center + 4 * i, y + 10, 1, 5, col)
+        for (const j of [10, 14]) r(c, center + 3 * i, y + j, 1, 1, col)
+      }
+      if (g.spotter.linked) r(c, center - 1, y + 11, 3, 3, p.fireAnim > 0 ? cream : tone)
+    } else if (!p.hp) {
       // Cost and controls stay in the corner panel. The cross marks
       // the actual rescue location, with progress immediately below.
       rescueCross(c, g, p, u + 1, y + 2)

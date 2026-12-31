@@ -1,4 +1,4 @@
-RECOIL FOUNDRY 2    /    WINDOWS    /    PUBLIC BETA 0.97.4
+RECOIL FOUNDRY 2    /    WINDOWS    /    PUBLIC BETA 0.97.5
 
 Finish a machine together or kick your partner's wreck to recharge both
 cores on regular cars. On the return trip, shoot a boss just before
@@ -11,8 +11,9 @@ seconds down, steer toward your partner to close the distance.
 After the free rescue, you become the spotter if your partner has
 one heart left. Steer the sight and hold Fire to offer your aim.
 The survivor can fire along it with R (P1), I (P2) or LB on a pad.
-Regular Fire keeps your own aim. The Spotter can tap Kick to point
-out a route. During the final escape either button calls a route.
+Already shooting? Hold the shared key to follow the sight and
+release it to switch back. The Spotter can tap Kick to mark a route
+or hold it to guide a partner. On escapes either button calls a route.
 Another heart makes a rescue possible again.
 With two pads, use your own pad for personal gear and evolution picks.
 

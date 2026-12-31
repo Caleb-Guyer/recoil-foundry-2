@@ -7,6 +7,7 @@ import { pilotTags, spotSight, routeDirection, drawTags } from '../pilot-hud.js'
 import { playfield } from '../view.js'
 import { battle } from '../battle.js'
 import { seat } from '../combat-ui.js'
+import { spotExample } from '../move-sign.js'
 
 function crew(id = 0, engine = false) {
   const g = start(396542, ['rivet', 'rivet'], fresh(), false, false, { difficulty: 1 })
@@ -220,6 +221,14 @@ test('A fresh knockout starts at its own pilot and cannot inherit a live call', 
   assert.deepEqual([g.spotter.id, g.spotter.x, g.spotter.signal, g.spotPlays], [q.id, q.x, 0, 0])
 })
 
+test('Both silent examples stay in the former pip space throughout the animation', () => {
+  const c = { fillRect(x, y, w, h) {
+    assert.ok(x >= 0 && x + w <= 51 && y >= 1 && y + h <= 13, [x, y, w, h].join(','))
+  } }
+  for (const route of [true, false]) for (let f = 0; f <= 84; f++)
+    spotExample(c, 0, 7, { id: 0 }, { id: 1 }, route, f / 84)
+})
+
 test('The spotter replaces one rescue marker and leaves the center of the sight open', t => {
   const before = globalThis.OffscreenCanvas
   class Canvas {
@@ -257,6 +266,24 @@ test('The spotter replaces one rescue marker and leaves the center of the sight 
     }
     assert.equal(render(true), 0)
     assert.equal(render(false), id === 1 ? 1 : 0)
+    const s = g.spotter
+    q.max = 12
+    for (const pads of [[true, false], [false, true]]) {
+      for (const [signal, route, linked] of [[0, false, false], [0.5, false, false],
+        [0.5, false, true], [0.5, true, false]]) {
+        Object.assign(s, { signal, route, linked, x: q.x + 30 })
+        const caps = []
+        c.fillRect = (x, y, w, h) => {
+          if (h === 11 && (y === 1 || y === 14) && (w === 11 || w === 17))
+            caps.push([x, y, w])
+        }
+        playfield(c, g, false, pads, false, [])
+        const has = (x, y, width) => caps.some(([i, j, w]) => x === i && y === j && w === width)
+        assert.ok(has(id * 380 + 26, 14, pads[id] ? 17 : 11))
+        assert.ok(has(id * 380 + 79, 14, 11))
+        assert.ok(has(q.id * 380 + 80, 1, pads[q.id] ? 17 : 11))
+      }
+    }
   }
 })
 

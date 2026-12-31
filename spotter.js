@@ -28,20 +28,41 @@ export function sharedInput(g, inputs) {
   const s = g.spotter
   if (!s) return inputs
   s.linked = false
+  // Hit-stop runs the survivor's input buffer but skips steerSpotter.
+  // Save a deliberate tap for the first moving frame. A queued route
+  // must also veto a shared shot while the world is frozen.
+  const caller = inputs[s.id]
+  if (g.freeze > 0) {
+    if (caller?.kick) s.callQueued = true
+    if (!caller?.fire) s.inherited = false
+    else if (!s.inherited && !s.firing) s.aimQueued = true
+  } else if (s.callQueued || s.aimQueued) {
+    inputs = inputs.slice()
+    inputs[s.id] = { ...caller, kick: s.callQueued || caller?.kick, fire: s.aimQueued || caller?.fire }
+    s.callQueued = s.aimQueued = false
+  }
   const p = g.players[1 - s.id]
   const u = inputs[p.id]
+  // A survivor usually has the trigger down already. An intentional
+  // second press can change aim without releasing it or firing again.
+  // Starting both together, or pressing ordinary Fire again, stays local.
+  const route = s.callQueued || inputs[s.id]?.kick || s.route
+  const ready = !route && canShareAim(g) && !u?.kick && !u?.down && !p.kickBuf
+  if (!ready || !u?.link || !u.fire || !s.ownHeld) s.takeAim = false
+  else if (!s.linkHeld) s.takeAim = true
+  s.linkHeld = !!u?.link
+  s.ownHeld = !!u?.fire
   // Only a tap begun on the linked trigger can leave a shared shot
   // waiting on cooldown. Don't fire it after the mark is withdrawn.
   if (!p.fireBuf) s.queued = false
-  if (inputs[s.id]?.kick || s.route || !s.signal || g.finale?.phase === 3 ||
+  if (route || !s.signal || g.finale?.phase === 3 ||
       spotterSeat(g) !== s.id || u?.kick || u?.down) cancelQueued(s, p)
-  if (u?.fire && s.queued) {
+  if (u?.fire && !s.takeAim && s.queued) {
     s.queued = false
     p.queuedAngle = u.angle
     p.queuedDown = u.down
   }
-  if (!u?.link || u.fire || u.down || u.kick || p.kickBuf || inputs[s.id]?.kick || !canShareAim(g))
-    return inputs
+  if (!ready || !u?.link || (u.fire && !s.takeAim)) return inputs
   s.linked = true
   if (!p.fireHeld) s.queued = true
   // Enter through the ordinary manual trigger before the input buffer,
@@ -59,12 +80,14 @@ export function steerSpotter(g, inputs, dt) {
   }
   const p = g.players[id]
   const u = inputs[id] || {}
-  const dx = u.move || 0
-  const dy = Number(!!(u.down || u.drop)) - Number(!!(u.hold || u.jump))
+  const dx = u.spotDX ?? (u.move || 0)
+  const dy = u.spotDY ?? (Number(!!(u.down || u.drop)) - Number(!!(u.hold || u.jump)))
   if (g.spotter?.id !== id)
     g.spotter = { id, x: p.x, y: p.y, signal: 0, flash: 0, cooldown: 0, armed: true,
-      inherited: !!p.fireHeld, dx, dy, mouseX: u.spotX, mouseY: u.spotY }
+      inherited: !!p.fireHeld, dx, dy, mouseX: u.spotX, mouseY: u.spotY, age: 0,
+      ownHeld: !!inputs[1 - id]?.fire, linkHeld: !!inputs[1 - id]?.link }
   const s = g.spotter
+  s.age = (s.age || 0) + dt
   const step = 235 * dt / max(1, hypot(dx, dy))
   // Mouse coordinates are screen relative. Apply the updated camera
   // here so scrolling alone never counts as moving the pointer.
@@ -74,11 +97,13 @@ export function steerSpotter(g, inputs, dt) {
   s.cooldown = max(0, s.cooldown - dt)
   // A held trigger at knockout isn't a call. Let go or deliberately
   // steer before lighting the sight, including on a shared keyboard.
-  if (!u.fire || u.kick || (dx && dx !== s.dx) || (dy && dy !== s.dy) ||
+  if (!u.fire || u.kick || ((dx || dy) && hypot(dx - s.dx, dy - s.dy) > 0.28) ||
       (u.spotX != null && (s.mouseX == null || hypot(u.spotX - s.mouseX, u.spotY - s.mouseY) > 4)))
     s.inherited = false
-  s.dx = dx
-  s.dy = dy
+  if (!dx && !dy) s.dx = s.dy = 0
+  // Continue an intentional call while steering. Holding Kick through
+  // a knockout must never start one, nor repeat the directional sound.
+  const calling = u.kick || (u.callHeld && s.kicking)
   // A deliberate route tap has one quiet, directional click. Reuse
   // the short menu switch sound, never the boss warning channel.
   s.click = max(0, (s.click || 0) - dt)
@@ -87,11 +112,13 @@ export function steerSpotter(g, inputs, dt) {
     const side = clamp((s.x - g.players[1 - id].x) / 105, -1, 1)
     g.sounds.push(['select', side, 1])
   }
-  s.kicking = !!u.kick
+  s.kicking = !!calling
   // Kick calls a route. During the escape either button does this.
   // A kick over a held trigger stays a route until a fresh Fire press.
-  if (u.kick || (!s.inherited && u.fire)) {
-    if (u.kick || !s.firing) s.route = !!u.kick || g.finale?.phase === 3
+  if (calling || (!s.inherited && u.fire)) {
+    const wasRoute = s.route
+    if (calling || !s.firing) s.route = !!calling || g.finale?.phase === 3
+    if (!s.signal || s.route !== wasRoute) s.markAt = s.age
     s.signal = 0.55
   } else s.signal = max(0, s.signal - dt)
   s.firing = !!u.fire && !s.inherited
@@ -144,6 +171,7 @@ export function checkSpot(g) {
   if (g.finale?.phase === 3) {
     cancelQueued(s, g.players[1 - s.id])
     s.linked = false
+    if (!s.route) s.markAt = s.age
     s.route = true
   }
   const pilot = g.players[1 - s.id]
