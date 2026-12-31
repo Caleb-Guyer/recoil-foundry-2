@@ -284,10 +284,13 @@ function commands(p, pad) {
   const [lt, rt, j, d, f, k] = second
     ? ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyK', 'KeyL']
     : ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyF', 'KeyE']
+  const linkKey = second ? 'KeyI' : 'KeyR'
+  const paired = p.hp && a.g.spotter && a.g.spotter.id !== p.id
   // Remember the last active device separately for each seat. A pad can
   // belong to P2 while P1 is using the keyboard in the same frame.
   const hints = (a.pilotPads ??= [])
-  if (pad.move || pad.up || pad.hold || pad.jump || pad.drop || pad.fire || pad.kick || pad.special)
+  if (pad.move || pad.up || pad.hold || pad.jump || pad.drop || pad.fire || pad.kick || pad.special ||
+      (paired && pad.link))
     hints[p.id] = true
   else if (
     down(lt) ||
@@ -296,6 +299,7 @@ function commands(p, pad) {
     down(d) ||
     hit(f) ||
     down(f) ||
+    (paired && (down(linkKey) || hit(linkKey))) ||
     hit(k) ||
     hit(second ? 'KeyJ' : 'KeyQ') ||
     (!second && (fire || hit('kick') || down('Space')))
@@ -321,6 +325,7 @@ function commands(p, pad) {
     kick: hit(k) || pad.kick || (!second && hit('kick')),
     angle: pad.angle,
   }
+  if (paired && (pad.link || down(linkKey) || hit(linkKey))) u.link = true
   if (!second) {
     let x = Number(down('ArrowRight')) - Number(down('ArrowLeft')),
       y = Number(down('ArrowDown')) - Number(down('ArrowUp'))

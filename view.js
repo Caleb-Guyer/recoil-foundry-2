@@ -71,7 +71,7 @@ import { relicHooks } from './relics.js'
 import { contracts, success, total } from './catalog.js'
 import { drawPup } from './pup.js'
 import { drawTrack } from './track.js'
-import { currentCalls, spotScore } from './spotter.js'
+import { canShareAim, currentCalls, spotScore } from './spotter.js'
 import { world } from './world.js'
 import { drawShots, drawHostiles } from './shot-art.js'
 import { drawHero, drawFoe, muzzlePose } from './actors.js'
@@ -1129,9 +1129,9 @@ export function playfield(
     // Open around the helmet when the partner reaches the call. Keep
     // the hero's heart and enemy projectiles in front of the sight.
     const room = R(clamp(16 - Math.max(abs(s.x - mate.x), abs(s.y - mate.y)), 0, 5))
-    const margin = 13 + room
+    const margin = (s.flash > 0 ? 15 : 13) + room
     const x = clamp(R(s.x), cam + margin - sx, cam + 511 - margin - sx)
-    const y = clamp(R(s.y), 27 + margin - sy, 257 - margin - sy)
+    const y = clamp(R(s.y), 28 + margin - sy, 257 - margin - sy)
     spotSight(c, s, x, y, room)
   }
   // Tags track the rounded camera, but cannot be buried by a burst.
@@ -1170,7 +1170,15 @@ function keycap(c, key, x, dry = false) {
   text(c, key, x + 3, 16, dry ? hudInk : cream)
 }
 
-function pilotPanel(c, p, g, pad, simple = false) {
+function spotKey(c, key, x, color, active) {
+  const width = 5 + key.length * 6
+  r(c, x, 14, width, 11, active ? color : hudRule)
+  text(c, key, x + 3, 16, active ? hudInk : color)
+  return x + width + 4
+}
+
+function pilotPanel(c, p, g, pads, simple = false) {
+  const pad = pads[p.id]
   const show = g.show
   const x = p.id ? 380 : 0,
     col = p.id ? sun : mint
@@ -1184,9 +1192,24 @@ function pilotPanel(c, p, g, pad, simple = false) {
     text(c, 'SPOTTER', x + 26, 4, color)
     for (let i = 0; i < 5; i++)
       r(c, x + 77 + i * 10, 5, 8, 5, i < currentCalls(g) ? color : hudRule)
-    keycap(c, pad ? 'X' : p.id ? 'K' : 'F', x + 26)
-    pistol(c, x + 50, 20, s.signal ? cream : hudFog)
-    text(c, '+' + spotScore(g) + ' PTS', x + 124, 16, color, 1, 'right')
+    const mate = g.players[1 - p.id]
+    const exit = g.finale?.phase === 3
+    const aim = s.signal && !s.route
+    const label = spotKey(c, pad ? 'X' : p.id ? 'K' : 'F', x + 26, seat(p), aim || (exit && s.signal))
+    text(c, exit ? 'CALL' : 'AIM', label, 16, aim || exit ? cream : seat(p))
+    if (exit) {
+      text(c, '+' + spotScore(g) + ' PTS', x + 124, 16, color, 1, 'right')
+    } else if (!aim) {
+      const end = spotKey(c, pad ? 'B' : p.id ? 'L' : 'E', x + 79, seat(p), s.signal)
+      text(c, 'CALL', end, 16, s.signal ? cream : seat(p))
+    } else {
+      const ready = canShareAim(g)
+      for (let j = -3; j <= 3; j++)
+        r(c, x + 68 - abs(j), 19 + j, 2, 1, ready ? cream : hudFog)
+      const button = pads[mate.id] ? 'LB' : mate.id ? 'I' : 'R'
+      const end = spotKey(c, button, x + 79, seat(mate), ready)
+      text(c, 'FIRE', end, 16, s.linked ? cream : seat(mate))
+    }
     return
   }
   if (!p.hp && g.players.some((q) => q.hp > 0)) {
@@ -1273,7 +1296,7 @@ function routePanel(c, g, pads) {
   const compact = !g.practice && !fighting
   if (!fighting) r(c, 0, 0, 512, compact ? 14 : 21, hudInk)
   const first = simpleRide(g) && g.level <= (total(g) === 10 ? 4 : 6)
-  for (const p of g.players) pilotPanel(c, p, g, pads[p.id], first)
+  for (const p of g.players) pilotPanel(c, p, g, pads, first)
   if (fighting) return
   const solo = g.players.length === 1
   const bank = solo ? 355 : 346
@@ -1475,7 +1498,7 @@ function flightKeys(c, g, pilots, pads, calm) {
 function firstRideHud(c, g, pads, goal, calm) {
   // Leave the warning lane at y=13 and the whole playfield below it clear.
   r(c, 0, 0, 512, 14, hudInk)
-  for (const p of g.players) pilotPanel(c, p, g, pads[p.id], true)
+  for (const p of g.players) pilotPanel(c, p, g, pads, true)
   const count = g.total && (g.arena || g.done < g.total) ? g.done + '/' + g.total : ''
   text(c, goal, 256 - (count ? count.length * 3 + 6 : 0), 3, cream, 1, 'center')
   if (count) text(c, count, 262 + (goal.length - count.length) * 3, 3, sun)

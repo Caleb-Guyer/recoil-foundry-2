@@ -80,6 +80,24 @@ test('Spotter steering reads either pad without queuing a jump for the survivor'
     assert.ok(!u.up && !u.hold && !u.jump && !u.drop)
 })
 
+test('LB can take a shared shot on either pad. A missed tap is delivered once', t => {
+  const first = controller(0), second = controller(1)
+  const { pads } = setup(t, first, second)
+  pads.sample(true)
+  second.buttons[4] = 1
+  pads.capture(true)
+  second.buttons[4] = 0
+  pads.capture(true)
+  const inputs = () => pads.sample(true).players.map(p => [p.link, p.fire])
+  assert.deepEqual(inputs(), [[false, false], [true, false]])
+  assert.deepEqual(inputs(), [[false, false], [false, false]])
+  first.buttons[4] = 1
+  assert.deepEqual(inputs(), [[true, false], [false, false]])
+  pads.capture(true)
+  first.buttons[4] = 0
+  assert.deepEqual(inputs(), [[false, false], [false, false]])
+})
+
 test('a stalled frame remembers one combat tap per action without replaying a burst', (t) => {
   const p = controller(0)
   const { pads } = setup(t, p)
@@ -99,6 +117,7 @@ test('a stalled frame remembers one combat tap per action without replaying a bu
     drop: true,
     down: false,
     fire: true,
+    link: false,
     kick: true,
     special: true,
     angle: null,

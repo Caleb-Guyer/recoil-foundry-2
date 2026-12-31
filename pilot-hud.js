@@ -22,15 +22,19 @@ export function rescueCall(g) {
 export function spotSight(c, s, x, y, room = 0) {
   const lit = s.signal > 0
   const col = seat(s)
-  const d = room + (s.flash > 0 ? 8 : lit ? 10 : 8)
+  const other = s.linked && seat({ id: 1 - s.id })
+  const d = room + (lit ? (s.route ? 10 : 12) - (s.flash > 0 ? 2 : 0) : 8)
   for (const i of [-1, 1]) for (const j of [-1, 1]) {
     const a = x + i * d, b = y + j * d
     const l = i < 0 ? a : a - 4, t = j < 0 ? b : b - 4
     const h = b - (j > 0 ? 1 : 0), v = a - (i > 0 ? 1 : 0)
     r(c, l - 1, h - 1, 7, 4, ink)
     r(c, v - 1, t - 1, 4, 7, ink)
-    r(c, l, h, 5, 2, col)
-    r(c, v, t, 2, 5, col)
+    // Opposite corners pick up the shooter's color while both pilots
+    // are using the same weapon. No second reticle or connecting line.
+    const color = other && i === j ? other : col
+    r(c, l, h, 5, 2, color)
+    r(c, v, t, 2, 5, color)
     if (lit) r(c, v, b - j, 2, 1, cream)
   }
   for (let i = 0; i <= s.id; i++) {
@@ -38,7 +42,7 @@ export function spotSight(c, s, x, y, room = 0) {
     r(c, u - 2, y - d - 2, 5, 5, ink)
     r(c, u - 1, y - d - 1, 3, 3, lit ? cream : col)
   }
-  if (s.flash > 0) {
+  if (s.flash > 0 && lit) {
     for (const i of [-1, 1]) {
       r(c, x + i * (d + 3) - 2, y - 1, 5, 3, ink)
       r(c, x + i * (d + 3) - 1, y, 3, 1, cream)
@@ -493,6 +497,29 @@ function airGauge(c, t, y) {
   r(c, x, y, max(1, R(w * (1 - t.air))), 2, critical ? cream : t.air > 0.32 ? gold : '#c8faff')
 }
 
+// Point only to a teammate's own call. No hazard or safe-gap lookup.
+// Shutters span the whole deck, so height is irrelevant there.
+export function routeDirection(g, p) {
+  const s = g.spotter
+  const exit = g.finale?.phase === 3
+  if (!p.hp || !s?.signal || (!exit && !s.route)) return
+  const door = exit && g.job === 'boss'
+  const dx = s.x - p.x, dy = door ? 0 : s.y - p.y
+  if ((door && g.finale.hit) || Math.hypot(dx, dy) < 30) return
+  return abs(dx) >= abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up')
+}
+
+// The five rows below the heart already belong to the seat stripe.
+function routeArrow(c, x, y, col, dir) {
+  const horizontal = dir === 'left' || dir === 'right'
+  const d = dir === 'left' || dir === 'up' ? -1 : 1
+  for (let i = -2; i <= 2; i++) {
+    if (horizontal) {
+      for (const offset of [-2, 2]) r(c, x + offset + d * (1 - abs(i)) - 1, y + i, 2, 1, col)
+    } else r(c, x + i, y + d * (abs(i) - 1) - 1, 1, 2, col)
+  }
+}
+
 export function drawTags(c, g, tags) {
   for (const t of tags) {
     const { p, left: x, top: y, width: w, shield } = t
@@ -529,7 +556,9 @@ export function drawTags(c, g, tags) {
       r(c, u + 3, y + 8, 3, 1, coral)
       r(c, u + 4, y + 9, 1, 1, coral)
     }
-    if (!p.hp) {
+    const dir = !t.air && routeDirection(g, p)
+    if (dir) routeArrow(c, x + (w >> 1), y + 12, seat(g.spotter), dir)
+    else if (!p.hp) {
       // Cost and controls stay in the corner panel. The cross marks
       // the actual rescue location, with progress immediately below.
       rescueCross(c, g, p, u + 1, y + 2)

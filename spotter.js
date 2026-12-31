@@ -9,6 +9,48 @@ export function spotterSeat(g) {
   return !a.hp && b.hp === 1 ? 0 : !b.hp && a.hp === 1 ? 1 : -1
 }
 
+// The survivor opts in shot by shot. Use the sight they saw at the
+// start of the tick. The spotter never presses the survivor's trigger.
+export function canShareAim(g) {
+  const s = g.spotter
+  if (!s?.signal || s.route || g.finale?.phase === 3 || spotterSeat(g) !== s.id) return false
+  const p = g.players[1 - s.id]
+  return hypot(s.x - p.x, s.y - p.y) >= 12
+}
+
+function cancelQueued(s, p) {
+  if (!s.queued) return
+  p.fireBuf = 0
+  s.queued = false
+}
+
+export function sharedInput(g, inputs) {
+  const s = g.spotter
+  if (!s) return inputs
+  s.linked = false
+  const p = g.players[1 - s.id]
+  const u = inputs[p.id]
+  // Only a tap begun on the linked trigger can leave a shared shot
+  // waiting on cooldown. Don't fire it after the mark is withdrawn.
+  if (!p.fireBuf) s.queued = false
+  if (inputs[s.id]?.kick || s.route || !s.signal || g.finale?.phase === 3 ||
+      spotterSeat(g) !== s.id || u?.kick || u?.down) cancelQueued(s, p)
+  if (u?.fire && s.queued) {
+    s.queued = false
+    p.queuedAngle = u.angle
+    p.queuedDown = u.down
+  }
+  if (!u?.link || u.fire || u.down || u.kick || p.kickBuf || inputs[s.id]?.kick || !canShareAim(g))
+    return inputs
+  s.linked = true
+  if (!p.fireHeld) s.queued = true
+  // Enter through the ordinary manual trigger before the input buffer,
+  // so a joint shot has the same costs, taps, recoil and perks as any other.
+  const result = inputs.slice()
+  result[p.id] = { ...u, fire: true, angle: Math.atan2(s.y - p.y, s.x - p.x) }
+  return result
+}
+
 export function steerSpotter(g, inputs, dt) {
   const id = spotterSeat(g)
   if (id < 0) {
@@ -37,7 +79,23 @@ export function steerSpotter(g, inputs, dt) {
     s.inherited = false
   s.dx = dx
   s.dy = dy
-  s.signal = !s.inherited && (u.fire || u.kick) ? 0.55 : max(0, s.signal - dt)
+  // A deliberate route tap has one quiet, directional click. Reuse
+  // the short menu switch sound, never the boss warning channel.
+  s.click = max(0, (s.click || 0) - dt)
+  if (u.kick && !s.kicking && !s.click) {
+    s.click = 0.65
+    const side = clamp((s.x - g.players[1 - id].x) / 105, -1, 1)
+    g.sounds.push(['select', side, 1])
+  }
+  s.kicking = !!u.kick
+  // Kick calls a route. During the escape either button does this.
+  // A kick over a held trigger stays a route until a fresh Fire press.
+  if (u.kick || (!s.inherited && u.fire)) {
+    if (u.kick || !s.firing) s.route = !!u.kick || g.finale?.phase === 3
+    s.signal = 0.55
+  } else s.signal = max(0, s.signal - dt)
+  s.firing = !!u.fire && !s.inherited
+  if (s.route || !s.signal) s.linked = false
   if (s.lastX != null) s.armed = !!((s.armed || dx || dy || u.spotX != null) &&
       hypot(s.x - s.lastX, s.y - s.lastY) >= 32)
 }
@@ -79,8 +137,14 @@ export function checkSpot(g) {
   const s = g.spotter
   if (!s) return
   if (spotterSeat(g) !== s.id) {
+    cancelQueued(s, g.players[1 - s.id])
     g.spotter = null
     return
+  }
+  if (g.finale?.phase === 3) {
+    cancelQueued(s, g.players[1 - s.id])
+    s.linked = false
+    s.route = true
   }
   const pilot = g.players[1 - s.id]
   if (g.finale?.phase !== 3 && hypot(s.x - pilot.x, s.y - pilot.y) < 36) {

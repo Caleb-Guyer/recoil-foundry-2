@@ -17,6 +17,7 @@ const { values: opt } = parseArgs({
     swap: { type: 'boolean' },
     persistent: { type: 'boolean' },
     spot: { type: 'boolean' },
+    share: { type: 'boolean' },
     verbose: { type: 'boolean' },
   },
 })
@@ -144,7 +145,20 @@ function launch(seed) {
   )
   return a
 }
-// Reassess the visible partner or nearest shutter opening on a reaction
+// With shared aim, line up the closest visible hive or boss. Keep a
+// snapshot of where it was when the spotter last looked.
+function visibleTarget(g, s) {
+  if (g.finale?.phase === 3 || g.brake) return
+  const visible = e => e.hp > 0 && e.x > g.cam && e.x < g.cam + 512 &&
+    e.y + g.lift > 32 && e.y + g.lift < 242
+  const nests = g.show?.hive?.nests.filter(e => visible(e) && !e.hatched)
+  const targets = nests?.length ? nests : g.foes.filter(e => e.boss && visible(e))
+  const dist = e => Math.hypot(e.x - s.x, e.y - s.y)
+  const first = targets.sort((a, b) => dist(a) - dist(b))[0]
+  if (first) return { x: first.x, y: first.y }
+}
+
+// Reassess the visible partner, boss or shutter opening on a reaction
 // clock. Only use ordinary directional inputs and fire, never snap the sight.
 function signal(g, s, delay, state) {
   if (!(++state.age % delay)) {
@@ -153,7 +167,8 @@ function signal(g, s, delay, state) {
     const x = gaps?.length
       ? gaps.reduce((a, b) => Math.abs(a.x - mate.x) < Math.abs(b.x - mate.x) ? a : b).x
       : mate.x
-    const dx = x - s.x, dy = mate.y - s.y
+    state.target = opt.share && visibleTarget(g, s)
+    const dx = (state.target?.x ?? x) - s.x, dy = (state.target?.y ?? mate.y) - s.y
     state.move = Math.sign(dx)
     state.y = Math.sign(dy)
     state.horizontal = Math.abs(dx) < 12 ? 0 : Math.round(Math.abs(dx) / 4)
@@ -189,6 +204,7 @@ function attempt(a, id, retry) {
       longest: 0,
       lastHeart: 0,
       spotFrames: 0,
+      sharedShots: 0,
       calls: 0,
       exits: 0,
       longestWithHeart: 0,
@@ -226,17 +242,28 @@ function attempt(a, id, retry) {
       }
     }
     const s = g.spotter
+    const mate = s && g.players[1 - s.id]
+    const shots = mate?.shots
     const before = g.spotPlays, exits = g.exitCalls
     if (!s) aiming = null
     else if (!g.freeze) {
       leg.p[s.id].spotFrames++
-      if (opt.spot) {
+      if (opt.spot || opt.share) {
         if (aiming?.id !== s.id) aiming = { id: s.id, age: 0 }
         commands[s.id] = signal(g, s, s.id === id ? 24 : 12, aiming)
+        // Only replace a shot the survivor already planned. Do not
+        // mutate commands held across frames by the novice policy.
+        const target = aiming.target, u = commands[mate.id]
+        if (target && s.signal && !s.route && g.finale?.phase !== 3 &&
+            u.fire && !u.kick && !u.down && !mate.kickBuf &&
+            Math.hypot(target.x - s.x, target.y - s.y) < 24 &&
+            Math.hypot(mate.x - s.x, mate.y - s.y) >= 12)
+          commands[mate.id] = { ...u, link: true, fire: false, angle: null }
       }
     }
     tick(a, commands)
     if (s && level === g.level) {
+      if (commands[mate.id].link && mate.shots > shots) leg.p[s.id].sharedShots++
       leg.p[s.id].calls += g.spotPlays - before
       leg.p[s.id].exits += g.exitCalls - exits
     }
@@ -299,6 +326,7 @@ function ride(index, id) {
     seed,
     id,
     persistent: !!opt.persistent,
+    share: !!opt.share,
     swap: !!opt.swap,
     difficulty: a.g.difficulty,
     paths: a.g.players.map((p) => p.evolution),

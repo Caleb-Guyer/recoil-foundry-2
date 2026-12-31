@@ -8,6 +8,7 @@ function idlePad() {
     jump: false,
     drop: false,
     fire: false,
+    link: false,
     kick: false,
     angle: null,
     down: false,
@@ -66,6 +67,7 @@ function readPad(pad, previous, press, shop) {
     drop: tap('down'),
     down: held.down,
     fire: held.rt || held.aim || held.x,
+    link: held.lb,
     special: tap('y'),
     kick: tap('rb') || tap('b'),
     angle: held.aim ? Math.atan2(ry, rx) : null,
@@ -81,6 +83,7 @@ function captureEdges(state, previous) {
   q.jump ||= u.jump
   q.drop ||= u.drop
   q.kick ||= u.kick
+  q.link ||= u.link && !previous.lb
   q.special ||= u.special
   q.start ||= state.start
   // A trigger held before the stall and then released must stop firing.
@@ -97,6 +100,7 @@ function consumeEdges(state, q) {
   u.jump ||= q.jump
   u.drop ||= q.drop
   u.kick ||= q.kick
+  u.link ||= q.link
   u.special ||= q.special
   state.start ||= q.start
   if (!u.fire && q.fire) {

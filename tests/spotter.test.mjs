@@ -3,8 +3,9 @@ import test from 'node:test'
 import { blank, fresh } from '../catalog.js'
 import { complete, stage, start } from '../run.js'
 import { damage, step } from '../sim.js'
-import { pilotTags, spotSight } from '../pilot-hud.js'
+import { pilotTags, spotSight, routeDirection, drawTags } from '../pilot-hud.js'
 import { playfield } from '../view.js'
+import { battle } from '../battle.js'
 import { seat } from '../combat-ui.js'
 
 function crew(id = 0, engine = false) {
@@ -245,6 +246,56 @@ test('The spotter replaces one rescue marker and leaves the center of the sight 
       assert.ok(x + w <= -9 || x >= 9 || y + h <= -9 || y >= 9)
     }
     spotSight(c, g.spotter, 0, 0, 5)
+    const render = linked => {
+      const marks = []
+      c.fillRect = (x, y, w, h) => {
+        if (x === 100 && y === 86 && w === 1 && h === 3) marks.push(1)
+      }
+      g.spotter.linked = linked
+      battle(c, { g, opts: { calm: true }, pilotPads: [], mouse: { active: true, x: 100, y: 93 } }, [])
+      return marks.length
+    }
+    assert.equal(render(true), 0)
+    assert.equal(render(false), id === 1 ? 1 : 0)
+  }
+})
+
+test('A route only points to the marked place, inside the existing heart badge', () => {
+  for (const id of [0, 1]) {
+    const { g, q, play } = crew(id, true)
+    const mark = { spotX: 100, spotY: 210 }
+    play({ ...mark, fire: true })
+    assert.equal(routeDirection(g, q), undefined)
+    g.sounds.length = 0
+    play({ ...mark, kick: true })
+    assert.equal(routeDirection(g, q), 'left')
+    const corners = pilotTags(g, 0, 10, true)
+    const shape = () => {
+      const dots = []
+      const c = { fillRect(x, y, w, h) {
+        if (this.fillStyle === seat(g.spotter)) dots.push([x, y, w, h])
+      } }
+      drawTags(c, g, corners)
+      return dots
+    }
+    const [{ left, top, width }] = corners
+    assert.ok(shape().length > 0)
+    for (const [x, y, w, h] of shape())
+      assert.ok(x >= left && x + w <= left + width && y >= top + 10 && y + h <= top + 15)
+    play({ kick: true, spotX: 420, spotY: 220 })
+    assert.equal(routeDirection(g, q), 'right')
+    assert.deepEqual(g.sounds.filter(([name]) => name === 'select'), [['select', -1, 1]])
+    play({ kick: true, spotX: q.x, spotY: 60 })
+    assert.equal(routeDirection(g, q), 'up')
+    g.finale = { phase: 3 }
+    assert.equal(routeDirection(g, q), undefined, 'shutters ignore the vertical axis')
+    g.spotter.x = q.x - 100
+    assert.equal(routeDirection(g, q), 'left', 'the signal contains no hidden door data')
+    g.finale.hit = true
+    assert.equal(routeDirection(g, q), undefined)
+    g.finale = null
+    g.spotter.signal = 0
+    assert.equal(routeDirection(g, q), undefined)
   }
 })
 

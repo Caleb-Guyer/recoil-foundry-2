@@ -1,5 +1,5 @@
 import { startGuardian, stepGuardian, guardianDamage } from './guardians.js'
-import { steerSpotter, checkSpot, spotHit } from './spotter.js'
+import { steerSpotter, checkSpot, spotHit, sharedInput } from './spotter.js'
 import { tickApproach as tickGuardianApproach } from './guardian-approach.js'
 import { stepApproach, hitApproach, brakeReach } from './final-approach.js'
 import { tapStrike, stepStrike } from './rival-strike.js'
@@ -1852,6 +1852,7 @@ export function step(g, inputs) {
     sound(g, 'lose')
     return
   }
+  if (g.spotter) inputs = sharedInput(g, inputs)
   for (let p of living) {
     const u = inputs[p.id] || blank()
     if (u.special && !p.specialHeld) p.specialQueued = true
