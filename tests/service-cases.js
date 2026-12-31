@@ -2,7 +2,7 @@
 import { start as bare, addFoe as target } from './run.js'
 import { fresh as career } from './catalog.js'
 import { barrelAngle } from './actors.js'
-const scenes = [
+const scenes = __ARSENAL__ ? [] : [
   { name: 'level', keys: i => i < 6 ? 'DSFW' : 'DW' },
   { name: 'down first', ledge: true, keys: i => i < 2 ? 'S' : i < 6 ? 'SFW' : 'W' },
   { name: 'together', ledge: true, keys: i => i < 6 ? 'SFW' : 'W' },
@@ -18,13 +18,50 @@ const scenes = [
   { name: 'diagonal left', keys: i => i < 4 ? 'F<v' : '' },
   { name: 'hitstop', count: 2, ledge: true, manual: true, freeze: 5, keys: i => i === 5 ? 'SFsf' : 'Ff' },
   { name: 'pair tank', guns: ['rivet', 'scatter'], tank: 0, keys: i => i < 3 ? 'sf' : '' },
-  ...__ROUTES__,
 ]
+scenes.push(...__ROUTES__)
 const keys = { s: 'ArrowDown', f: 'KeyK', w: 'ArrowUp', '>': 'ArrowRight', '<': 'ArrowLeft', v: 'ArrowDown' }
 let which = -1, t, row, stats, finished = false, ticks = 0, first, prev
 const cases = [], times = [], stills = [], captures = [], traces = [], gaps = []
 const clips = []
 let recorder
+const samples = []
+let recording
+function sampleWeapon() {
+  if (row && t >= 60 && samples.length === which) {
+    const stream = surface.captureStream(60)
+    const cut = recording = new MediaRecorder(stream, {
+      mimeType: 'video/webm;codecs=vp8', videoBitsPerSecond: 1800000,
+    })
+    samples.push(new Promise(resolve => {
+      const chunks = []
+      cut.ondataavailable = event => chunks.push(event.data)
+      cut.onstop = () => {
+        stream.getTracks().forEach(track => track.stop())
+        const reader = new FileReader()
+        reader.onload = () => resolve(reader.result)
+        reader.readAsDataURL(new Blob(chunks, { type: 'video/webm' }))
+      }
+    }))
+    cut.start()
+  }
+  if (recording && (!row || t >= 360)) {
+    recording.stop()
+    recording = null
+  }
+}
+const seenRounds = new WeakSet()
+if (__ARSENAL__) globalThis.noteDamage = (g, e, p, src, shot, n) => {
+  if (!p || g !== a.g || e.kind === 'can') return
+  const s = stats[p.id]
+  s.damage += Math.round(n)
+  if (src !== 'shot') return
+  s.direct += Math.round(n)
+  if (shot?.volley && !seenRounds.has(shot.volley)) {
+    seenRounds.add(shot.volley)
+    s.connected++
+  }
+}
 function loadScene() {
   row = scenes[++which]
   t = 0
@@ -57,6 +94,8 @@ function loadScene() {
   if (Object.keys(g.m).length || g.players.some(p => p.gun !== guns[p.id] || p.evolution || p.mutation !== 'plain'))
     throw Error('Unexpected kit')
   stats = g.players.map(p => ({ y: p.y, peak: 0, shots: 0, jumps: 0, skips: 0, lift: 0, mismatch: 0 }))
+  if (__ARSENAL__) for (const p of g.players)
+    Object.assign(stats[p.id], { gun: p.gun, damage: 0, direct: 0, connected: 0, ticks: row.inputs.length })
   entrances.observe()
 }
 function nextCommands() {
@@ -83,6 +122,8 @@ function review(inputs) {
   ticks++
   for (const p of g.players) {
     const s = stats[p.id]
+    if (__ARSENAL__ && (p.gun !== row.guns[p.id] || p.mutation !== 'plain' || p.evolution || Object.keys(g.m).length))
+      throw Error('Unexpected upgrade in ' + row.name)
     const fired = p.shots !== s.shots
     if (p.launchAngle != null && p.fireAnim > 0.46 && (!p.directAim || p.facingAim) &&
         !p.dash && !p.flash && barrelAngle(p) !== p.launchAngle) s.mismatch++
@@ -108,6 +149,7 @@ function review(inputs) {
 }
 async function sampleFrame(now) {
   if (!ticks) return
+  if (__CLIPS__) sampleWeapon()
   if (first == null) {
     first = now
     if (__VIDEO__) {
@@ -145,7 +187,8 @@ async function sampleFrame(now) {
     recorder.stop()
   })
   fetch(location.href, { method: 'POST', body: JSON.stringify({
-    cases, timing, traces, captures, gaps, video, frames: stills.map(s => s.toDataURL()),
+    cases, timing, traces, captures, gaps, video, samples: await Promise.all(samples),
+    frames: stills.map(s => s.toDataURL()),
   }) })
 }
 band.unlock()

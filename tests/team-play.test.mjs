@@ -111,7 +111,7 @@ test('Solo hits, stale setups, objects and boss fights do not grant team charge'
   }
 })
 
-test('Buckshot groups only the inner pair on regular co-op cars, retaining recoil and range edges', () => {
+test('Buckshot groups its inner pair on regular cars, keeping the boss fan, recoil and range edges', () => {
   const volley = (two, boss, slug) => {
     const g = room(two),
       p = g.players[0]
@@ -127,10 +127,17 @@ test('Buckshot groups only the inner pair on regular co-op cars, retaining recoi
   }
   const single = volley(false),
     duo = volley(true)
-  assert.deepEqual(volley(true, true), single)
+  const boss = volley(false, true)
+  assert.deepEqual(volley(true, true), boss)
+  assert.ok(Math.abs(boss.angles[3] - 0.116) < 1e-9)
+  assert.ok(Math.abs(single.angles[3] - 0.116 * 0.57) < 1e-9)
+  assert.ok(Math.abs(duo.angles[3] - 0.116 * 0.36) < 1e-9)
   assert.deepEqual(volley(true, false, true), volley(false, false, true))
   assert.equal(duo.angles.length, 5)
-  for (const i of [0, 2, 4]) assert.equal(duo.angles[i], single.angles[i])
+  for (const i of [0, 2, 4]) {
+    assert.equal(duo.angles[i], single.angles[i])
+    assert.equal(single.angles[i], boss.angles[i])
+  }
   assert.ok(duo.angles[3] > 0 && duo.angles[3] < single.angles[3])
   assert.equal(duo.angles[1], -duo.angles[3])
   for (const key of ['total', 'vx', 'ready']) assert.equal(duo[key], single[key])

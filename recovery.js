@@ -44,6 +44,7 @@ function validPilot(p, i) {
     (p.dropGrace == null || (Number.isInteger(p.dropGrace) && p.dropGrace >= 0 && p.dropGrace <= 6)) &&
     (p.downNext == null || typeof p.downNext === 'boolean') &&
     (p.launchAngle == null || Number.isFinite(p.launchAngle)) &&
+    (p.rearAngle == null || Number.isFinite(p.rearAngle)) &&
     (p.facingAim == null || typeof p.facingAim === 'boolean') &&
     (p.core == null || coreKeys.includes(p.core)) &&
     (p.second == null || coreKeys.includes(p.second)) &&

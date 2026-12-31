@@ -235,13 +235,17 @@ function fit(c, path, n, x, y) {
   }
   c.drawImage(sheet, n % 6 * stride + 1, Math.floor(n / 6) * row + 1, w, h, x, y, w, h)
 }
-export function drawFittings(c, path, t, kick, flash) {
+export function drawFittings(c, path, t, kick, flash, rear = null) {
   if (!Object.hasOwn(parts, path.id)) return
   const n = flash ? 16 + +(kick > 0) : (Math.floor(t * 10) & 7) + (kick > 0 ? 8 : 0)
   c.save()
   c.imageSmoothingEnabled = false
   fit(c, path, n, -kick, -8)
   if (path.gun === 'twin') {
+    if (rear) {
+      c.translate(-rear.reach, 0)
+      c.rotate(rear.turn)
+    }
     c.scale(-1, 1)
     fit(c, path, n, 1 - kick, -7)
   }

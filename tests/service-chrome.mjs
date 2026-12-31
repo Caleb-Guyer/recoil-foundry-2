@@ -1,6 +1,7 @@
 // Passive replay in a disposable Chrome profile. No keyboard, pointer, pad
 // or desktop input. Only the page's own in-memory commands drive the game.
 // node tests/service-chrome.mjs <output-directory> [--video] [--routes]
+// node tests/service-chrome.mjs <output-directory> --arsenal [--duo] [--clips]
 import { build } from 'esbuild'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
@@ -12,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { workerDefine } from '../region-bundle.mjs'
 import { start } from '../run.js'
 import { step } from '../sim.js'
-import { fresh } from '../catalog.js'
+import { fresh, guns as catalog } from '../catalog.js'
 import { control } from './campaign.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -20,22 +21,29 @@ const output = resolve(process.argv[2] || 'work/service')
 const read = file => readFileSync(join(root, file), 'utf8').replaceAll('\r\n','\n')
 const path = '/' + randomUUID()
 const routes = []
+const arsenal = process.argv.includes('--arsenal')
+const clips = process.argv.includes('--clips')
+assert.ok(!clips || (arsenal && !process.argv.includes('--video')))
+const list = Object.keys(catalog)
+const loadouts = arsenal ? list.map((gun, i) => process.argv.includes('--duo')
+  ? [gun, list[(i + 3) % list.length]] : [gun]) : [['rivet'], ['rivet', 'rivet'], ['rivet', 'scatter']]
 const seeds = process.argv.includes('--routes') ? [920187, 7570, 7572, 7577] : [920187]
-for (const seed of seeds) for (const guns of [['rivet'], ['rivet', 'rivet'], ['rivet', 'scatter']]) {
+for (const seed of (arsenal ? [Number(process.env.SEED || 7572)] : seeds)) for (const guns of loadouts) {
   const count = guns.length
-  const intro = seed === seeds[0]
+  const intro = !arsenal && seed === seeds[0]
   const options = { firstStops: intro, difficulty: intro ? 0 : 1 }
   const g = start(seed, guns, fresh(), false, intro, options)
   const inputs = []
-  while (g.mode === 'play' && inputs.length < 1500) {
+  while (g.mode === 'play' && inputs.length < 2400) {
     const commands = g.players.map(p => ({ ...control(g, p, 'tech', inputs.length), special: false }))
     inputs.push(commands)
     step(g, commands)
     g.sounds.length = 0
   }
-  if (g.mode !== 'draft') throw Error('Unfinished opening ' + count)
+  if (g.mode !== 'draft') throw Error('Unfinished opening ' + guns)
   const pair = guns[1] === 'scatter'
-  routes.push({ name: (intro ? 'opening' : g.job) + (pair ? ' pair' : count), count, guns, seed, intro, options, inputs, score: g.score })
+  const name = arsenal ? guns.join('+') : (intro ? 'opening' : g.job) + (pair ? ' pair' : count)
+  routes.push({ name, count, guns, seed, intro, options, inputs, score: g.score })
 }
 
 let src = read('main.js')
@@ -60,8 +68,16 @@ edit('  playSounds(speed)\n}', '  playSounds(speed)\n  sampleFrame(now)\n}')
 edit('render(c, a)\nrunFrames(surface', read('tests/service-cases.js') + '\nrunFrames(surface')
 const js = (await build({
   stdin: { contents: src, resolveDir: root },
-  define: { ...(await workerDefine(build, root)), __ROUTES__: JSON.stringify(routes),
-    __VIDEO__: String(process.argv.includes('--video')),
+  plugins: arsenal ? [{ name: 'hit-log', setup(ctx) {
+    ctx.onLoad({ filter: /[\\/]sim\.js$/ }, () => {
+      const code = read('sim.js')
+      assert.ok(code.includes('  e.hp -= dmg'))
+      return { contents: code.replace('  e.hp -= dmg',
+        '  globalThis.noteDamage?.(g, e, p, src, shot, Math.min(dmg, e.hp))\n  e.hp -= dmg') }
+    })
+  }}] : [],
+  define: { ...(await workerDefine(build, root)), __ROUTES__: JSON.stringify(routes), __ARSENAL__: String(arsenal),
+    __VIDEO__: String(process.argv.includes('--video')), __CLIPS__: String(clips),
     localStorage: 'globalThis.testStore' },
   write: false, bundle: true, platform: 'browser', target: 'es2021', minify: true,
 })).outputFiles[0].text
@@ -97,8 +113,16 @@ try {
   timer = setTimeout(() => fail(Error('Replay timed out')), 60000 + routes.reduce((n, r) => n + 20 * r.inputs.length, 0))
   console.log('Chrome', browser.version(), 'opening lengths', routes.map(r => r.inputs.length))
   const [raw] = await Promise.all([result, tab.goto('http://127.0.0.1:' + server.address().port + path)])
-  const { frames, video, ...report } = JSON.parse(raw)
+  const { frames, video, samples, ...report } = JSON.parse(raw)
   mkdirSync(output, { recursive: true })
+  if (clips) {
+    assert.equal(samples.length, routes.length)
+    for (const [i, data] of samples.entries()) {
+      const file = Buffer.from(data.split(',')[1], 'base64')
+      assert.ok(file.length > 10000 && file.readUInt32BE(0) === 0x1a45dfa3)
+      writeFileSync(join(output, routes[i].name + '.webm'), file)
+    }
+  }
   if (video) writeFileSync(join(output, 'Service.webm'), Buffer.from(video.split(',')[1], 'base64'))
   for (const [i, image] of frames.entries())
     writeFileSync(join(output, 'frame-' + i + '.png'), Buffer.from(image.split(',')[1], 'base64'))
@@ -106,6 +130,19 @@ try {
   writeFileSync(join(output, 'service.json'), JSON.stringify(report, null, 2))
   console.table(report.cases)
   console.log(report.timing)
+  if (arsenal) {
+    report.cases.forEach(c => assert.ok(c.damage > 0, c.scene + ' inactive pilot'))
+    assert.equal(report.timing.ticks, routes.reduce((n, r) => n + r.inputs.length, 0))
+    assert.equal(report.cases.length, routes.length * loadouts[0].length)
+    assert.ok(report.cases.every(c => !c.mismatch && c.shots > 0 && Number.isFinite(c.damage)))
+  } else checkService(report)
+} finally {
+  clearTimeout(timer)
+  await browser?.close()
+  server.close()
+}
+
+function checkService(report) {
   const trial = (name, seat = 1) => report.cases.find(c => c.scene === name && c.seat === seat)
   assert.ok(report.cases.every(c => !c.mismatch), 'shot and pose diverged')
   assert.ok(trial('together').peak > 150)
@@ -126,8 +163,4 @@ try {
   assert.ok(report.traces.some(([scene, tick, , , y]) => scene === 'plain drop' && tick === 0 && y > 152))
   assert.ok(trial('pair tank', 2).peak > 140 && trial('pair tank', 2).lift && !trial('pair tank').peak)
   assert.equal(report.timing.ticks, routes.reduce((n, r) => n + r.inputs.length, 15 * 60 + 42))
-} finally {
-  clearTimeout(timer)
-  await browser?.close()
-  server.close()
 }

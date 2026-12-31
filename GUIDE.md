@@ -1,14 +1,27 @@
 # Recoil Foundry 2
 
-**Public beta v0.98.1** · [Play in a desktop browser](https://caleb-guyer.github.io/recoil-foundry-2/) · [Share feedback](https://forms.gle/e1kuRxt36xFg5Hwd7)
+**Public beta v0.98.2** · [Play in a desktop browser](https://caleb-guyer.github.io/recoil-foundry-2/) · [Share feedback](https://forms.gle/e1kuRxt36xFg5Hwd7)
 
 ## First car tricks
 
 Fire down from the ground, then jump while you’re rising. You can also jump first. A straight downshot with Service skips along the deck in the direction you face. Aim diagonally down to send it left or right. While holding Fire, tap Down to steer the next Service shot. Release Fire to cancel the turn.
 
-Fire Service or Buckshot straight down over a red tank to ride the blast. In co-op only the pilot who lit the tank from above gets the lift.
+Fire straight down over a red tank with any weapon to ride the blast. In co-op only the pilot who lit the tank from above gets the lift. A quick Down tap just before your next round steers that shot on all eight weapons.
 
 Kick a machine while moving fast to carry your speed through it. A wreck gets one bounce and can smash track machinery. You can also aim down at the machinery or blow up a nearby tank. A loose saw cuts through enemies, a broken coil zaps nearby machines and a piston strikes upward.
+
+### Try each weapon before your first upgrade
+
+| Weapon | A move to try |
+| --- | --- |
+| Service | Jump over a hound and skip a round under it as you rise. |
+| Buckshot | Fire across a gap for a tight center hit, then get close enough to land all five pellets. |
+| Rail spike | Drop level with a row of enemies. Watch the sparks punch through the second target. |
+| Buzz saw | Throw at the far edge of a crowd, then jump to pull the blade back through the flyers. |
+| Hornet | Fire on the move. Rockets can turn back toward a live target if the first one falls. |
+| Furnace | Let auto-aim arc a shell onto a platform, or aim at the deck to splash a group. |
+| Flywheel | Dash into a swing for extra reach. Time it against incoming rounds to send them back. |
+| Sidewinder | Step between two enemies. Auto-aim can cover a second angle behind you. Manual aim keeps both shots exactly opposed. |
 
 ## Daily Express
 

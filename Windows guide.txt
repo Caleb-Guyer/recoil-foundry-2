@@ -1,4 +1,4 @@
-RECOIL FOUNDRY 2    /    WINDOWS    /    PUBLIC BETA 0.98.1
+RECOIL FOUNDRY 2    /    WINDOWS    /    PUBLIC BETA 0.98.2
 
 Fire down and jump to launch. A downward Service shot skips along
 the deck. Shoot down over a fuel tank for extra lift.

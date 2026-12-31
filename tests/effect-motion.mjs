@@ -2,13 +2,13 @@
 import { createRequire } from 'node:module'
 import assert from 'node:assert/strict'
 import { drawShots, drawHostiles } from '../shot-art.js'
-import { fresh, blank } from '../catalog.js'
+import { fresh, blank, guns } from '../catalog.js'
 import { start, stage } from '../run.js'
-import { step } from '../sim.js'
+import { step, shoot } from '../sim.js'
 import { drawHero } from '../actors.js'
-import { attackTimer, fieldOffset } from '../combat-ui.js'
+import { attackTimer, fieldOffset, seat } from '../combat-ui.js'
 import { playfield } from '../view.js'
-import { cream, gold } from '../ink.js'
+import { cream, gold, dark } from '../ink.js'
 
 const { createCanvas } = createRequire(import.meta.url)('@napi-rs/canvas')
 globalThis.document = { createElement: () => createCanvas(1, 1) }
@@ -26,7 +26,7 @@ assert.equal(crop(0, 0, 512, 259).some(Boolean), false)
 
 // Overlapping shrapnel shares an opacity budget. Hostile cores must stay
 // identical on bare sky and over a dense barrage, even with camera offset.
-for (const kind of ['rail', 'saw', 'swarm', 'maul', 'forge', 'rivet']) {
+for (const kind of Object.keys(guns)) {
   const b = Object.freeze({
     kind,
     x: 169,
@@ -68,6 +68,32 @@ for (const kind of ['rail', 'saw', 'swarm', 'maul', 'forge', 'rivet']) {
   reset()
   assert.ok(busy.equals(threat()), kind + ' masks a hostile projectile')
   assert.equal(rgb(125, 117), cream)
+}
+
+// Compare the alpha masks without relying on the two pilots' colors.
+// Use equal velocities so identical rounds with different wake lengths
+// cannot pass for distinct weapon art.
+for (const id of [0, 1]) for (const facing of [-1, 1]) {
+  const shapes = new Set()
+  for (const gun of Object.keys(guns)) {
+    const scene = start(12, [gun, gun], fresh(), false, true)
+    shoot(scene, scene.players[id], 0)
+    const shot = { ...scene.shots[0], x: 100, y: 100, vx: facing * 750, vy: 0, t: 0.08 }
+    reset()
+    drawShots(c, { shots: [shot] }, 0, 0, false, 0)
+    const pixels = crop(76, 76, 49, 49)
+    shapes.add(pixels.filter((_, i) => i % 4 === 3).toString('hex'))
+    if (gun === 'forge') {
+      assert.equal(rgb(100 - facing * 4, 100), seat(shot.p))
+      assert.equal(rgb(100 - facing * 2, 100), dark)
+      assert.equal(rgb(100 + facing * 2, 100), cream)
+    }
+    if (gun === 'twin') {
+      for (const y of [99, 101]) assert.equal(rgb(100 - facing * 7, y), seat(shot.p))
+      assert.equal(crop(100 - facing * 7, 100, 1, 1)[3], 0)
+    }
+  }
+  assert.equal(shapes.size, 8)
 }
 
 const g = start(351071, ['twin', 'maul'], fresh(), false, true)
@@ -128,5 +154,5 @@ for (let i = 0; i < 48; i++) {
   }
 }
 console.log(
-  'Timer, six projectile stacks, foreground shots, firing origins and 96 pilot poses passed.',
+  'Timer, eight projectile stacks, both seats’ shot silhouettes, firing origins and 96 pilot poses passed.',
 )

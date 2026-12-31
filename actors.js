@@ -630,31 +630,53 @@ const flywheel = plate(`
 
 // The grip is (0,0), facing right. The armory can show the same moving parts
 // as the in-game weapons without needing a player or a target.
-export function drawWeapon(c, gun, t, kick = 0, flash = false, hat = 0, path = null) {
-  if (hat >= 13 && hat <= 16) drawMythic(c, gun, t, kick, flash, hat)
-  else drawStock(c, gun, t, kick, flash)
-  if (path && path.gun === gun) drawFittings(c, path, t, kick, flash)
+export function drawWeapon(c, gun, t, kick = 0, flash = false, hat = 0, path = null, rear = null) {
+  if (hat >= 13 && hat <= 16) drawMythic(c, gun, t, kick, flash, hat, rear)
+  else drawStock(c, gun, t, kick, flash, rear)
+  if (path && path.gun === gun) drawFittings(c, path, t, kick, flash, rear)
 }
-function drawStock(c, gun, t, kick, flash) {
+function drawStock(c, gun, t, kick, flash, rear) {
   const y = gun === 'forge' ? -5 : gun === 'scatter' || gun === 'swarm' ? -4 : -3
+  const open = flash ? 0 : round(kick)
   c.save()
   c.imageSmoothingEnabled = false
   if (gun === 'twin') {
     rect(c, '#', -4, -2, 8, 5)
     rect(c, flash ? 'w' : 'v', -4, 0, 8, 1)
+    c.save()
+    if (rear) {
+      c.translate(-rear.reach, 0)
+      c.rotate(rear.turn)
+    }
     c.scale(-1, 1)
     guns.twin(c, 1 - kick, -2, flash)
-    c.scale(-1, 1)
+    if (open) rect(c, 'V', 13 - open, 0, open + 1, 1)
+    c.restore()
   }
   ;(guns[gun] || guns.rivet)(c, -kick, y, flash)
-  // The slide exposes a hot brass piston for the first few frames of
-  // each Service shot, then seats it flush with the front of the grip.
-  if (gun === 'rivet' && kick > 0 && !flash) {
-    const open = round(kick)
+  // Keep the working parts inside the barrel silhouette. Their travel
+  // follows the slide so they seat again as soon as recoil settles.
+  if (open && gun === 'rivet') {
     rect(c, 'x', 7 - open, -1, open + 2, 3)
     rect(c, open > 1 ? 'y' : 'o', 7 - open, -1, open + 1, 1)
     rect(c, open > 1 ? 'w' : 'y', 7 - open, 0, open, 1)
     rect(c, 'o', 15 - kick, 0, 1, 1)
+  } else if (open && gun === 'scatter') {
+    rect(c, 'x', 8 - open, 1, 6, 2)
+    rect(c, 'y', 9 - open, 1, open, 1)
+    rect(c, 'b', 9, 1, 4 - open, 2)
+  } else if (open && gun === 'rail') {
+    rect(c, 'm', 10 - open, 0, 7, 1)
+    rect(c, 'w', 10 + open, -1, 2, 2)
+  } else if (open && gun === 'swarm') {
+    rect(c, 'y', 13 - open, -1, 2, 1)
+    rect(c, 'y', 13 - open, 2, 2, 1)
+    rect(c, 'w', 14 - open, open === 3 ? -1 : 2, 1, 1)
+  } else if (open && gun === 'forge') {
+    rect(c, 'y', 12 - open, -2, 2, 5)
+    rect(c, 'w', 12 - open, 1 - open, 2, open)
+  } else if (open && gun === 'twin') {
+    rect(c, 'V', 12 - open, -1, open + 1, 1)
   }
   if (gun === 'saw' || gun === 'maul') {
     const close = gun === 'maul'
@@ -670,11 +692,13 @@ function drawStock(c, gun, t, kick, flash) {
 function localAim(angle, facing) {
   return Math.atan2(sin(angle), facing * cos(angle))
 }
-// Keep the barrel on a quick downshot through its four-frame flash.
+// Keep the barrel on a quick shot through its four-frame flash.
 // Live aim, steering and dashes always use the current commands.
+function holdingShot(p) {
+  return p.fireAnim > 0.46 && (!p.directAim || p.facingAim) && !p.dash && !p.flash
+}
 export function barrelAngle(p) {
-  if (p.launchAngle != null && p.fireAnim > 0.46 && (!p.directAim || p.facingAim) && !p.dash && !p.flash)
-    return p.launchAngle
+  if (p.launchAngle != null && holdingShot(p)) return p.launchAngle
   return p.angle || 0
 }
 function weaponPose(p, t) {
@@ -696,7 +720,14 @@ function weaponPose(p, t) {
   const reach = 6 * up + Math.max(0, 3 * up - 1)
   const grip = 1 + round(reach - (p.gun === 'twin' ? 4 : 2) * Math.max(0, sin(aim)))
   const barrel = aim - shooting * 0.034
-  return { face, aim, shooting, dash, running, step, plant, bob, up, grip, barrel }
+  // Reach the back hand out when aiming up behind the pilot so the
+  // helmet never has to give way to the second pistol or its flash.
+  let rear = null
+  if (p.gun === 'twin' && p.rearAngle != null && holdingShot(p)) {
+    const turn = face * (p.rearAngle - (angle + PI))
+    if (turn) rear = { turn, reach: round((p.id ? 9 : 6) * Math.max(0, sin(aim + turn))) }
+  }
+  return { face, aim, shooting, dash, running, step, plant, bob, up, grip, barrel, rear }
 }
 
 // The flash rides the barrel, including the kick and the reversed pistol.
@@ -711,14 +742,16 @@ const lengths = {
   maul: 17,
   twin: 16,
 }
-export function muzzlePose(p, t, rear = false) {
-  const { face, shooting, grip, bob, barrel } = weaponPose(p, t)
-  const length = rear ? shooting - 17 : (lengths[p.gun] ?? 17) - shooting
-  const offset = rear ? 1 : 0
+export function muzzlePose(p, t, back = false) {
+  const { face, shooting, grip, bob, barrel, rear } = weaponPose(p, t)
+  const tilt = back && rear ? barrel + rear.turn : barrel
+  const reach = back && rear ? rear.reach : 0
+  const length = back ? shooting - 17 : (lengths[p.gun] ?? 17) - shooting
+  const offset = back ? 1 : 0
   return {
-    x: round(p.x) + face * (grip + length * cos(barrel) - offset * sin(barrel)),
-    y: round(p.y) + 2 + bob + length * sin(barrel) + offset * cos(barrel),
-    angle: (face < 0 ? PI - barrel : barrel) + (rear ? PI : 0),
+    x: round(p.x) + face * (grip - reach * cos(barrel) + length * cos(tilt) - offset * sin(tilt)),
+    y: round(p.y) + 2 + bob - reach * sin(barrel) + length * sin(tilt) + offset * cos(tilt),
+    angle: (face < 0 ? PI - tilt : tilt) + (back ? PI : 0),
   }
 }
 
@@ -734,7 +767,7 @@ export function drawHero(c, p, t, lit = false, shoulder = 0, helmets = null, pre
   const skin = pilotSkin(second ? 1 : 0, p.look)
   const angle = barrelAngle(p)
   const flash = p.flash > 0
-  const { face, aim, shooting, dash, running, step, plant, bob, up, grip, barrel } = weaponPose(
+  const { face, aim, shooting, dash, running, step, plant, bob, up, grip, barrel, rear } = weaponPose(
     p,
     t,
   )
@@ -809,7 +842,7 @@ export function drawHero(c, p, t, lit = false, shoulder = 0, helmets = null, pre
   const high =
     !!path ||
     up > 0.36 ||
-    (p.gun === 'twin' && sin(aim) > 0.28) ||
+    (p.gun === 'twin' && sin(aim + (rear?.turn || 0)) > 0.28) ||
     (lit && (p.gun === 'saw' || p.gun === 'maul' || p.gun === 'forge'))
   if (helmets)
     helmets.push(() => {
@@ -823,7 +856,7 @@ export function drawHero(c, p, t, lit = false, shoulder = 0, helmets = null, pre
   c.save()
   c.translate(grip, 2 + bob)
   c.rotate(barrel)
-  if (!hasMutation(p, 'arsenal')) drawWeapon(c, p.gun, t, shooting, flash, skin.weapon, path)
+  if (!hasMutation(p, 'arsenal')) drawWeapon(c, p.gun, t, shooting, flash, skin.weapon, path, rear)
   c.restore()
   if (!helmets && high) head()
   skin.hand(c, hand - 3, 1 + bob, flash)

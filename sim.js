@@ -369,9 +369,10 @@ export function damage(g, e, dmg, p, src = '', shot) {
     e.mark = 2.3
     e.flash = 1
     burst(g, e.x, e.y, cream, 4)
-    if (shot?.main && !shot.extra && !shot.side) {
+    if (shot?.main && !shot.extra && (!shot.side || shot.rearBarrel)) {
       const f = g.fx.at(-1)
       f.strike = shot.kind
+      if (shot.kind === 'rail' && shot.hits?.length > 1) f.pierced = true
       f.shooter = p.id
       f.x2 = shot.x
       f.y2 = shot.y
@@ -583,6 +584,20 @@ function round(g, p, x, y, a, s, d, kind = 'spark', etc = {}) {
 // catch the deck, including on a stick aimed at exactly 45 degrees.
 const diagonal = Math.SQRT1_2 - 1e-6
 const pointsDown = (angle, down) => angle == null ? down : sin(angle) >= diagonal
+const furnaceGravity = 455
+// Low trajectory in screen coordinates. At the edge of the envelope
+// use the closest arc. Explicit aim and kicks never use this correction.
+function lob(p, target) {
+  const x = target.x - p.x, y = target.y - p.y
+  if (abs(x) < 1) return angle(p, target)
+  const v2 = guns.forge[6] ** 2
+  const discriminant = v2 * v2 - furnaceGravity * (furnaceGravity * x * x - 2 * y * v2)
+  return atan2(Math.sqrt(max(0, discriminant)) - v2, furnaceGravity * x)
+}
+function targetable(g, e) {
+  return !(g.brake && e.kind === 'boss') && e.warn <= 0 && e.y + g.lift < 253 &&
+    (!e.vault || !e.mark || e.mark < 0.25)
+}
 export function shoot(g, p, a, echo = false, fan = p.shots % 3 === 2, volley = {}, auto = false, aimed = false) {
   let m = g.m,
     [, , cd, k, base, n, v, spread] = guns[p.gun],
@@ -608,24 +623,30 @@ export function shoot(g, p, a, echo = false, fan = p.shots % 3 === 2, volley = {
   if (g.players.length === 2 && (g.loopBoss || g.conductor) && !echo && !auto && !g.conductor?.lit)
     volley.canSetUp = true
   const emit = emitters(g, p, a, auto, api)
-  // Buckshot shares the first eight pixels of barrel before the spread.
-  // All the pellets can otherwise spawn beyond a tank under the pilot.
-  if (downshot && p.gun === 'scatter' && emit.length)
+  // Projectiles can spawn beyond a tank under the pilot. Test the
+  // firing hand too, before spread or homing separates the rounds.
+  if (downshot && emit.length)
     volley.breech = { x: emit[0].x, y: emit[0].y }
-  // Give the back pilot a useful mid-range burst. Keep the fan's outer
-  // edges, point-blank total, slug conversion and full recoil intact.
-  const tight = p.gun === 'scatter' && n === 5 && g.players.length === 2 && !bossFight(g)
+  // Keep the wide outer pellets and the original boss spread.
+  const grouping = p.gun === 'scatter' && n === 5 && !bossFight(g)
+    ? g.players.length === 2 ? 0.36 : 0.57 : 1
+  if (p.gun === 'twin' && !echo) p.rearAngle = null
   for (const [i, o] of emit.entries()) {
     a = o.a
     let x = o.x + cos(a) * 8,
       y = o.y + sin(a) * 8
     let side = false
-    const add = (b, power = 1) => {
+    const add = (b, power = 1, rear = false) => {
       let type = p.gun,
         saw = type === 'saw',
         furnace = type === 'forge',
         maul = type === 'maul'
-      const bullet = round(g, p, x, y, b, v, d * power * o.power, type, {
+      // A committed lunge carries the Flywheel through its swing. Use
+      // only approach speed, never pull the pilot toward the weapon.
+      const carry = maul && !side && !echo && !auto && !i && !p.evolution
+        ? max(0, p.vx * cos(b) + p.vy * sin(b)) : 0
+      const bullet = round(g, p, rear ? o.x + cos(b) * 8 : x, rear ? o.y + sin(b) * 8 : y,
+        b, v + carry, d * power * o.power, type, {
         r: (maul ? 14 : saw ? 6 : furnace ? 5 : type === 'rail' ? 3 : 2) * (m.big ? 2 : 1),
         through: (m.pierce ? 3 : 0) + (type === 'rail' || maul ? 15 : saw ? 3 : 0),
         banks: m.bounce ? 2 : 0,
@@ -637,15 +658,16 @@ export function shoot(g, p, a, echo = false, fan = p.shots % 3 === 2, volley = {
         reflected: !!o.twin,
         smart: type === 'swarm' || !!m.smart,
         boomer: saw || m.return,
-        gravity: furnace ? 455 : 0,
+        gravity: furnace ? furnaceGravity : 0,
         life: maul ? 0.158 : 1.68,
       })
       if (downshot && bullet && !bullet.extra && !side && sin(b) >= diagonal)
         bullet.downshot = abs(cos(b)) > 0.12 ? Math.sign(cos(b)) : p.face
+      if (rear && bullet) bullet.rearBarrel = true
     }
     for (let j = 0; j < n; j++) {
       const offset = j - (n - 1) / 2
-      const step = tight && abs(offset) === 1 ? spread * 0.36 : spread
+      const step = abs(offset) === 1 ? spread * grouping : spread
       add(a + offset * step + (p.gun === 'swarm' ? (sample(g) - 0.5) * spread : 0))
     }
     side = true
@@ -654,7 +676,14 @@ export function shoot(g, p, a, echo = false, fan = p.shots % 3 === 2, volley = {
       add(a - 0.32, pow)
       add(a + 0.32, pow)
     }
-    if (m.mirror || p.gun === 'twin') add(a + PI)
+    if (p.gun === 'twin' && !p.evolution && !echo && !auto && !i && !hasMutation(p, 'arsenal')) {
+      // Snap the second barrel once. The front barrel alone sets recoil.
+      // A manually aimed pair always fires in two exactly opposite directions.
+      const back = !aimed && nearest(g, o, 390, e => e.kind !== 'can' && targetable(g, e) &&
+        cos(angle(o, e) - a) < -0.5)
+      p.rearAngle = back ? angle(o, back) : a + PI
+      add(p.rearAngle, 1, true)
+    } else if (m.mirror || p.gun === 'twin') add(a + PI)
     if (m.burst && fan)
       for (let j = 1; j <= 3; j++) {
         add(a + j * 0.205, 0.62)
@@ -676,7 +705,7 @@ export function shoot(g, p, a, echo = false, fan = p.shots % 3 === 2, volley = {
       })
   }
   p.fireAnim = 1
-  p.launchAngle = downshot && (p.gun === 'rivet' || p.gun === 'scatter') ? bearing : null
+  p.launchAngle = downshot || (p.gun === 'twin' && p.rearAngle != null) ? bearing : null
   p.shots++
   p.fireBuf = 0
   p.downNext = false
@@ -935,15 +964,12 @@ export function move(g, p, u) {
   }
   let aim = u.angle, hasTarget = false
   if (aim == null) {
-    const seen = (e) =>
-      !e.shroud &&
-      !(g.brake && e.kind === 'boss') &&
-      e.warn <= 0 &&
-      e.y + g.lift < 253 &&
-      (!e.vault || !e.mark || e.mark < 0.25)
+    const seen = (e) => targetable(g, e)
     let tgt = hiveTarget(g, p) || nearest(g, p, 451, (e) => seen(e) && e.kind !== 'can') || nearest(g, p, 300, seen)
     hasTarget = !!tgt
     aim = u.down ? PI / 2 : tgt ? angle(p, tgt) : p.face > 0 ? 0 : PI
+    if (tgt && !u.down && p.gun === 'forge' && !p.kickBuf && !p.evolution && !m.smart)
+      aim = lob(p, tgt)
   }
   p.angle = aim
   p.directAim = u.angle != null
@@ -1203,12 +1229,13 @@ function hitShot(g, b, e) {
   const watching = main && g.spotter?.signal
   const before = watching && (e.hp - (e.charge || 0) - (e.stored || 0))
   // A deliberate deck shot lights the fuse, even on a two-pilot tank.
-  if (e.kind === 'can' && b.kind === 'rivet' && (b.downshot || b.skipped)) d = max(d, e.max)
+  const overTank = e.kind === 'can' && b.downshot && b.vy > 0 &&
+    abs(p.x - e.x) < 42 && p.y <= e.y && p.y > e.y - 78
+  if (overTank || (e.kind === 'can' && b.kind === 'rivet' && (b.downshot || b.skipped))) d = max(d, e.max)
   damage(g, e, d, p, main ? 'shot' : b.source || 'spark', b)
   // Only a close downshot rides the fuel plume. A partner's blast or
   // distant chain reaction can never throw a pilot into danger.
-  if (e.kind === 'can' && !e.hp && b.downshot && b.vy > 0 &&
-      p.hp && !p.slam && abs(p.x - e.x) < 42 && p.y <= e.y && p.y > e.y - 78) {
+  if (overTank && !e.hp && p.hp && !p.slam) {
     p.vy = min(p.vy, max(-504, p.vy - 118))
     p.cut = true
     effect(g, 'piston', e.x, deck, gold, 0.55, 0.21)
@@ -1257,14 +1284,14 @@ function within(a, b, reach) {
   const dy = a.y - b.y
   return abs(dy) < reach && hypot(dx, dy) < reach
 }
-// A fast rivet used to start collision checks 14.25 px from the pilot.
-// Test the muzzle on the first step, without tagging a foe behind us.
+// Sweep the first step without tagging a foe behind the barrel.
 function atMuzzle(e, b, dx, dy, step) {
   const x = e.x - b.x + dx, y = e.y - b.y + dy
   const r = e.r + b.r
   // Sweep from the firing hand through the muzzle to the first sample.
   // A tank directly underfoot can straddle the origin on either side.
   const along = x * dx + y * dy
+  if (b.rearBarrel && along <= -8 * step + 1e-6) return false
   if (along < -8 * step - 1e-6) {
     if (e.kind !== 'can' || !b.downshot) return false
     const ox = x + 8 * dx / step, oy = y + 8 * dy / step
@@ -1318,20 +1345,36 @@ export function projectiles(g) {
       if (b.pinball) worldHooks.travel(g, b, api)
     }
     if (b.remove) continue
-    if (b.smart) {
-      let e = hiveTarget(g, b) || nearest(g, b, 470, (t) => !b.hits.includes(t.uid), candidates)
+    const hornet = b.kind === 'swarm' && b.main
+    if (b.smart && !(hornet && b.downshot && b.t < 0.1)) {
+      let e = hiveTarget(g, b)
+      if (!e && hornet) {
+        const live = t => targetable(g, t) && !b.hits.includes(t.uid)
+        e = nearest(g, b, 470, t => t.kind !== 'can' && live(t), candidates) ||
+          nearest(g, b, 470, live, candidates)
+      } else if (!e) e = nearest(g, b, 470, t => !b.hits.includes(t.uid), candidates)
       if (e) {
         let a = angle(b, e),
           s = hypot(b.vx, b.vy),
           k = b.side && e.boss ? 0.022 : b.t < 0.3 ? 0.19 : 0.33
-        b.vx += (cos(a) * s - b.vx) * k
-        b.vy += (sin(a) * s - b.vy) * k
+        // Opposite vectors have no lateral component. Give an orphaned
+        // Hornet a real turn back toward the fight at its normal speed.
+        if (hornet && !b.side && b.t > 0.1 && cos(a) * b.vx + sin(a) * b.vy < -0.95 * s) {
+          const turn = b.vx * (b.y - 135) > 0 ? -k : k
+          const vx = b.vx
+          b.vx = vx * cos(turn) - b.vy * sin(turn)
+          b.vy = vx * sin(turn) + b.vy * cos(turn)
+        } else {
+          b.vx += (cos(a) * s - b.vx) * k
+          b.vy += (sin(a) * s - b.vy) * k
+        }
         let u = s / (hypot(b.vx, b.vy) || s)
         b.vx *= u
         b.vy *= u
       }
     }
-    if (b.boomer && b.t > (b.kind === 'maul' ? 0.067 : 0.285) && !b.back) {
+    const turning = b.boomer && b.t > (b.kind === 'maul' ? 0.067 : 0.285) && !b.back
+    if (turning) {
       b.back = true
       if (b.rearOf) b.catchable = true
       if (b.kind === 'saw' && g.m.return) b.d *= 1.65
@@ -1366,7 +1409,9 @@ export function projectiles(g) {
     for (let j = 0; j < steps && !b.remove; j++) {
       b.x += dx
       b.y += dy
-      const muzzle = j === 0 && b.t === dt && b.kind === 'rivet' && b.main && !b.circuit
+      const muzzle = j === 0 && b.t === dt && b.main && !b.circuit &&
+        (b.kind === 'rivet' || b.kind === 'rail' || b.kind === 'saw' ||
+          (b.kind === 'twin' && !b.p.evolution && (!b.side || b.rearBarrel)))
         ? hypot(dx, dy) : 0
       if (b.downshot && b.vy > 0 && b.y >= deck - 46 && g.track?.length)
         strikeTrack(g, b.x, b.y, b.r, b.p, b.downshot, api)
@@ -1374,6 +1419,9 @@ export function projectiles(g) {
       if (maul)
         for (let s of g.enemy) {
           if (!s.remove && within(s, b, b.r + 7)) {
+            if (g.show?.team && s.reply && within(s, b.p, 23) &&
+                (s.x - b.p.x) * s.vx + (s.y - b.p.y) * s.vy < 0)
+              g.show.parried |= 1 << b.p.id
             s.remove = true
             round(g, b.p, s.x, s.y, angle(b.p, s), 470, 55, 'spark', { smart: true })
           }
@@ -1383,8 +1431,9 @@ export function projectiles(g) {
           e.hp > 0 &&
           !e.shroud &&
           e.warn <= 0 &&
-          (muzzle ? atMuzzle(e, b, dx, dy, muzzle) :
-            within(e, b, e.r + (b.circuit ? 30 : b.r)) || (maul && e.heart && touchesCoil(e, b)) ||
+          ((muzzle ? atMuzzle(e, b, dx, dy, muzzle) :
+            within(e, b, e.r + (b.circuit ? 30 : b.r)) || (maul && e.heart && touchesCoil(e, b))) ||
+            (turning && !j && b.kind === 'saw' && hypot(e.x - b.x + dx, e.y - b.y + dy) < e.r + b.r) ||
             (e.kind === 'can' && j === 0 && b.t === dt && b.downshot && b.volley?.breech &&
               e.y >= b.volley.breech.y && within(e, b.volley.breech, e.r + b.r))) &&
           inside(g, e) &&
@@ -1990,10 +2039,10 @@ export function step(g, inputs) {
     }
     if (u.drop) p.dropQueued = true
     if (u.kick && !p.kickHeld && (p.springs ?? 2) > 0 && p.dashCD < 0.075) p.kickBuf = 0.08
-    // Keep taps for at most one Service interval, even during hitstop.
-    // Don't commit Buckshot to a turn half a second before it can fire.
+    // Sample both edges even during hitstop. A tap in the last 14 ticks
+    // steers one round, without queuing half-second-old aim on slow guns.
     if (!u.fire || (u.angle != null && !u.facingAim) || p.kickBuf) p.downNext = false
-    else if ((p.gun === 'rivet' || (p.gun === 'scatter' && p.ready <= guns.rivet[2])) &&
+    else if (p.ready <= 14 * dt &&
         u.down && (u.drop || (!p.fireHeld && g.freeze > 0)))
       p.downNext = true
     p.fireHeld = u.fire

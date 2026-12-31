@@ -109,6 +109,7 @@ function spawn(p, x) {
     vy: 0,
     angle: 0,
     launchAngle: null,
+    rearAngle: null,
     facingAim: false,
     face: 1,
     ground: true,

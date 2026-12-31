@@ -7,6 +7,8 @@ import { impactPass } from '../clarity.js'
 import { seat } from '../combat-ui.js'
 import { standardFlash } from '../signature-fx.js'
 import { cream } from '../ink.js'
+import { drawHero, muzzlePose } from '../actors.js'
+import { fx } from '../view.js'
 
 // Capture the unscaled artwork and its screen-space envelope without a DOM.
 function brush() {
@@ -72,6 +74,74 @@ test('Service impacts use one four-spark burst at the contact, mirrored for the 
       assert.equal(c.globalAlpha, 1)
       assert.ok(c.marks.some(m => m[4] === seat(p)))
       assert.ok(c.marks.every(([x, , w]) => incoming(x) && incoming(x + w - 1)))
+    }
+  }
+})
+
+test('The rear Sidewinder pistol and flash follow their own shot on either shoulder', () => {
+  for (const id of [0, 1]) {
+    const g = start(20, ['twin', 'twin'], fresh(), false, true)
+    g.foes = []
+    g.fx = []
+    const p = g.players[id]
+    const face = id ? -1 : 1
+    p.x = 256
+    p.y = 130
+    p.angle = id ? Math.PI : 0
+    addFoe(g, 'gunner', p.x - face * 100, p.y - 80)
+    shoot(g, p, p.angle)
+    const shot = g.shots.find(b => b.rearBarrel)
+    const angle = Math.atan2(shot.vy, shot.vx)
+    const front = muzzlePose(p, g.clock)
+    const rear = muzzlePose(p, g.clock, true)
+    assert.ok(Math.cos(rear.angle - angle) > 0.99)
+    assert.ok(Math.cos(front.angle - p.angle) > 0.99)
+    assert.ok(rear.y < p.y - 2)
+    // The wider second helmet otherwise covers the entire raised pistol.
+    assert.ok((p.x - rear.x) * face > (id ? 15 : 13))
+    const flare = brush(), flashes = []
+    flare.rotate = a => flashes.push(a)
+    fx(flare, g.fx.find(f => f.type === 'muzzle'), g, 1)
+    assert.deepEqual(flashes, [front.angle, rear.angle])
+    for (const weapon of [0, 2, 3, 4, 5]) {
+      const c = brush(), turns = []
+      c.rotate = a => turns.push(a)
+      drawHero(c, { ...p, look: { weapon } }, g.clock, true)
+      assert.ok(turns.some(a => Math.cos(a - face * (rear.angle - front.angle - Math.PI)) > 0.9999))
+    }
+    for (const change of [{ fireAnim: 0.4 }, { dash: 0.1 }, { directAim: true }]) {
+      const steering = { ...p, ...change }
+      const a = muzzlePose(steering, 0).angle
+      const b = muzzlePose(steering, 0, true).angle
+      assert.ok(Math.cos(a - b) < -0.9999)
+    }
+  }
+})
+
+test('Rail sparks stay at entry on the first hit and trace the second hit to its exit', () => {
+  for (const id of [0, 1]) {
+    const g = start(20, ['rail', 'rail'], fresh(), false, true)
+    g.foes = []
+    g.fx = []
+    const p = g.players[id], face = id ? -1 : 1
+    p.x = 256
+    p.y = 130
+    for (const d of [50, 120]) {
+      const e = addFoe(g, 'gunner', p.x + face * d, p.y)
+      e.hp = e.max = 500
+    }
+    shoot(g, p, id ? Math.PI : 0)
+    for (let i = 0; i < 10; i++) projectiles(g)
+    const hits = g.fx.filter(f => f.strike === 'rail')
+    assert.deepEqual(hits.map(f => !!f.pierced), [false, true])
+    for (const f of hits) for (const load of [0, 1]) {
+      const c = brush()
+      impactPass(c, { players: g.players, fx: [f] }, 0, 0, false, load,
+        () => assert.fail('extra radial effect'))
+      assert.equal(c.globalAlpha, 1)
+      const crosses = c.marks.some(([x, y, w, h, color]) =>
+        x <= f.x && x + w > f.x && y === f.y && h === 1 && color === seat(p))
+      assert.equal(crosses, !!f.pierced)
     }
   }
 })

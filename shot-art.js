@@ -179,6 +179,15 @@ function shot(c, b, players, density, split) {
       dy = b.vy / speed
     const wake = 14 - 8 * trim
     line(c, x, y, x - wake * dx, y - wake * dy, tint, 2)
+    if (!split && radius >= 4) {
+      // A pilot-colored jacket follows the arc, exposing the hot nose.
+      // The dark seam keeps both pilots' shells legible over a sunset.
+      roundSprite(c, x, y, radius, tint)
+      roundSprite(c, x + dx, y + dy, radius - 1, dark)
+      roundSprite(c, x + 2 * dx, y + 2 * dy, radius - 2, '#ee722e')
+      roundSprite(c, x + 2 * dx, y + 2 * dy, R(radius * 0.46), cream)
+      return
+    }
     roundSprite(c, x, y, radius, '#ee722e')
     roundSprite(c, x, y, Math.max(1, radius - 2), gold)
     roundSprite(c, x + dx, y + dy, Math.max(1, R(radius * 0.46)), cream)
@@ -197,18 +206,31 @@ function shot(c, b, players, density, split) {
   // A Service round travels over twelve pixels per tick. Join its hot
   // nose to a brass collar so the eye can follow that flight. Keep the
   // simpler pellet for fragments and shortened wakes beside the pilots.
-  const rivet = b.kind === 'rivet' && !split && Math.max(Math.abs(dx), Math.abs(dy)) >= 7
-  const key = spriteKey(tint, ((radius * 37 + dx + 18) * 37 + dy + 18) * 2 + Number(rivet))
-  const left = Math.max(radius, -dx),
-    top = Math.max(radius, -dy)
+  const span = Math.max(Math.abs(dx), Math.abs(dy))
+  const rivet = b.kind === 'rivet' && !split && span >= 7
+  const twin = b.kind === 'twin' && !split && span >= 5
+  const style = twin ? 2 : rivet ? 1 : 0
+  const key = spriteKey(tint, ((radius * 37 + dx + 18) * 37 + dy + 18) * 3 + style)
+  const pad = twin ? 1 : 0
+  const left = Math.max(radius, -dx) + pad,
+    top = Math.max(radius, -dy) + pad
   let sprite = pellets.get(key)
   if (!sprite) {
     sprite = pellets.make(
       key,
-      left + Math.max(radius, dx) + 1,
-      top + Math.max(radius, dy) + 1,
+      left + Math.max(radius, dx) + 1 + pad,
+      top + Math.max(radius, dy) + 1 + pad,
       (s) => {
-        line(s, left, top, left + dx, top + dy, tint)
+        if (twin) {
+          // Two swept streaks follow each pistol, including the rear
+          // shot. Leave the middle open instead of doubling the wake.
+          const length = Math.hypot(dx, dy)
+          const u = dx / length, v = dy / length
+          const reach = Math.min(length, 8)
+          for (const side of [-1, 1])
+            line(s, left, top, left + u * reach - v * side, top + v * reach + u * side, tint)
+          line(s, left, top, left + u * 4, top + v * 4, cream)
+        } else line(s, left, top, left + dx, top + dy, tint)
         if (rivet) {
           const length = Math.hypot(dx, dy)
           const u = dx / length, v = dy / length

@@ -294,7 +294,7 @@ function makeGun(gun, skin) {
   }
 }
 
-export function drawMythic(c, gun, t, kick, flash, hat) {
+export function drawMythic(c, gun, t, kick, flash, hat, rear = null) {
   const skin = hat - 13
   if (!Object.hasOwn(bodies, gun)) gun = 'rivet'
   let draw = cache[skin].get(gun)
@@ -310,9 +310,14 @@ export function drawMythic(c, gun, t, kick, flash, hat) {
     c.fillRect(-4, -2, 8, 5)
     c.fillStyle = flash ? '#fff8db' : palettes[skin].T
     c.fillRect(-4, 0, 8, 1)
+    c.save()
+    if (rear) {
+      c.translate(-rear.reach, 0)
+      c.rotate(rear.turn)
+    }
     c.scale(-1, 1)
     draw(c, n, 1 - kick, 1 - baseline)
-    c.scale(-1, 1)
+    c.restore()
   }
   draw(c, n, -kick, -baseline)
   if (gun === 'saw' || gun === 'maul') {

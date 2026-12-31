@@ -95,13 +95,26 @@ function star(c, f, count, load) {
 function strike(c, f, sparks, load, tint) {
   const age = 1 - f.life / f.dur
   const dx = Math.cos(f.bearing), dy = Math.sin(f.bearing)
-  const x = f.x2 - 3 * dx, y = f.y2 - 3 * dy
+  let x = f.x2 - 3 * dx, y = f.y2 - 3 * dy
   const size = (f.strike === 'scatter' ? 1.17 : f.strike === 'swarm' ? 0.77 : 1) * (1 - 0.34 * load)
   const speed = size * (2 * age - age * age)
   const hot = age < 0.22
-  for (let i = 0; i < Math.ceil(sparks * (1 - 0.35 * load)); i++) {
+  let count = Math.ceil(sparks * (1 - 0.35 * load))
+  if (f.pierced) {
+    // Trade a spark for a thin puncture along the actual shot, even
+    // when the spike clips the edge instead of passing through center.
+    const depth = (f.x - x) * dx + (f.y - y) * dy
+    const travel = clamp(2 * depth, 7, 28)
+    const tail = travel * Math.min(1, age * 3)
+    if (tail < travel)
+      line(c, x + dx * tail, y + dy * tail, x + dx * travel, y + dy * travel, tint)
+    x += travel * dx
+    y += travel * dy
+    count--
+  }
+  for (let i = 0; i < count; i++) {
     const side = (i & 1 ? -1 : 1) * (i & 2 ? 0.44 : 0.93)
-    const recoil = f.strike === 'rail' ? 0.13 : i & 2 ? 0.88 : 0.4
+    const recoil = f.pierced ? -0.45 : f.strike === 'rail' ? 0.13 : i & 2 ? 0.88 : 0.4
     const u = -dx * recoil - dy * side, v = -dy * recoil + dx * side
     const length = (i < 2 ? 24 : 17) - (i % 3) * 3
     const travel = speed * length
