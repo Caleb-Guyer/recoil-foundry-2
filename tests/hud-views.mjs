@@ -143,6 +143,26 @@ for (const crew of [1, 2]) {
   caption('Marked lock')(cream, 0, 14)
   caption('Danger 0')(mint, 261, 288)
 }
+// A veteran's profile can be a guest's first ride. One pilot firing,
+// kicking or stalling must leave every pixel of the other's keys alone.
+for (const lead of [0, 1]) for (const pads of [[false, false], [true, false], [false, true], [true, true]]) {
+  const g = start(396542, ['rivet', 'scatter'], { ...fresh(), xp: 250, runs: 8 }, false, false,
+    { difficulty: 0 })
+  const left = (1 - lead) * 256
+  const guest = () => {
+    playfield(c, g, false, pads)
+    caption('Hold to fire')(cream, 261, 288, left, left + 256)
+    return Buffer.from(c.getImageData(left, 261, 256, 27).data)
+  }
+  const original = guest()
+  g.kills = 1
+  Object.assign(g.players[lead], { shots: 5, kicks: 1 })
+  assert.deepEqual(guest(), original)
+  g.clock = 20
+  g.players[lead].coast = { stalled: true }
+  assert.deepEqual(guest(), original)
+  caption('Release fire')(cream, 261, 288, lead * 256, lead * 256 + 256)
+}
 // The letter can be just 34px from a high cog, on either side of it.
 // Render both together, including the highest point of a moving lift.
 for (const crew of [1, 2]) {
@@ -331,14 +351,26 @@ const chase = startReplay(783145, ['rail', 'twin'], {
 chase.level = 1
 stage(chase, { job: 'bounty', scene: 5, mod: 'normal' })
 const empty = removed('EMPTY')
-for (let i = 0; i <= 585; i++) {
-  step(chase, chase.players.map((p) => control(chase, p, 'tech', i)))
+let dryFrames = 0
+for (let i = 0; i < 900 && chase.mode === 'play' && dryFrames < 9; i++) {
+  step(chase, chase.players.map((p) => {
+    const u = control(chase, p, 'tech', i)
+    // Try a third kick near the ceiling. Let live physics pick the frame.
+    if (!dryFrames && !p.springs && p.y <= 82 && p.x - chase.cam > 155 && p.x - chase.cam < 282)
+      u.kick = !p.kickHeld
+    return u
+  }))
   chase.sounds.length = 0
-  if (i < 577) continue
+  const dry = chase.players.find(p => p.dry > 0)
+  if (!dryFrames && (!dry || dry.y > 85)) continue
+  assert.ok(dry)
   playfield(c, chase)
   empty('#ff7665', 53, 85, 140, 300)
-  assert.ok(chase.players.some(p => p.dry > 0))
+  const x = dry.id ? 380 : 0
+  caption('Kick')('#ff5337', 14, 27, x, x + 132)
+  dryFrames++
 }
+assert.equal(dryFrames, 9)
 console.log('HUD checks passed. Pickups, pilot tags, impact shake, boss objectives and spawn markers.')
 
 // Match the first qualifying game state, regardless of the ticket order or
@@ -349,8 +381,14 @@ const engine = g => g.foes.find(e => e.kind === 'boss')
 const heart = g => engine(g)?.heart
 const hunter = (loop, high) => g => !!g.loop === loop &&
   g.foes.some(e => e.hunter && e.warn > 0 && Math.abs(e.y + g.lift - (high ? 136 : 234)) < 6)
-const winding = g => g.foes.some(e => !e.warn && !e.boss && e.hp > 0 && e.wind > 0.23 &&
+const winding = g => g.foes.find(e => !e.warn && !e.boss && e.hp > 0 && e.wind > 0.23 &&
   e.x - g.cam > 10 && e.x - g.cam < 502 && !(e.flareUntil > g.scout?.turn))
+// Check for the complete red glyph by the enemy making the attack.
+// Which side of the camera it reaches depends on the pilots' recoil.
+function windBadge(g, top, bottom) {
+  const x = Math.round(winding(g).x - g.cam)
+  caption('!')(red, top, bottom, Math.max(0, x - 21), Math.min(512, x + 21))
+}
 const saws = g => g.raidEvent?.kind === 'twins' && g.raidEvent.t >= 0.12
 const rankTicket = g => g.choices.findIndex(q => !q.raid && !g.m[q.id])
 const raidPay = g => g.loop && g.raid && g.lastJob && g.earned === 30
@@ -382,7 +420,8 @@ async function ride({ pads = [], ...route }, combat, stops = []) {
       }
       try {
         const check = typeof word === 'function' ? word : caption(word)
-        check(color, top + offset, bottom + offset, left, right)
+        if (check === windBadge) windBadge(g, top, bottom)
+        else check(color, top + offset, bottom + offset, left, right)
       } catch (err) {
         throw new Error([tape.seed, leg, g.job, frame, a.screen, when].join(' / '), { cause: err })
       }
@@ -454,30 +493,37 @@ if (process.argv.includes('--routes')) {
     [g => g.brake && engine(g).brakes === 2 && engine(g).y > 197, 'SHIELD', shield, 125, 172],
     [g => g.brake && engine(g).brakes === 2, removed('GRAB'), cream, 120, 160, 0, 130],
     [g => g.loop && g.job === 'airlift' && g.drops.some(b => b.kind === 'key'), 'GET', cream, 75, 119, 382, 461],
-    [g => g.loop && g.job === 'airlift' && winding(g), '!', red, 192, 230, 280, 330],
+    [g => g.loop && g.job === 'airlift' && winding(g), windBadge, red, 192, 230],
   ], [
     [(g, a) => a.screen === 'draft' && !g.bonus && raidPay(g), 'Earned +24 scrap   +30 XP', sun, 240, 256],
     [(g, a) => a.screen === 'prize' && spare(g), 'Keep a new trophy or sell the spare', fog, 47, 64],
   ])
-  await ride({
+  const buckshotRoute = {
     seed: 5300177, guns: ['scatter', 'rail'], pads: [true, true],
     options: { cores: ['cr_void', 'cr_saber'], difficulty: 0, rivalArmor: true },
-  }, [
+  }
+  await ride(buckshotRoute, [
     [g => g.job === 'convoy' && g.foes.some(e => e.warn > 0 && e.x - g.cam < 30 && e.y > 225),
       '!', cream, 224, 253, 10, 40],
     [g => g.job === 'convoy' && g.drops.some(b => b.kind === 'key'), 'GET', cream, 143, 168, 138, 200],
-    [g => !g.loop && g.job === 'locks' && winding(g), '!', red, 192, 223, 353, 400],
+    [g => !g.loop && g.job === 'locks' && winding(g), windBadge, red, 192, 223],
     [hunter(false, true), '+18', gold, 94, 119],
     [hunter(false, false), '+18', gold, 186, 221],
     [g => !g.loop && saws(g), '<<<', gold, 34, 74],
     [hunter(true, false), '+18', gold, 188, 224],
     [hunter(true, true), '+18', gold, 94, 119],
-    [g => g.loop && g.job === 'airlift' && winding(g), '!', red, 92, 127, 428, 480],
     [g => g.loop && saws(g), '<<<', gold, 88, 132],
   ], [
     [(g, a) => a.screen === 'draft' && g.awards?.[0] === 'Rank up - Chief' && rankTicket(g) >= 0,
       'Rank up - Chief', fog, 240, 256],
     [(g, a) => a.screen === 'prize' && spare(g), 'Keep a new trophy or sell the spare', fog, 47, 64],
+  ])
+  // The default combo now clears both return airlifts before any enemy
+  // winds up. Replay the same seed with the other evolutions to see the
+  // airborne warning and the Twins' second saw height on the first trip.
+  await ride({ ...buckshotRoute, paths: [1, 0] }, [
+    [g => g.loop && g.job === 'airlift' && winding(g), windBadge, red, 92, 127],
+    [g => !g.loop && saws(g), '<<<', gold, 102, 140],
   ])
   await ride({
     seed: 2967150, guns: ['forge', 'twin'],

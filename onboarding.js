@@ -10,6 +10,11 @@ export const openingCars = g => g.level < (g.totalLegs === 10 ? 4 : 6)
 export const earlyTrack = g => g.difficulty === 0 && !g.practice && !g.loop &&
   g.level < (g.totalLegs === 10 ? 7 : 12)
 
+// A shared career says nothing about a guest's experience. Only extend
+// the opening cues, not the career's gear, mission or reward rules.
+export const pairedOpening = g => g.level === 1 && earlyTrack(g) && g.players.length === 2 &&
+  !g.siding && !g.guardian
+
 export function atDeparture(g, commands) {
   if (g.clock || g.level !== 1 || g.finish || g.kills || g.mode !== 'play' ||
       g.difficulty !== 0 || !simpleRide(g)) return false

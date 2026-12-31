@@ -65,7 +65,7 @@ function cluster(groups, f) {
     )
       continue
     m.count++
-    if (f.n > m.big.n) m.big = f
+    if (f.n > m.big.n || (f.paired && f.n === m.big.n)) m.big = f
     return
   }
   groups.push({ first: f, big: f, count: 1 })
@@ -153,6 +153,17 @@ const directions = Array.from({ length: 32 }, (_, i) => {
 })
 export function drawRipple(c, f, radius, width) {
   const { x, y, col } = f
+  if (f.paired) {
+    // Replace the knockout ring with two halves in the pilots' colors.
+    // Use a small notch at each join so the split reads in monochrome.
+    for (let i = 0; i < 32; i++) {
+      if (i === 7 || i === 23) continue
+      const a = directions[(i + 31) % 32], b = directions[i]
+      line(c, x + a[0] * radius, y + a[1] * radius, x + b[0] * radius, y + b[1] * radius,
+        i > 7 && i < 23 ? '#53e3fc' : '#ff9c3c', width)
+    }
+    return
+  }
   if (
     (width !== 1 && width !== 2) ||
     radius < 8 ||

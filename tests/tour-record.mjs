@@ -57,12 +57,27 @@ export function recordTour({
       ticks++
       i++
     }
-    if (g.level === g.totalLegs && !g.conductor) playFinal({ bosses, step }, g)
-    else while (i < (g.loopBoss || g.conductor ? 5400 : 3600) && a.screen === 'play') {
+    if (g.level === g.totalLegs && !g.conductor) {
+      const boss = g.foes.find(e => e.kind === g.job)
+      function tradeCounters(game, inputs) {
+        // Save the last spring on each seat for trading green counters.
+        // A spent spring can leave the closer pilot unable to break Backfire.
+        if (boss?.duel && !boss.loaded)
+          for (const p of game.players) if (p.springs < 2) inputs[p.id].kick = false
+        step(game, inputs)
+      }
+      playFinal({ bosses, step: tradeCounters }, g)
+    } else while (i < (g.loopBoss || g.conductor ? 5400 : 3600) && a.screen === 'play') {
       step(g, g.players.map(p => {
         if (g.loopBoss) return loopPilot(g, p, i)
         if (g.conductor) return conductorPilot(g, p, i)
         const u = control(g, p, 'tech', i)
+        // Regroup after the last bounty. A faster pilot used to end the
+        // level while the partner was still half a screen behind.
+        if (max && g.job === 'bounty' && g.done >= g.total) {
+          const mate = g.players[1 - p.id]
+          if (mate.hp && p.x - mate.x > 96) u.move = 0
+        }
         // The max loadout's orbiting guns can keep fighting while the
         // pilots land. Don't restart Jet Stream just outside pickup range.
         if (max && g.job === 'quarry') {

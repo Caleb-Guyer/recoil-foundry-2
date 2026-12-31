@@ -119,7 +119,7 @@ function key(c, k, x, dry = false) {
 
 // Continuous progress reads well through subsecond cooldowns. Keep
 // the two inputs in fixed positions even with a fused second core.
-export function charges(c, p, x, pad, recovery) {
+export function charges(c, p, x, pad, recovery, paired = false) {
   const tone = seat(p),
     springs = p.springs ?? 2
   key(c, pad ? 'B' : p.id ? 'L' : 'E', x + 5, p.dry > 0)
@@ -147,7 +147,7 @@ export function charges(c, p, x, pad, recovery) {
   const progress = ready ? 1 : clamp(1 - p.coreCD / (p.coreMax || 1), 0, 1)
   const w = Math.round(width * progress)
   r(c, start, 18, width, 4, rule)
-  r(c, start, 18, w, 4, ready ? tone : fog)
+  r(c, start, 18, w, 4, paired ? cream : ready ? tone : fog)
   if (!ready && w) r(c, start + w - 1, 17, 1, 6, cream)
   for (let i = 1; i < 4; i++) r(c, start + Math.round((width * i) / 4), 18, 1, 4, ink)
 }

@@ -15,6 +15,7 @@ import { battleDisplay } from './battle-display.js'
 import { menuMotion } from './menu-motion.js'
 import { primeCombat } from './warmup.js'
 import { Pads } from './pad.js'
+import { nextSmith } from './gun-paths.js'
 import { sceneryPlanner } from './scenery.js'
 const surface = document.getElementById('rail'),
   c = surface.getContext('2d', { alpha: false }),
@@ -87,9 +88,18 @@ function send(key, index) {
     }
     return
   }
-  const from = a.screen
+  const from = a.screen, previous = a.g
   motion.interact()
   act(a, key, index)
+  if (a.g && a.g !== previous) {
+    // Show both pilots' controls before either one moves. Continue can
+    // enter co-op from a solo title layout, where the lone pad was P1.
+    const [left, right] = pads.seats
+    const swap = !pads.two && left?.online && !right?.online
+    a.pilotPads = a.two
+      ? [!!left?.online && !swap, !!right?.online || !!swap]
+      : [!!a.padHints]
+  }
   if (!a.g || a.screen === 'play' || (from === 'pause' && a.g.mode === 'draft' && !a.pausedStop))
     a.padLost = 0
   entrances.observe()
@@ -97,9 +107,26 @@ function send(key, index) {
   if (from !== a.screen) clearInputs()
   keepDisplay(focused && a.screen, true)
 }
+// Follow the displayed pilot, including a second core and a specimen
+// queue where only one pilot still has room. Shared tickets have no owner.
+function menuPilot() {
+  if (!a.two) return
+  if (a.screen === 'arm') return a.guns.length
+  if (a.screen === 'core') return a.rule === 3 ? a.seconds.length : a.cores.length
+  if (a.screen === 'mutant' && !a.inspectMutation) return a.mutantPilot
+  if (a.screen === 'splice') return a.g.splices[0].pilot
+  if (a.screen === 'evolve') return nextSmith(a.g).id
+}
 function samplePads() {
-  const pad = pads.sample(a.two, !!a.intro, a.screen === 'skins', !!a.g)
-  if (pad.disconnected) {
+  const owner = menuPilot()
+  const pad = pads.sample(a.two, !!a.intro, a.screen === 'skins', !!a.g || owner != null, owner)
+  if (owner != null && pads.start) {
+    // Either pilot can pause a personal stop. Before launch, an unplugged
+    // owner leaves the other pad just one way out, without picking for them.
+    if (a.g) pad.press = ['KeyP']
+    else if (pads.seats[owner]?.online === false) pad.press = ['Escape']
+  }
+  if (pad.disconnected && a.g) {
     clearInputs()
     // KeyP pauses both combat and pending choices, including the back
     // page of a splice. It cannot confirm an item or resume a paused game.
@@ -376,13 +403,6 @@ function frame(now, alternate) {
         a.padHints = true
         a.hoverKey = null
         send(pad.press[0])
-        // Use the same seat assignment as combat, including a single pad
-        // controlling P2. Show the right prompts on the very first frame.
-        if (a.screen === 'play') {
-          const hints = (a.pilotPads ??= [])
-          for (const [i, u] of pad.players.entries())
-            if (u.jump || u.special || u.fire || u.kick) hints[i] = true
-        }
       }
     } else if (pads.start) send('Escape')
     const inputs =

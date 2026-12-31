@@ -603,21 +603,18 @@ function departure(g, card) {
   setupContraband(g)
   setupWorldEvents(g)
   discover(g)
-  // Give new crews one discovery at a time. Keep the seeded layout, the
-  // letter and all campaign rewards, and leave custom departures untouched.
+  // The first Easy roof is the same with custom gear. Reposition the
+  // existing coins without changing any loot rolls or the optional bag.
+  if (g.level === 1 && g.intro && g.job === 'locks' && (g.firstStops || earlyTrack(g))) {
+    const coins = g.drops.filter(d => d.kind === 'coin' && d.x < 448)
+    const arc = [[295, 136], [322, 97], [344, 82]]
+    coins.slice(0, arc.length).forEach((d, i) => {
+      ;[d.x, d.y] = arc[i]
+    })
+  }
+  // Only Ride now staggers the optional discoveries.
   if (g.firstStops) {
-    if (g.level === 1) {
-      g.specimen = null
-      // Trace a running recoil jump up to the existing rooftop bag. The
-      // deck still goes all the way to the lock without taking this line.
-      if (g.intro && g.job === 'locks') {
-        const coins = g.drops.filter(d => d.kind === 'coin' && d.x < 448)
-        const arc = [[295, 136], [322, 97], [344, 82]]
-        coins.slice(0, arc.length).forEach((d, i) => {
-          ;[d.x, d.y] = arc[i]
-        })
-      }
-    }
+    if (g.level === 1) g.specimen = null
     if (g.level < 3) g.freight = g.nextLocker = null
     if (g.level < 4) g.switchKey = null
   }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { model, act, tick, choices } from '../session.js'
 import { fresh, blank, jobs, bosses } from '../catalog.js'
 import { start, stage } from '../run.js'
-import { learning, newcomer, objective, controls, technique, simpleRide } from '../onboarding.js'
+import { learning, newcomer, objective, controls, technique, simpleRide, pairedOpening } from '../onboarding.js'
 
 test.beforeEach(t => {
   const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
@@ -63,6 +63,8 @@ for (const two of [false, true]) {
     assert.equal(a.g.totalLegs, 10)
     assert.equal(a.g.firstStops, false)
     assert.ok(a.g.specimen && a.g.switchKey)
+    const coins = a.g.drops.filter(d => d.kind === 'coin' && d.x < 448)
+    assert.deepEqual(coins.map(d => [d.x, d.y]), [[295, 136], [322, 97], [344, 82]])
   })
 }
 
@@ -101,9 +103,8 @@ test('each discovery starts on its own leg without changing the seeded encounter
       if (n === 1) {
         const trail = d => d.x < 448 && d.kind === 'coin'
         assert.deepEqual(a.drops.filter(trail).map(d => [d.x, d.y]), [[295, 136], [322, 97], [344, 82]])
-        assert.equal(a.drops.filter(trail).length, b.drops.filter(trail).length)
-        assert.deepEqual(a.drops.filter(d => !trail(d)), b.drops.filter(d => !trail(d)))
-      } else assert.deepEqual(a.drops, b.drops)
+      }
+      assert.deepEqual(a.drops, b.drops)
       assert.ok(b.specimen && b.switchKey)
       assert.deepEqual(a.specimen, n < 2 ? null : b.specimen)
       assert.deepEqual(a.freight, n < 3 ? null : b.freight)
@@ -112,6 +113,35 @@ test('each discovery starts on its own leg without changing the seeded encounter
     }
   }
 })
+
+for (const lead of [0, 1]) {
+  test('P' + (lead + 1) + ' learns recoil on a progressed Easy crew without a second reward', t => {
+    t.mock.method(Math, 'random', () => 0.329492)
+    const a = model()
+    Object.assign(a.prof, { xp: 250, runs: 8 })
+    pick(a, 'Local co-op')
+    pick(a, 'Easy')
+    for (let i = 0; i < 4; i++) act(a, 'Enter')
+    const g = a.g
+    assert.equal(g.firstStops, false)
+    assert.equal(simpleRide(g), false)
+    assert.ok(pairedOpening(g))
+    for (const flags of [{ level: 2 }, { difficulty: 1 }, { practice: true }, { loop: 1 },
+      { players: [g.players[0]] }, { siding: {} }, { guardian: {} }])
+      assert.equal(pairedOpening({ ...g, ...flags }), false)
+    g.foes = []
+    g.drops = []
+    const scrap = g.scrap
+    for (let f = 0; f < 20; f++)
+      tick(a, g.players.map(p => p.id === lead
+        ? { ...blank(), jump: !f, hold: true, down: true, fire: true }
+        : blank()))
+    const other = g.players[1 - lead]
+    assert.ok(g.players[lead].recoilLift && !other.recoilLift)
+    assert.equal(technique(g, other), 'start')
+    assert.equal(g.scrap, scrap)
+  })
+}
 
 test('prompts follow each pilot independently, including real jump, fire and power inputs', () => {
   const a = model()

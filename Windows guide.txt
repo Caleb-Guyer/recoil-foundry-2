@@ -1,4 +1,8 @@
-RECOIL FOUNDRY 2    /    WINDOWS    /    PUBLIC BETA 0.96.0
+RECOIL FOUNDRY 2    /    WINDOWS    /    PUBLIC BETA 0.97.0
+
+Finish a machine together or kick your partner's wreck to recharge both
+cores on regular cars. Downed pilots can move toward their partner.
+With two pads, use your own pad for personal gear and evolution picks.
 
 After a ride, open Feedback from the title, pause or results screen.
 You can also use https://forms.gle/e1kuRxt36xFg5Hwd7 on your phone.

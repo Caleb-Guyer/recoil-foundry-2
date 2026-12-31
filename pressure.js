@@ -16,13 +16,65 @@ export function veteran(g, uid) {
   const step = Math.max(1, 6 - n - Math.floor((g.loop || 0) / 2))
   return (uid + g.level + (g.seed >>> 3)) % step === 0
 }
+// A bridge KO can come from a shot in mid-air or a missed jump. The
+// camera also pushes fallen pilots forward when the survivor moves on.
+// Keep the marker on visible deck in all three cases.
+export function rescueX(g, x) {
+  x = max(x, g.left)
+  if (!g.gaps?.length) return x
+  for (const gap of g.gaps) {
+    const end = gap.x + gap.w
+    if (x <= gap.x || x >= end) continue
+    if (end > g.right || (x < gap.x + gap.w * 0.4 && gap.x > g.left + 25))
+      return max(g.left, gap.x - 13)
+    return min(g.right, end + 14)
+  }
+  return x
+}
+
+// The marker and the hold timer share the exact range and cost checks.
+export function rescueState(g, fallen, donor) {
+  if (!donor?.hp || (g.rescues && donor.hp <= 1)) return 'blocked'
+  if (hypot(donor.x - fallen.x, donor.y - fallen.y) >= 34) return 'far'
+  if (donor.flash > 0 || (g.rescues && donor.fireHeld)) return 'blocked'
+  return 'ready'
+}
+
+// On ordinary cars the knocked-out pilot can still help close the gap.
+// Stop walking on contact, even if a key stays down. On paid rescues
+// the donor must take the last step to opt in to spending a heart.
+const paidStop = 38
+export function moveToPartner(g, p, partner, move, dt) {
+  p.vx = 0
+  if (!move || !partner?.hp || p.revive) return
+  const dx = partner.x - p.x
+  const room = abs(dx) - (g.rescues ? paidStop : 18)
+  if (room <= 0 || dx * move <= 0) return
+  const dir = Math.sign(dx)
+  let x = clamp(p.x + dir * min(room, 80 * dt * min(1, abs(move))), g.left, g.right)
+  // Never use the camera's relocation rule as a way across a gap.
+  for (const hole of g.gaps) {
+    if (p.x <= hole.x && x > hole.x) x = hole.x
+    if (p.x >= hole.x + hole.w && x < hole.x + hole.w) x = hole.x + hole.w
+  }
+  p.vx = (x - p.x) / dt
+  p.x = x
+  p.face = dir
+  p.angle = dir > 0 ? 0 : Math.PI
+}
+
 // Free rescue once per leg. Another rescue is a deliberate transfer, never a source of new health.
 export const reviveTime = 1.05
 export function rescue(g, fallen, living, dt, a) {
-  fallen.x = max(fallen.x, g.left)
-  const donor = living.find((q) => q.hp > 0 && q !== fallen && a.dist(q, fallen) < 34)
+  const donor = living.find((q) => q !== fallen && q.hp > 0)
   const transfer = g.rescues > 0
-  if (!donor || donor.flash > 0 || (transfer && (donor.hp <= 1 || donor.fireHeld))) {
+  const x = rescueX(g, fallen.x)
+  // If the camera carries a marker across a hole, don't land on the
+  // survivor and spend their heart. A direct fall keeps its own bank.
+  if (transfer && donor && fallen.x < g.left && x > g.left && abs(x - donor.x) < paidStop)
+    fallen.x = rescueX(g, min(g.right, donor.x + paidStop))
+  else fallen.x = x
+  if (rescueState(g, fallen, donor) !== 'ready') {
     fallen.revive = 0
     return
   }

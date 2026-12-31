@@ -577,7 +577,7 @@ function score(c, g) {
   type(c, time(g.practice ? g.clock : g.time), 229, 82, sun, 'right')
   r(c, 20, 105, 209, 1, rule)
   for (const [i, [title, v]] of [
-    ['Kills', g.kills],
+    g.teamFinishes ? ['Team plays', g.teamFinishes] : ['Kills', g.kills],
     ['Kicks', g.kicks],
     ['Best', 'X' + g.best],
   ].entries()) {
@@ -733,7 +733,7 @@ export function end(c, a) {
   progress(c, a, win)
   if (feedbackURL) {
     feedbackButton(c, a, 20, 257, 86)
-    text(c, 'Beta 0.96', 229, 264, fog, 1, 'right')
+    text(c, 'Beta 0.97', 229, 264, fog, 1, 'right')
   }
   const retry = canRetryBoss(a)
   const looping = canLoop(g), tight = retry || looping

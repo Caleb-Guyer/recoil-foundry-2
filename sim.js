@@ -3,7 +3,7 @@ import { tickApproach as tickGuardianApproach } from './guardian-approach.js'
 import { stepApproach, hitApproach, brakeReach } from './final-approach.js'
 import { tapStrike, stepStrike } from './rival-strike.js'
 import { foremanHit, stepForeman } from './foreman.js'
-import { learning, simpleRide, highGoal, earlyTrack, openingCars } from './onboarding.js'
+import { learning, simpleRide, highGoal, earlyTrack, openingCars, pairedOpening } from './onboarding.js'
 import { bossFight, readyCrew } from './boss-checkpoint.js'
 import { bossRecovery } from './difficulty.js'
 import { tickSpecimen } from './specimens.js'
@@ -20,7 +20,7 @@ import { observeRun, deploy } from './instinct.js'
 import { bank, exchange, answer, rallyDamage } from './showdown.js'
 import { actKick, hiveTarget, hitHive } from './rival-act.js'
 import { observe } from './read.js'
-import { armWreck, resolveBullet, markPilot, tickPressure, rescue, tier } from './pressure.js'
+import { armWreck, resolveBullet, markPilot, tickPressure, rescue, rescueX, moveToPartner, tier } from './pressure.js'
 import { touchesCoil, reserve, strikeHeart, splitHeart } from './heart.js'
 import { advanceFinale, isFinal, storeHit } from './finale.js'
 import { tickIncident } from './incidents.js'
@@ -143,6 +143,30 @@ function heal(g, p, n = 1) {
   pop(g, p.x, p.y - 15, '+' + n, mint)
   sound(g, 'heal', p.x)
 }
+// An assist is paid once per machine, including a pass from the pilot
+// who left a hot wreck to the pilot who launches it. No extra kill,
+// on-kill effects, money or kick charges. Keep rival patterns untouched.
+function teamFinish(g, e, p, wreck = false) {
+  if (e.paired || e.object || e.boss || g.players.length !== 2 || bossFight(g)) return false
+  const other = g.players[1 - p.id]
+  if (!p.hp || !other?.hp) return false
+  if (wreck) {
+    if (e.wreckOwner !== other.id) return false
+  } else {
+    const setup = p.id ? e.hitByOne : e.hitByTwo
+    if (setup == null || g.clock - setup > 0.9) return false
+  }
+  e.paired = true
+  g.teamFinishes = (g.teamFinishes || 0) + 1
+  // A chain explosion can clear a whole car on a single frame.
+  if ((p.coreCD > 0 || other.coreCD > 0) &&
+      (g.teamChargeAt == null || g.time - g.teamChargeAt >= 1.2)) {
+    g.teamChargeAt = g.time
+    for (const pilot of g.players)
+      if (pilot.coreCD > 0) pilot.coreCD = max(0, pilot.coreCD - 0.6)
+  }
+  return true
+}
 function kill(g, e, p, src) {
   const launch = src === 'kick'
   const m = g.m
@@ -150,6 +174,7 @@ function kill(g, e, p, src) {
   e.wind = 0
   burst(g, e.x, e.y, e.boss ? cream : gold, e.boss ? 32 : 12)
   ring(g, e.x, e.y, e.r + 8, gold)
+  if (teamFinish(g, e, p)) g.fx.at(-1).paired = true
   if (e.object) {
     if (e.cart) {
       pay(g, 16)
@@ -168,6 +193,7 @@ function kill(g, e, p, src) {
     log[e.kind] = (log[e.kind] || 0) + 1
   }
   if (!launch && !e.boss) {
+    if (g.players.length === 2) e.wreckOwner = p.id
     e.hot = 1.5
     e.y = min(e.y, deck - 18)
     e.ghost = true
@@ -309,6 +335,10 @@ export function damage(g, e, dmg, p, src = '') {
   }
   if (e.foreman) dmg = foremanHit(g, e, dmg, p, src)
   if (g.approach && dmg > 0) hitApproach(g, e, p, src, api)
+  if (dmg > 0 && p?.hp && !e.boss && !e.object && g.players.length === 2) {
+    if (p.id) e.hitByTwo = g.clock
+    else e.hitByOne = g.clock
+  }
   e.hp -= dmg
   if (src !== 'burn') {
     e.mark = 2.3
@@ -391,7 +421,16 @@ function hurt(g, p, x, force = 1, source) {
       p.inv = 2
     } else if (!secondLife(g, p, api)) {
       burst(g, p.x, p.y, cream)
-      p.y = 234
+      if (g.gaps?.length || (g.players.length === 2 && !boss)) {
+        p.x = rescueX(g, p.x)
+        p.vx = p.vy = 0
+        p.fireAnim = p.flash = 0
+        p.stand = null
+        p.ground = true
+        p.slam = false
+        p.airJump = 0
+      }
+      p.y = deck - 10
       p.hp = 0
     }
   }
@@ -515,6 +554,9 @@ export function shoot(g, p, a, echo = false, fan = p.shots % 3 === 2, volley = {
   ;({ a, d, n, v, spread, cd, k, fan } = info)
   const bearing = a
   const emit = emitters(g, p, a, auto, api)
+  // Give the back pilot a useful mid-range burst. Keep the fan's outer
+  // edges, point-blank total, slug conversion and full recoil intact.
+  const tight = p.gun === 'scatter' && n === 5 && g.players.length === 2 && !bossFight(g)
   for (const [i, o] of emit.entries()) {
     a = o.a
     let x = o.x + cos(a) * 8,
@@ -541,8 +583,11 @@ export function shoot(g, p, a, echo = false, fan = p.shots % 3 === 2, volley = {
         life: maul ? 0.158 : 1.68,
       })
     }
-    for (let j = 0; j < n; j++)
-      add(a + (j - (n - 1) / 2) * spread + (p.gun === 'swarm' ? (sample(g) - 0.5) * spread : 0))
+    for (let j = 0; j < n; j++) {
+      const offset = j - (n - 1) / 2
+      const step = tight && abs(offset) === 1 ? spread * 0.36 : spread
+      add(a + offset * step + (p.gun === 'swarm' ? (sample(g) - 0.5) * spread : 0))
+    }
     side = true
     if (m.split) {
       let pow = m.smart ? 1 : 0.5
@@ -678,6 +723,7 @@ function punt(g, p, e) {
   effect(g, 'zip', oldX, oldY, mint, 1, 0.19, p.x, p.y)
   sound(g, 'kick', e.x)
   ring(g, e.x, e.y, 38)
+  if (e.hp <= 0 && e.hot > 0 && teamFinish(g, e, p, true)) g.fx.at(-1).paired = true
   burst(g, e.x, e.y, mint, 11)
   impact(g, 4, 0.055)
   if (large) {
@@ -880,7 +926,8 @@ export function move(g, p, u) {
     const lifted = shoot(g, p, autonomous ? angle(p, autonomous) : a, false, undefined, undefined, !!autonomous)
     // Only a deliberate, fired downshot counts. Passing over an enemy
     // with auto-aim, holding through cooldown and echo rounds don't.
-    if (lifted && !p.recoilLift && !p.liftTrial && (learning(g) || (highGoal(g) && simpleRide(g))) &&
+    if (lifted && !p.recoilLift && !p.liftTrial &&
+        (learning(g) || pairedOpening(g) || (highGoal(g) && simpleRide(g))) &&
         (buffered ? p.queuedDown || p.queuedAngle != null : u.down || u.angle != null))
       p.liftTrial = { y: p.y, until: g.clock + 0.45 }
   }
@@ -933,11 +980,13 @@ export function move(g, p, u) {
     p.inv = 0
     p.dash = 0
     hurt(g, p, p.x - 10)
-    p.x = clamp(
-      p.x < gap.x + gap.w * 0.4 && gap.x > g.left + 25 ? gap.x - 13 : gap.x + gap.w + 14,
-      g.left,
-      g.right,
-    )
+    // The rebound is for survivors. A downed pilot must stay where a
+    // partner standing on the deck can complete the hold.
+    if (!p.hp) {
+      ring(g, p.x, p.y, 25, red)
+      return
+    }
+    p.x = rescueX(g, p.x)
     p.y = 184
     p.vy = -128
     p.vx = 53
@@ -1771,7 +1820,11 @@ export function step(g, inputs) {
     if (opponent) observe(g, opponent)
   } else observeRun(g)
   wingman(g, living)
-  for (const p of g.players) if (!p.hp) rescue(g, p, living, dt, api)
+  for (const p of g.players) if (!p.hp) {
+    if (g.players.length === 2 && !bossFight(g))
+      moveToPartner(g, p, g.players[1 - p.id], inputs[p.id]?.move, dt)
+    rescue(g, p, living, dt, api)
+  }
   for (let q of g.delays)
     if ((q.t -= dt) <= 0 && q.p.hp > 0) shoot(g, q.p, q.a, true, q.fan, q.volley, q.auto)
   g.delays = g.delays.filter((q) => q.t > 0)

@@ -1,6 +1,6 @@
 # Recoil Foundry 2
 
-**Public beta v0.96** · [Play in a desktop browser](https://caleb-guyer.github.io/recoil-foundry-2/) · [Share feedback](https://forms.gle/e1kuRxt36xFg5Hwd7)
+**Public beta v0.97** · [Play in a desktop browser](https://caleb-guyer.github.io/recoil-foundry-2/) · [Share feedback](https://forms.gle/e1kuRxt36xFg5Hwd7)
 
 After your ride, choose **Feedback** on the title, pause or results screen. On a keyboard, use Tab to focus the link and Enter to open it, or Esc to go back. You can also open the form on a phone. Only the survey needs a connection when playing the downloaded game.
 
@@ -898,6 +898,13 @@ Jump, hold Down and fire to climb. Releasing the trigger lets you fall. The star
 Start co-op with one standard controller for P2 and a keyboard for P1, or use two pads. A second pad joining a one-pad ride takes P1. If a pad disconnects, combat or the pending reward pauses. The other pilot keeps their pad. Reconnect the missing pad, let go of the buttons, center the sticks and press Start to resume. You can also resume with the keyboard. When using two identical pads, reconnect one at a time in the same ports so the browser can distinguish them.
 
 A shared keyboard can miss simultaneous keys on some hardware. Stay next to a downed partner for 1.05 seconds to bring them back. See rescue costs below. A teammate can set up a mark for your kick. Both pilots share parts, the starting part and scrap. P1 chooses that starter. Each pilot picks their own gun and core. Signature parts work for matching gear. Kick meters recharge independently.
+
+### Playing together
+
+- Finish a machine within 0.9 seconds of your partner hitting it, or kick a wreck they left while it’s still hot. A split blue and orange ring replaces the usual impact. Each machine counts once toward **Team plays** on the results screen. Both cores recover 0.6 seconds of cooldown, at most once every 1.2 seconds. This works on ordinary enemies outside boss fights. It never spends the other pilot’s kick charges.
+- In regular co-op rooms, Buckshot groups its two inner pellets closer to the center shot so it can help from behind the lead pilot. The outer pellets still cover a crowd. Point-blank damage and recoil stay the same.
+- On a regular car, a downed pilot can move toward their partner. The rescue cross fills when the helper is in range. A barred cross means the rescue is blocked. On a repeat rescue the helper closes the last few steps and releases fire to donate a heart. On bridges the marker stays on solid deck. In boss fights the downed pilot stays put.
+- With two assigned pads, only the pilot choosing a gun, core, mutation, specimen or weapon evolution can confirm it with their pad. Either pad can navigate shared tickets. A single controller can still be passed back and forth. Keyboard and mouse remain available. If a controller disconnects before the ride, Start on the other pad can back out of the missing pilot’s turn.
 
 ## Surviving the late train
 

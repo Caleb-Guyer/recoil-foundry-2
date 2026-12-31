@@ -129,8 +129,8 @@ export class Pads {
     for (const held of this.previous.values()) held.pending = undefined
   }
 
-  sample(two, opening = false, shop = false, riding = true) {
-    return this.poll(two, false, opening, shop, riding)
+  sample(two, opening = false, shop = false, riding = true, owner) {
+    return this.poll(two, false, opening, shop, riding, owner)
   }
 
   // Also called by the browser event. A fast unplug/replug can reuse the
@@ -206,7 +206,7 @@ export class Pads {
     }
   }
 
-  poll(two, capture, opening = false, shop = false, riding = true) {
+  poll(two, capture, opening = false, shop = false, riding = true, owner) {
     this.start = false
     const players = [idlePad(), idlePad()]
     const press = new Set(),
@@ -225,13 +225,18 @@ export class Pads {
       devices.set(pad.index ?? i, pad)
     }
     this.bind(devices, two, riding, next)
+    // Share a single pad. Once two have seats, a missing pilot keeps
+    // their turn even while the other pad is the only one online.
+    const personal = owner != null && two && this.seats[0] && this.seats[1]
     for (let i = 0; i < this.seats.length; i++) {
       const seat = this.seats[i]
       if (!seat?.online) continue
       const key = seat.index, pad = devices.get(key)
       const old = this.previous.get(key)
       const previous = old && old.id === pad.id ? old : {}
-      const state = readPad(pad, previous, seat.blocked ? muted : press, shop)
+      // Still sample both pads so a held A can't carry into the next turn.
+      const silent = seat.blocked || (personal && i !== owner)
+      const state = readPad(pad, previous, silent ? muted : press, shop)
       next.set(key, state.held)
       if (seat.blocked) {
         // Waking a pad often requires pressing A or Start. Require a

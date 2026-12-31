@@ -154,7 +154,7 @@ function menu(c, a, bind, reveal = 1) {
   if (!replace) {
     const x = feedbackURL ? 358 : 431
     r(c, x, 10, 500 - x, 23, ink)
-    text(c, 'Beta 0.96', x + 8, 17, fog)
+    text(c, 'Beta 0.97', x + 8, 17, fog)
     if (feedbackURL) feedbackButton(c, a, 426, 10, 74)
   }
   if (reveal < 1) c.restore()

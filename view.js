@@ -16,6 +16,7 @@ import { pursuitMeter, pace } from './pursuit.js'
 import {
   simpleRide,
   learning,
+  pairedOpening,
   objective,
   controls,
   powerName,
@@ -29,7 +30,7 @@ import { cargoField, lockerMark, lockerStrip, drawCutter } from './freight-view.
 import { drawRush } from './rush-art.js'
 import { showField, showBar, rivalCue, drawStrike } from './show-view.js'
 import { springboard } from './showdown-trio.js'
-import { drawTags, pilotTags, rescueCall, pilotBadge, leftSeat, shotPadding, markerState } from './pilot-hud.js'
+import { drawTags, pilotTags, rescueCall, rescueCross, pilotBadge, leftSeat, shotPadding, markerState } from './pilot-hud.js'
 import {
   fieldOffset,
   seat,
@@ -299,7 +300,7 @@ export function machine(c, g, e, t, pads, prompts) {
     return
   }
   const marked = validMark(g, e)
-  const early = marked && (learning(g) || (e.vault && simpleRide(g)))
+  const early = marked && (learning(g) || pairedOpening(g) || (e.vault && simpleRide(g)))
   const guide = early && kickOwner(g, e)
   const target = guide || (marked && g.players.find((a) => a.target === e.uid && a.hp > 0))
   const hint =
@@ -1172,11 +1173,8 @@ function pilotPanel(c, p, g, pad, simple = false) {
       // Keep the existing corner slot. The two seat colors converge on
       // the same cross as the one at the fallen pilot's position.
       const other = g.players[1 - p.id]
-      const ready = !g.rescues || other.hp > 1
-      const col = ready ? mint : '#ff8676'
+      const col = rescueCross(c, g, p, x + 36, 15)
       const gap = p.revive > 0 ? 8 : 22 - floor((g.clock * 18) % 14)
-      r(c, x + 36, 18, 9, 3, col)
-      r(c, x + 39, 15, 3, 9, col)
       for (const d of [-1, 1]) for (let j = -3; j <= 3; j++)
         r(c, x + 39 + d * (gap + abs(j)), 19 + j, 3, 1, seat(d < 0 ? p : other))
       if (g.rescues) {
@@ -1222,6 +1220,7 @@ function pilotPanel(c, p, g, pad, simple = false) {
       if (on) r(c, u, 11, 9, 1, cream)
     }
   }
+  const paired = g.teamChargeAt != null && g.time - g.teamChargeAt < 0.22
   if (simple) {
     keycap(c, pad ? 'B' : p.id ? 'L' : 'E', x + 5, p.dry > 0)
     text(c, 'Kick', x + 20, 16, p.dry > 0 ? red : col)
@@ -1239,10 +1238,10 @@ function pilotPanel(c, p, g, pad, simple = false) {
       16,
       p.coreCD > 0 ? hudFog : col,
     )
-    if (p.coreCD > 0) r(c, x + 71, 24, 54 * (1 - p.coreCD / p.coreMax), 1, col)
+    if (p.coreCD > 0) r(c, x + 71, 24, 54 * (1 - p.coreCD / p.coreMax), 1, paired ? cream : col)
     return
   }
-  charges(c, p, x, pad, recovery)
+  charges(c, p, x, pad, recovery, paired)
 }
 
 function routePanel(c, g, pads) {
@@ -1457,7 +1456,7 @@ function firstRideHud(c, g, pads, goal, calm) {
   text(c, goal, 256 - (count ? count.length * 3 + 6 : 0), 3, cream, 1, 'center')
   if (count) text(c, count, 262 + (goal.length - count.length) * 3, 3, sun)
   const duo = g.players.length > 1
-  const early = learning(g)
+  const early = learning(g) || pairedOpening(g)
   if (early && !duo) {
     const danger = pace(g)
     if (danger) text(c, 'Danger ' + danger, 387, 3, sun)
@@ -1472,7 +1471,9 @@ function firstRideHud(c, g, pads, goal, calm) {
   const raid = g.raidEvent
   if (raid) return text(c, raid.hint || raids[raid.kind][1], 256, 271, sun, 1, 'center')
   const stuck = g.players.filter((p) => p.hp && p.coast?.stalled)
-  if (stuck.length) {
+  // During split controls, technique() puts a stall cue in that pilot's
+  // own half. Leave the other pilot's fire or jump keys in place.
+  if (stuck.length && !(early && duo)) {
     let x = 256 - (stuck.length === 2 ? 100 : 50)
     for (const p of stuck) {
       const [[key, msg]] = controls(g, p, pads[p.id], 'coast')
@@ -1491,6 +1492,7 @@ function firstRideHud(c, g, pads, goal, calm) {
     g.players.some(
       (p) =>
         !p.hp ||
+        p.coast?.stalled ||
         needsLift(g, p) ||
         g.job === 'vault' ||
         (g.level === 1 && (!p.shots || !p.kicks || !p.recoilLift)),
@@ -1555,7 +1557,10 @@ function firstRideHud(c, g, pads, goal, calm) {
 }
 
 function hud(c, g, bossesNow, order, pads, calm) {
-  if (!bossesNow.length && !g.siding && simpleRide(g)) {
+  // Replace the same opening hint window on an experienced save. Keep
+  // both seats visible if one pilot is still finding their fire button.
+  const opening = pairedOpening(g) && (g.clock < 16 || g.players.some(p => p.hp && !p.shots))
+  if (!bossesNow.length && !g.siding && (simpleRide(g) || opening)) {
     const goal = objective(g)
     if (goal) return firstRideHud(c, g, pads, goal, calm)
   }

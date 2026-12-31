@@ -1,7 +1,7 @@
 import { rect as r, text, clamp, R, cream, mint, gold, red } from './ink.js'
 import { seat, fieldOffset, ink, fog } from './combat-ui.js'
 import { hasShield, wideCover, inCover } from './showdown.js'
-import { reviveTime } from './pressure.js'
+import { rescueState, reviveTime } from './pressure.js'
 import { circuit } from './heart.js'
 import { canKickPin } from './runaway.js'
 
@@ -14,6 +14,24 @@ export function rescueCall(g) {
   if (!g.rescues) return 'STAND CLOSE'
   if (helper.hp < 2) return 'NEED 2 HP'
   return 'STOP FIRE  GIVE 1 HP'
+}
+
+// Use the same 9x9 icon in the corner and at the fallen pilot. A
+// hollow cross fills in at contact. A barred cross means the hold is
+// blocked, even when both pilots are standing in the right spot.
+export function rescueCross(c, g, fallen, x, y) {
+  const state = rescueState(g, fallen, g.players[1 - fallen.id])
+  const col = state === 'blocked' ? coral : mint
+  r(c, x, y + 3, 9, 3, col)
+  r(c, x + 3, y, 3, 9, col)
+  if (state === 'far') {
+    r(c, x + 1, y + 4, 7, 1, ink)
+    r(c, x + 4, y + 1, 1, 7, ink)
+  } else if (state === 'blocked') {
+    r(c, x + 3, y + 2, 3, 1, ink)
+    r(c, x + 3, y + 6, 3, 1, ink)
+  }
+  return col
 }
 
 // The in-memory pilot benchmarks use these decisions. The HUD never displays them.
@@ -483,9 +501,7 @@ export function drawTags(c, g, tags) {
     if (!p.hp) {
       // Cost and controls stay in the corner panel. The cross marks
       // the actual rescue location, with progress immediately below.
-      const col = g.rescues && !g.players.some((q) => q.hp > 1) ? coral : mint
-      r(c, u + 4, y + 2, 3, 9, col)
-      r(c, u + 1, y + 5, 9, 3, col)
+      rescueCross(c, g, p, u + 1, y + 2)
       r(c, x + 2, y + 12, w - 4, 2, '#65627c')
       r(c, x + 2, y + 12, (w - 4) * min(1, p.revive / reviveTime), 2, mint)
     } else if (t.air) {

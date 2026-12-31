@@ -50,7 +50,7 @@
     img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
     .boarding { position: relative; width: min(90%, 40rem); margin: -4% auto 0; padding-bottom: 2rem; }
     nav { display: flex; gap: 1rem; }
-    a {
+    nav a {
       display: flex;
       flex: 1;
       align-items: center;
@@ -65,10 +65,12 @@
       color: var(--ink);
       box-shadow: 0 5px 0 #b64a36;
     }
-    a + a { background: var(--mint); box-shadow: 0 5px 0 #217d77; }
+    nav a + a { background: var(--mint); box-shadow: 0 5px 0 #217d77; }
     svg { width: 1em; height: 1em; flex: none; fill: currentColor; }
-    a:hover { background: var(--paper); }
-    a:active { transform: translateY(3px); }
+    nav a:hover { background: var(--paper); }
+    nav a:active { transform: translateY(3px); }
+    .invite a { color: var(--mint); text-underline-offset: .18em; }
+    .invite a:hover { color: var(--paper); }
     :focus-visible { outline: 3px solid white; outline-offset: 6px; }
     .invite { margin: 1.8rem auto 1.4rem; text-align: center; color: var(--fog); text-wrap: balance; }
     .invite strong { display: block; color: var(--paper); margin-bottom: .25rem; }
@@ -84,7 +86,7 @@
     @media (max-width: 36rem) {
       header { font-size: .75rem; padding-block: .85rem; }
       nav { flex-direction: column; gap: .875rem; }
-      a { font-size: 1rem; min-height: 3rem; }
+      nav a { font-size: 1rem; min-height: 3rem; }
       .boarding { margin-top: .2rem; }
       table { font-size: .875rem; }
     }
@@ -93,7 +95,7 @@
 <body>
   <main>
     <header>
-      <strong>Public beta · v0.96</strong>
+      <strong>Public beta · v0.97</strong>
       <span>Solo or local co-op</span>
     </header>
     <h1><img src="ride.png" width="512" height="288" alt="Recoil Foundry 2"></h1>
@@ -111,7 +113,7 @@
       <p class="invite">
         <strong>Stop the runaway train alone or with a friend on the same screen.</strong>
         After your ride, tell us where you got stuck, even if you never left the menu.
-        Played together? We'd love to hear from both of you separately.
+        Played together? <a href="pair.html">Scan one QR code</a> and answer separately.
       </p>
       <details>
         <summary>Controls, co-op setup &amp; saves</summary>
