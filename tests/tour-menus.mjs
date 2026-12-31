@@ -67,6 +67,14 @@ function inspect() {
   if (screen === 'over') {
     tap('KeyR', 'journal')
     tap('Escape', 'over')
+    const options = choices(a)
+    tap('feedback', 'over')
+    draw()
+    for (const key of ['P1', 'P2', 'pairLink'])
+      assert.ok(a.bounds.some(b => b.key === key && b.i == null))
+    assert.deepEqual(choices(a), options)
+    // Take the real Loop or Title action with the QR still on screen.
+    assert.equal(a.showPair, true)
   } else {
     tap('Escape', 'pause')
     tap('KeyR', 'journal')
@@ -163,6 +171,7 @@ for (const command of tape.actions) {
     const extra = command.key === 'KeyX'
     const part = extra && g.choices[command.index].id
     tap(extra ? 'KeyX' : 'click', extra ? 'draft' : null, command.index)
+    assert.ok(!a.showPair)
     if (extra) {
       assert.ok(g.m[part])
       extras++
@@ -187,6 +196,7 @@ for (const visited of screens)
 // Use the actual loop clear to unlock Wyrmfire. Check that the live shop
 // accepts it, the preview opens, and leaving without saving keeps the outfit.
 tap('click', 'title', choices(a).indexOf('Title'))
+assert.ok(!a.showPair)
 tap('click', 'records', choices(a).indexOf('Career'))
 for (let i = 1; i <= 4; i++) {
   tap('tab:' + i, 'records')

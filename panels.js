@@ -125,15 +125,59 @@ export function action(c, a, key, label, x, y, w, h = 22, style = 'normal', i = 
   text(c, label, x + Math.floor(w / 2), y + Math.floor((h - 8) / 2), col, 1, 'center')
 }
 
-export function feedbackButton(c, a, x, y, w) {
+export function feedbackButton(c, a, x, y, w, crew = false) {
   const col = face(c, a, 'feedback', null, x, y, w, 23, 'quiet')
+  if (crew) {
+    const tint = col === ink ? ink : mint
+    keycap(c, a.padHints ? 'Y' : 'Q', x + 6, y + 4, col === ink ? cream : mint)
+    text(c, a.showPair ? 'Results' : 'Feedback', x + 29, y + 7, col)
+    if (a.showPair) backArrow(c, x + w - 14, y + 11, tint)
+    else {
+      for (const [i, j] of [[0, 0], [6, 0], [0, 6]]) {
+        r(c, x + w - 19 + i, y + 6 + j, 5, 5, tint)
+        r(c, x + w - 17 + i, y + 8 + j, 1, 1, col === ink ? sun : ink)
+      }
+      r(c, x + w - 13, y + 12, 2, 5, tint)
+      r(c, x + w - 10, y + 15, 2, 2, tint)
+    }
+    return
+  }
   const left = x + Math.floor((w - 60) / 2)
   text(c, 'Feedback', left, y + 7, col)
   // Arrow leaving the panel marks a link to another tab, not another stop.
   const arrow = col === ink ? ink : mint
-  r(c, left + 53, y + 7, 7, 2, arrow)
-  r(c, left + 58, y + 7, 2, 7, arrow)
-  for (let i = 0; i < 6; i++) r(c, left + 52 + i, y + 13 - i, 2, 2, arrow)
+  externalArrow(c, left + 52, y + 7, arrow)
+}
+
+function externalArrow(c, x, y, color) {
+  r(c, x + 1, y, 7, 2, color)
+  r(c, x + 6, y, 2, 7, color)
+  for (let i = 0; i < 6; i++) r(c, x + i, y + 6 - i, 2, 2, color)
+}
+
+// Swap only the score column. Keep the rematch menu and its cursor live.
+export function pairPanel(c, a, ticket) {
+  type(c, 'Co-op feedback', 20, 48, cream)
+  text(c, ticket.code, 229, 50, mint, 1, 'right')
+  text(c, 'Both scan or choose below', 125, 69, fog, 1, 'center')
+  const rows = ticket.rows
+  const side = (rows.length + 8) * 3
+  const x = Math.floor(125 - side / 2), y = 86
+  // The four-module white border stays clear even while hovering.
+  if (a.hoverKey === 'pairLink') r(c, x - 3, y - 3, side + 6, side + 6, mint)
+  r(c, x, y, side, side, '#ffffff')
+  for (let j = 0; j < rows.length; j++)
+    for (let i = 0; i < rows.length; i++)
+      if (rows[j][i]) r(c, x + 12 + i * 3, y + 12 + j * 3, 3, 3, '#000000')
+  bound(a, null, x, y, side, side, 'pairLink')
+  for (let i = 0; i < 2; i++) {
+    const key = i ? 'P2' : 'P1', left = i ? 129 : 20
+    const col = face(c, a, key, null, left, 221, 100, 25, 'normal')
+    const tint = col === ink ? ink : i ? '#ff9c3c' : '#53e3fc'
+    text(c, key, left + 12, 229, tint)
+    text(c, 'Form', left + 32, 229, col)
+    externalArrow(c, left + 78, 229, tint)
+  }
 }
 
 export function turnButton(c, a, key, dir, x, y, w = 23, h = 22) {

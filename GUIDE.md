@@ -1,6 +1,8 @@
 # Recoil Foundry 2
 
-**Public beta v0.97.5** · [Play in a desktop browser](https://caleb-guyer.github.io/recoil-foundry-2/) · [Share feedback](https://forms.gle/e1kuRxt36xFg5Hwd7)
+**Public beta v0.97.6** · [Play in a desktop browser](https://caleb-guyer.github.io/recoil-foundry-2/) · [Share feedback](https://forms.gle/e1kuRxt36xFg5Hwd7)
+
+After a co-op ride, click **Feedback** or press **Q** or **Y** on either controller. Both pilots can scan the same QR code and choose their own pilot. On a shared computer, finish one form before opening the other. The form fills in local co-op, your pilot and an optional random code for matching replies. You can edit those fields. Leave out names and contact details. The game sends no score, seed or save data. The results menu stays active while you scan.
 
 After your ride, choose **Feedback** on the title, pause or results screen. On a keyboard, use Tab to focus the link and Enter to open it, or Esc to go back. You can also open the form on a phone. Only the survey needs a connection when playing the downloaded game.
 

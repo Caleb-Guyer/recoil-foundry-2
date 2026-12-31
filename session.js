@@ -1,4 +1,5 @@
 import { bossFight, readyCrew, fightTotals, reconcileAttempt } from './boss-checkpoint.js'
+import { pairResults } from './ride-feedback.js'
 import { difficulties, validDifficulty, clearCount, highestUnlocked, normalExpressPair, rulesFor, loopRank } from './difficulty.js'
 import { newcomer, atDeparture } from './onboarding.js'
 import { takeSpecimen } from './specimens.js'
@@ -274,6 +275,7 @@ export function model() {
   return a
 }
 const open = (a, name, cursor = 0) => {
+  if (a.screen === 'over') a.showPair = false
   if (name === 'title' || name === 'play') a.pausedStop = null
   if (name === 'splice') a.mixPage = false
   if (name === 'book') a.fusionPage = false
@@ -558,6 +560,14 @@ export function act(a, key, index) {
     g = a.g,
     items = choices(a),
     n = items.length
+  if (s === 'over' && (key === 'KeyQ' || key === 'feedback') && pairResults(a)) {
+    if (a.age > 0.3) {
+      a.showPair = !a.showPair
+      a.bounds = []
+      click(a)
+    }
+    return
+  }
   if (s === 'play') {
     if (key === 'Escape' || key === 'KeyP') pause(a)
     return

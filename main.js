@@ -3,6 +3,7 @@ import { runFrames, refreshClock, stepClock } from './display.js'
 import { model, act, tick, pause, playSpeed } from './session.js'
 import { checkSaves } from './saves.js'
 import { feedbackURL } from './beta.js'
+import { feedbackDestination, pairResults } from './ride-feedback.js'
 import { highestUnlocked } from './difficulty.js'
 import { render } from './ui.js'
 import { Soundtrack, bossMood, bossIntroFrames } from './audio.js'
@@ -89,6 +90,7 @@ function send(key, index) {
     return
   }
   const from = a.screen, previous = a.g
+  if (from === 'over' && (key === 'KeyQ' || key === 'feedback') && motion.changing) return
   motion.interact()
   act(a, key, index)
   if (a.g && a.g !== previous) {
@@ -222,9 +224,12 @@ surface.addEventListener('pointerdown', (e) => {
   let hit = point(e)
   // Match the results menu's input delay, including with reduced motion.
   // A shot as a pilot falls must not open an external page.
-  if (hit?.key === 'feedback' && e.button === 0) {
-    if (feedbackURL && !motion.changing && (a.screen !== 'over' || a.age > 0.3))
-      window.open(feedbackURL, '_blank', 'noopener,noreferrer')
+  if (e.button === 0 && hit && (hit.key === 'feedback' ||
+      (a.showPair && ['pairLink', 'P1', 'P2'].includes(hit.key)))) {
+    if (motion.changing || (a.screen === 'over' && a.age <= 0.3)) return
+    if (hit.key === 'feedback' && pairResults(a)) return send('feedback')
+    const url = feedbackDestination(a, hit.key)
+    if (url) window.open(url, '_blank', 'noopener,noreferrer')
     return
   }
   motion.interact()
@@ -396,6 +401,13 @@ function paint() {
   if (feedbackLink && (!game || drawnScreen !== 'play')) {
     const ready = !a.intro && !motion.changing && (a.screen !== 'over' || a.age > 0.3)
     const hide = !!game || !ready || !a.bounds.some(b => b.key === 'feedback')
+    if (!hide) {
+      const url = feedbackDestination(a, 'feedback')
+      if (feedbackLink.href !== url) feedbackLink.href = url
+      const label = pairResults(a) ? 'Co-op feedback · Choose your pilot in a new tab'
+        : 'Beta feedback · Opens Google Forms in a new tab'
+      if (feedbackLink.textContent !== label) feedbackLink.textContent = label
+    }
     if (feedbackLink.hidden !== hide) feedbackLink.hidden = hide
   }
   drawnScreen = a.screen
@@ -427,7 +439,9 @@ function frame(now, alternate) {
       if (pad.press.length) {
         a.padHints = true
         a.hoverKey = null
-        send(pad.press[0])
+        // A pilot starting the next ride wins over a simultaneous QR request.
+        const key = pad.press[0]
+        send(key === 'KeyQ' && pairResults(a) ? pad.press[1] || key : key)
       }
     } else if (pads.start) send('Escape')
     const inputs =

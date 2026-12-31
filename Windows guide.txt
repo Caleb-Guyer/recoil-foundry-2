@@ -1,4 +1,4 @@
-RECOIL FOUNDRY 2    /    WINDOWS    /    PUBLIC BETA 0.97.5
+RECOIL FOUNDRY 2    /    WINDOWS    /    PUBLIC BETA 0.97.6
 
 Finish a machine together or kick your partner's wreck to recharge both
 cores on regular cars. On the return trip, shoot a boss just before
@@ -19,8 +19,10 @@ With two pads, use your own pad for personal gear and evolution picks.
 
 After a ride, open Feedback from the title, pause or results screen.
 You can also use https://forms.gle/e1kuRxt36xFg5Hwd7 on your phone.
-In co-op, please answer separately. Your partner can submit another
-response on the same device. The optional pair code links your answers.
+On co-op results, press Q or Y on either pad to show one QR code for
+both phones. Pick your pilot after scanning, or take turns using the
+P1 and P2 links. The optional pair code is filled in for you. Start
+another ride whenever you like, even with the code showing.
 The game works offline. Feedback opens Google Forms and needs internet.
 
 Use one game tab per save. If Save + quit stays paused, check browser

@@ -6,6 +6,7 @@ import { sidingHint } from './sidings.js'
 import { receipt } from './cosmetics.js'
 import { simpleRide } from './onboarding.js'
 import { feedbackURL } from './beta.js'
+import { rideTicket } from './ride-feedback.js'
 import { rect as r, cream, mint, text, disk, line } from './ink.js'
 import { canLoop } from './run.js'
 import { pace } from './pursuit.js'
@@ -21,6 +22,7 @@ import {
   heading,
   action,
   feedbackButton,
+  pairPanel,
   turnButton,
   backButton,
   badge,
@@ -727,13 +729,16 @@ export function end(c, a) {
   const seed = 'Seed ' + (g.origin?.seed ?? g.seed)
   if (g.loop && !g.practice) heading(c, resultName(g, win), where + ' / Loop ' + g.loop, seed, a)
   else heading(c, resultName(g, win), where + ' / ' + seed, '', a)
-  if (!g.practice) trip(c, g, 178, 15, 88)
-  action(c, a, 'KeyR', 'Journal >', 85, 46, 72, 22)
-  score(c, g)
-  progress(c, a, win)
+  if (duo && a.showPair && feedbackURL) pairPanel(c, a, rideTicket(g))
+  else {
+    if (!g.practice) trip(c, g, 178, 15, 88)
+    action(c, a, 'KeyR', 'Journal >', 85, 46, 72, 22)
+    score(c, g)
+    progress(c, a, win)
+  }
   if (feedbackURL) {
-    feedbackButton(c, a, 20, 257, 86)
-    text(c, 'Beta 0.97.5', 229, 264, fog, 1, 'right')
+    feedbackButton(c, a, 20, 257, duo ? 103 : 86, duo)
+    text(c, 'Beta 0.97.6', 229, 264, fog, 1, 'right')
   }
   const retry = canRetryBoss(a)
   const looping = canLoop(g), tight = retry || looping

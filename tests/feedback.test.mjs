@@ -24,7 +24,11 @@ test('Feedback needs a deliberate press on a settled menu and shares no ride dat
   }
   const surface = canvas()
   const link = { hidden: true, blur() { this.blurred = true } }
+  const pads = [0, 1].map(index => ({
+    id: 'Test ' + index, index, connected: true, mapping: 'standard', axes: [], buttons: [],
+  }))
   for (const [key, value] of Object.entries({
+    navigator: { getGamepads: () => pads },
     document: { createElement: canvas, getElementById: () => surface, addEventListener: listen,
       querySelector: selector => selector === '#beta-feedback' ? link : null },
     window: { addEventListener: listen, open: (...args) => open.push(args) },
@@ -47,12 +51,12 @@ test('Feedback needs a deliberate press on a settled menu and shares no ride dat
       const result = next(path, ctx)
       if (path.endsWith('/main.js'))
         result.source = String(result.source).replace(/^runFrames\(surface,.*$/m,
-          'export { a, motion, render, act, tick, paint }')
+          'export { a, motion, render, act, tick, paint, frame }')
       return result
     },
   })
   t.after(() => hooks.deregister())
-  const { a, motion, render, act, tick, paint } = await import('../main.js')
+  const { a, motion, render, act, tick, paint, frame } = await import('../main.js')
   const { configure } = await import('../beta.js')
   function draw(enabled) {
     render(motion.target(), a)
@@ -118,9 +122,86 @@ test('Feedback needs a deliberate press on a settled menu and shares no ride dat
   motion.sync()
   events.pointerdown(draw(true))
   assert.equal(open.length, 0, 'a last shot opened the form in reduced motion')
+  events.keydown({ code: 'KeyQ' })
+  assert.ok(!a.showPair)
   a.age = 0.4
-  check()
+  const { rideTicket } = await import('../ride-feedback.js')
+  const { choices } = await import('../session.js')
+  const original = a.g
+  const saved = [...files], state = structuredClone(original), menu = choices(a)
+  configure('')
+  draw(false)
+  events.keydown({ code: 'KeyQ' })
+  assert.ok(!a.showPair)
+  configure(url)
+  const hit = draw(true)
+  const ticket = rideTicket(original)
+  assert.match(ticket.code, /^[A-HJ-NP-Z2-9]{6}$/)
+  assert.equal(ticket.url, 'https://caleb-guyer.github.io/recoil-foundry-2/beta/pair.html#' + ticket.code)
+  const rows = () => a.bounds.filter(b => b.key === 'click')
+  const before = rows()
+  events.pointermove(hit)
+  assert.ok(!a.showPair)
+  events.pointerdown(hit)
+  assert.equal(a.showPair, true)
+  paint()
+  assert.equal(link.href, ticket.url)
+  assert.equal(link.hidden, false)
+  assert.deepEqual(rows(), before)
+  assert.deepEqual(choices(a), menu)
+  assert.equal(open.length, 0, 'revealing the code must not steal focus')
+  for (const key of ['P1', 'P2', 'pairLink']) {
+    const { x, y, w, h } = a.bounds.find(b => b.key === key)
+    const pos = { clientX: 10 + 2 * x + w, clientY: 20 + 2 * y + h, button: 0 }
+    events.pointermove(pos)
+    assert.equal(a.hoverKey, key)
+    events.pointerdown(pos)
+    const expected = key === 'pairLink' ? ticket.url :
+      url + '?usp=pp_url&entry.111719331=Local+co-op&entry.1282609257=' +
+        key + '&entry.386303098=' + ticket.code
+    assert.deepEqual(open.splice(0), [[expected, '_blank', 'noopener,noreferrer']])
+    assert.equal(a.cursor, 0)
+  }
+  assert.deepEqual([...files], saved)
+  assert.deepEqual(original, state)
+  events.keydown({ code: 'KeyQ' })
+  assert.ok(!a.showPair)
+  events.keydown({ code: 'KeyQ', repeat: true })
+  assert.ok(!a.showPair)
+  draw(true)
+  assert.ok(!a.bounds.some(b => b.key === 'pairLink'))
+  events.keydown({ code: 'KeyQ' })
+  act(a, 'KeyR')
+  assert.equal(a.screen, 'journal')
+  act(a, 'Escape')
+  assert.ok(!a.showPair)
+  assert.equal(rideTicket(a.g), ticket)
+  // Both pads can reveal the sheet. Holding Y never toggles it twice.
+  a.age = 1
+  let now = 100
+  const poll = () => frame(now += 18, false)
+  poll()
+  for (const pad of pads) {
+    pad.buttons[3] = 1
+    poll()
+    assert.ok(a.showPair)
+    poll()
+    assert.ok(a.showPair)
+    pad.buttons[3] = 0
+    poll()
+    events.keydown({ code: 'KeyQ' })
+    assert.ok(!a.showPair)
+  }
   a.g.mode = 'win'
   a.g.loop = 1
+  assert.notEqual(rideTicket(a.g), ticket)
+  // Solo results retain the original direct link.
+  const second = a.g.players.pop()
   check()
+  a.g.players.push(second)
+  pads[0].buttons[3] = pads[1].buttons[0] = 1
+  poll()
+  assert.equal(a.screen, 'difficulty', 'a co-op rematch beats a simultaneous feedback request')
+  assert.ok(!a.showPair)
+  assert.equal(open.length, 0)
 })
